@@ -1,0 +1,13 @@
+# Domain-adapted segmentation v3: sim v2 + degraded sim + real pseudo masks + negatives
+model: checkpoints_seg_v2/best.pt
+epochs: 20
+imgsz: 640
+batch: 8
+seed: 42
+device: 0
+workers: 0
+patience: 0
+optimizer: auto
+lr0: 0.0005
+cos_lr: true
+close_mosaic: 3

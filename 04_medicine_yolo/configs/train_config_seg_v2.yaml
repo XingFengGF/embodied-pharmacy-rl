@@ -1,0 +1,13 @@
+# Segmentation (outline/mask) training: 3 classes on v2 synthetic dataset
+model: yolo11s-seg.pt
+epochs: 30
+imgsz: 640
+batch: 8
+seed: 42
+device: 0
+workers: 0
+patience: 0
+optimizer: auto
+lr0: 0.001
+cos_lr: true
+close_mosaic: 5

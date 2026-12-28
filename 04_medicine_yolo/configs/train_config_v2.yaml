@@ -1,0 +1,13 @@
+# v2 fine-tune: clean/augmented synthetic + curated real photos
+model: yolo11s.pt
+epochs: 12
+imgsz: 640
+batch: 8
+seed: 42
+device: 0
+workers: 0
+patience: 0
+optimizer: auto
+lr0: 0.0008
+cos_lr: true
+close_mosaic: 4

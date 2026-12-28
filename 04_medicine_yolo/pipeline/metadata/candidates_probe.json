@@ -1,0 +1,381 @@
+[
+  {
+    "workspace": "spot-datasets-ectut",
+    "project": "spot-medicine-bottle-dataset",
+    "versions": [
+      "1"
+    ],
+    "num_versions": 1,
+    "classes": [
+      "bottle"
+    ],
+    "class_counts": {
+      "bottle": 105
+    },
+    "num_classes": 1,
+    "latest_version": "1",
+    "images": 765,
+    "splits": {
+      "valid": 48,
+      "test": 48,
+      "train": 669
+    },
+    "public": true,
+    "status": "ok"
+  },
+  {
+    "workspace": "s-workspace-gfchf",
+    "project": "medicine-bottle-ldasr",
+    "versions": [
+      "1"
+    ],
+    "num_versions": 1,
+    "classes": [
+      "0",
+      "medicine bottle"
+    ],
+    "class_counts": {
+      "0": 0,
+      "medicine bottle": 338
+    },
+    "num_classes": 2,
+    "latest_version": "1",
+    "images": 314,
+    "splits": {
+      "valid": 63,
+      "test": 31,
+      "train": 220
+    },
+    "public": true,
+    "status": "ok"
+  },
+  {
+    "workspace": "radhikaramireddy96-gmail-com",
+    "project": "medicine-bottle-ah3u2",
+    "versions": [
+      "4"
+    ],
+    "num_versions": 1,
+    "classes": [
+      "medicine bottle"
+    ],
+    "class_counts": {
+      "medicine bottle": 669
+    },
+    "num_classes": 1,
+    "latest_version": "4",
+    "images": 458,
+    "splits": {
+      "valid": 120,
+      "test": 45,
+      "train": 293
+    },
+    "public": true,
+    "status": "ok"
+  },
+  {
+    "workspace": "classproj",
+    "project": "medicine-bottle-fqnpf",
+    "versions": [
+      "5",
+      "4",
+      "3",
+      "2",
+      "1"
+    ],
+    "num_versions": 5,
+    "classes": [
+      "9",
+      "white cap",
+      "medicine-bottle",
+      "cap"
+    ],
+    "class_counts": {
+      "9": 0,
+      "white cap": 0,
+      "medicine-bottle": 0,
+      "cap": 1474
+    },
+    "num_classes": 4,
+    "latest_version": "5",
+    "images": 533,
+    "splits": {
+      "valid": 25,
+      "test": 25,
+      "train": 483
+    },
+    "public": true,
+    "status": "ok"
+  },
+  {
+    "workspace": "annotation-8allf",
+    "project": "pill_bottle",
+    "versions": [
+      "6",
+      "5",
+      "4",
+      "3",
+      "2",
+      "1"
+    ],
+    "num_versions": 6,
+    "classes": [
+      "Innovite-Pill-Bottle-OnPodium-Type5",
+      "Innovite-Pill-Label-OnPodium-Type5",
+      "Innovite-Pill-Neckband-OnPodium-Type5",
+      "Innovite-Pill-CurvedShoulder-OnPodium-Type5",
+      "Cytomatrix-Pill-PlasticCap-OffPodium-Type2",
+      "Cytomatrix-Pill-Bottle-OffPodium-Type2",
+      "Cytomatrix-PillBottle-Label-SideTopView",
+      "Cytomatrix-Pill-CurvedShoulder-OffPodium-Type2",
+      "Canprev-Pill-SteelCap-OffPodium-Type1",
+      "Canprev-Pill-Bottle-OffPodium-Type1",
+      "Canprev-Pill-Label-OffPodium-Type1",
+      "Canprev-Pill-CurvedShoulder-OffPodium-Type1",
+      "Cytomatrix-Pill-Neckband-OnPodium-Type2",
+      "Cytomatrix-Pill-Bottle-OnPodium-Type2",
+      "Cytomatrix-Pill-CurvedShoulder-OnPodium-Type2",
+      "Orange-Pill-CurvedShoulder-OnPodium-Type4",
+      "Orange-Pill-Bottle-OnPodium-Type4",
+      "Orange-Pill-Label-OnPodium-Type4",
+      "Orange-Pill-PlasticCap-OnPodium-Type4",
+      "Cytomatrix-Pill-Label-OnPodium-Type2",
+      "Canprev-Pill-Neckband-OnPodium-Type1",
+      "Canprev-Pill-CurvedShoulder-OnPodium-Type1",
+      "Canprev-Pill-Bottle-OnPodium-Type1",
+      "Canprev-Pill-Label-OnPodium-Type1"
+    ],
+    "class_counts": {
+      "Innovite-Pill-Bottle-OnPodium-Type5": 36,
+      "Innovite-Pill-Label-OnPodium-Type5": 36,
+      "Innovite-Pill-Neckband-OnPodium-Type5": 36,
+      "Innovite-Pill-CurvedShoulder-OnPodium-Type5": 36,
+      "Cytomatrix-Pill-PlasticCap-OffPodium-Type2": 42,
+      "Cytomatrix-Pill-Bottle-OffPodium-Type2": 42,
+      "Cytomatrix-PillBottle-Label-SideTopView": 42,
+      "Cytomatrix-Pill-CurvedShoulder-OffPodium-Type2": 45,
+      "Canprev-Pill-SteelCap-OffPodium-Type1": 34,
+      "Canprev-Pill-Bottle-OffPodium-Type1": 34,
+      "Canprev-Pill-Label-OffPodium-Type1": 34,
+      "Canprev-Pill-CurvedShoulder-OffPodium-Type1": 34,
+      "Cytomatrix-Pill-Neckband-OnPodium-Type2": 424,
+      "Cytomatrix-Pill-Bottle-OnPodium-Type2": 585,
+      "Cytomatrix-Pill-CurvedShoulder-OnPodium-Type2": 592,
+      "Orange-Pill-CurvedShoulder-OnPodium-Type4": 129,
+      "Orange-Pill-Bottle-OnPodium-Type4": 125,
+      "Orange-Pill-Label-OnPodium-Type4": 132,
+      "Orange-Pill-PlasticCap-OnPodium-Type4": 125,
+      "Cytomatrix-Pill-Label-OnPodium-Type2": 597,
+      "Canprev-Pill-Neckband-OnPodium-Type1": 262,
+      "Canprev-Pill-CurvedShoulder-OnPodium-Type1": 669,
+      "Canprev-Pill-Bottle-OnPodium-Type1": 670,
+      "Canprev-Pill-Label-OnPodium-Type1": 668
+    },
+    "num_classes": 24,
+    "latest_version": "6",
+    "images": 2522,
+    "splits": {
+      "valid": 115,
+      "test": 3,
+      "train": 2404
+    },
+    "public": true,
+    "status": "ok"
+  },
+  {
+    "workspace": "teal-capper",
+    "project": "medication-detection-fgqw6",
+    "versions": [],
+    "num_versions": 0,
+    "classes": [
+      "medication_pills",
+      "pill bottle",
+      "medication_bottle",
+      "medication"
+    ],
+    "class_counts": {
+      "medication_pills": 127,
+      "pill bottle": 18,
+      "medication_bottle": 57,
+      "medication": 392
+    },
+    "num_classes": 4,
+    "status": "ok"
+  },
+  {
+    "workspace": "medicinebottle",
+    "project": "medicine_bottle",
+    "versions": [],
+    "num_versions": 0,
+    "classes": [],
+    "class_counts": {},
+    "num_classes": 0,
+    "status": "ok"
+  },
+  {
+    "workspace": "yeah-l76mr",
+    "project": "medicine_bottle-gj7en",
+    "versions": [
+      "1"
+    ],
+    "num_versions": 1,
+    "classes": [
+      "0",
+      "1",
+      "2"
+    ],
+    "class_counts": {
+      "0": 4491,
+      "1": 907,
+      "2": 907
+    },
+    "num_classes": 3,
+    "latest_version": "1",
+    "images": 673,
+    "splits": {
+      "valid": 111,
+      "train": 562
+    },
+    "public": true,
+    "status": "ok"
+  },
+  {
+    "workspace": "bottle-cksr4",
+    "project": "vial-z2goh",
+    "versions": [
+      "1775618673711",
+      "24",
+      "23",
+      "22",
+      "21",
+      "20"
+    ],
+    "num_versions": 24,
+    "classes": [
+      "vAndc",
+      "Hold",
+      "vial"
+    ],
+    "class_counts": {
+      "vAndc": 483,
+      "Hold": 0,
+      "vial": 17053
+    },
+    "num_classes": 3,
+    "latest_version": "1775618673711",
+    "images": 23,
+    "splits": {
+      "valid": 5,
+      "test": 2,
+      "train": 16
+    },
+    "public": true,
+    "status": "ok"
+  },
+  {
+    "workspace": "autoline",
+    "project": "vial-toqsb",
+    "versions": [
+      "8",
+      "7",
+      "6",
+      "5",
+      "4",
+      "3"
+    ],
+    "num_versions": 6,
+    "classes": [
+      "vial",
+      "bag"
+    ],
+    "class_counts": {
+      "vial": 944,
+      "bag": 976
+    },
+    "num_classes": 2,
+    "latest_version": "8",
+    "images": 2753,
+    "splits": {
+      "valid": 230,
+      "test": 114,
+      "train": 2409
+    },
+    "public": true,
+    "status": "ok"
+  },
+  {
+    "workspace": "technion-izyw6",
+    "project": "data-transform-pfqzv",
+    "versions": [
+      "2",
+      "1"
+    ],
+    "num_versions": 2,
+    "classes": [
+      "Ampulla",
+      "Syringe",
+      "Medicine_bottle"
+    ],
+    "class_counts": {
+      "Ampulla": 227,
+      "Syringe": 1874,
+      "Medicine_bottle": 199
+    },
+    "num_classes": 3,
+    "latest_version": "2",
+    "images": 235,
+    "splits": {
+      "valid": 15,
+      "train": 220
+    },
+    "public": true,
+    "status": "ok"
+  },
+  {
+    "workspace": "projectiandd",
+    "project": "medetection",
+    "versions": [],
+    "num_versions": 0,
+    "classes": [
+      "Ampulla",
+      "Syringe",
+      "Medicine_bottle"
+    ],
+    "class_counts": {
+      "Ampulla": 224,
+      "Syringe": 1328,
+      "Medicine_bottle": 355
+    },
+    "num_classes": 3,
+    "status": "ok"
+  },
+  {
+    "workspace": "projectiandd",
+    "project": "data-wzi5y",
+    "versions": [
+      "2",
+      "1"
+    ],
+    "num_versions": 2,
+    "classes": [
+      "Ampulla",
+      "Syringe",
+      "Medicine_bottle"
+    ],
+    "class_counts": {
+      "Ampulla": 3622,
+      "Syringe": 22186,
+      "Medicine_bottle": 3166
+    },
+    "num_classes": 3,
+    "latest_version": "2",
+    "images": 8917,
+    "splits": {
+      "valid": 331,
+      "test": 165,
+      "train": 8421
+    },
+    "public": true,
+    "status": "ok"
+  }
+]

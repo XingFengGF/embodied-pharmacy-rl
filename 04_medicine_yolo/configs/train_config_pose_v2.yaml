@@ -1,0 +1,13 @@
+# Pose (gripper 10-keypoint skeleton) training on v2 wrist dataset
+model: yolo11s-pose.pt
+epochs: 40
+imgsz: 640
+batch: 8
+seed: 42
+device: 0
+workers: 0
+patience: 0
+optimizer: auto
+lr0: 0.001
+cos_lr: true
+close_mosaic: 5

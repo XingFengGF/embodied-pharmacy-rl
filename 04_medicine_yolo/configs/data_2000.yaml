@@ -1,0 +1,12 @@
+# New synthetic 4-class dataset (2000 images) for pharmacy robot detection
+path: <PROJECT_ROOT>/03_matrix_pharmacy/datasets/yolo_4class_batch_2000
+train: images/train
+val: images/val
+test: images/test
+
+nc: 4
+names:
+  0: medicine_bottle
+  1: medicine_box
+  2: medicine_cabinet
+  3: robot_gripper

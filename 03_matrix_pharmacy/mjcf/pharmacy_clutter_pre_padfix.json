@@ -1,0 +1,310 @@
+{
+  "scene": "matrix_pharmacy_clutter",
+  "xml": "mjcf/pharmacy_clutter.xml",
+  "source_xml": "mjcf/pharmacy_rl_grasp.xml",
+  "base_pose": [
+    1.21,
+    1.78,
+    1.5707963267948966
+  ],
+  "shelf_layer": {
+    "shelf": 3,
+    "layer": 1,
+    "top_z": 0.75
+  },
+  "container": {
+    "name": "clutter_bin",
+    "prefix": "clutter_bin_",
+    "center": [
+      1.25,
+      2.6
+    ],
+    "outer": [
+      0.34,
+      0.2
+    ],
+    "inner_x": [
+      1.088,
+      1.412
+    ],
+    "inner_y": [
+      2.508,
+      2.692
+    ],
+    "floor_top_z": 0.754,
+    "wall_t": 0.008,
+    "floor_t": 0.006,
+    "wall_h": {
+      "front": 0.004,
+      "back": 0.05,
+      "left": 0.05,
+      "right": 0.05
+    }
+  },
+  "targets": [
+    {
+      "name": "place_target_pad_left_0",
+      "center": [
+        0.95,
+        2.52,
+        0.7515
+      ],
+      "radius": 0.045,
+      "surface_z": 0.75,
+      "arm": "left"
+    },
+    {
+      "name": "place_target_pad_left_1",
+      "center": [
+        0.95,
+        2.64,
+        0.7515
+      ],
+      "radius": 0.045,
+      "surface_z": 0.75,
+      "arm": "left"
+    },
+    {
+      "name": "place_target_pad_left_2",
+      "center": [
+        0.95,
+        2.76,
+        0.7515
+      ],
+      "radius": 0.045,
+      "surface_z": 0.75,
+      "arm": "left"
+    },
+    {
+      "name": "place_target_pad_right_0",
+      "center": [
+        1.54,
+        2.52,
+        0.7515
+      ],
+      "radius": 0.045,
+      "surface_z": 0.75,
+      "arm": "right"
+    },
+    {
+      "name": "place_target_pad_right_1",
+      "center": [
+        1.54,
+        2.64,
+        0.7515
+      ],
+      "radius": 0.045,
+      "surface_z": 0.75,
+      "arm": "right"
+    },
+    {
+      "name": "place_target_pad_right_2",
+      "center": [
+        1.54,
+        2.76,
+        0.7515
+      ],
+      "radius": 0.045,
+      "surface_z": 0.75,
+      "arm": "right"
+    }
+  ],
+  "objects": {
+    "prefix": "clutter_",
+    "counts": {
+      "box": [
+        4,
+        6
+      ],
+      "bottle": [
+        1,
+        2
+      ]
+    },
+    "all": [
+      {
+        "name": "clutter_box_01",
+        "kind": "box",
+        "variant": "medicine_box_01",
+        "size": [
+          0.1,
+          0.025,
+          0.05
+        ],
+        "mass": 0.1985
+      },
+      {
+        "name": "clutter_box_02",
+        "kind": "box",
+        "variant": "medicine_box_02",
+        "size": [
+          0.1,
+          0.025,
+          0.05
+        ],
+        "mass": 0.0973
+      },
+      {
+        "name": "clutter_box_03",
+        "kind": "box",
+        "variant": "medicine_box_03",
+        "size": [
+          0.1,
+          0.025,
+          0.05
+        ],
+        "mass": 0.1848
+      },
+      {
+        "name": "clutter_box_04",
+        "kind": "box",
+        "variant": "medicine_box_04",
+        "size": [
+          0.1,
+          0.025,
+          0.05
+        ],
+        "mass": 0.0575
+      },
+      {
+        "name": "clutter_box_05",
+        "kind": "box",
+        "variant": "medicine_box_05",
+        "size": [
+          0.1,
+          0.025,
+          0.05
+        ],
+        "mass": 0.1374
+      },
+      {
+        "name": "clutter_box_06",
+        "kind": "box",
+        "variant": "medicine_box_06",
+        "size": [
+          0.1,
+          0.025,
+          0.05
+        ],
+        "mass": 0.0841
+      },
+      {
+        "name": "clutter_bottle_01",
+        "kind": "bottle",
+        "variant": "medicine_bottle_01",
+        "size": [
+          0.04,
+          0.04,
+          0.1
+        ],
+        "mass": 0.1803
+      },
+      {
+        "name": "clutter_bottle_02",
+        "kind": "bottle",
+        "variant": "medicine_bottle_02",
+        "size": [
+          0.04,
+          0.04,
+          0.1
+        ],
+        "mass": 0.3225
+      }
+    ]
+  },
+  "gripper": {
+    "forcerange": 0.7,
+    "joint_damping": 0.4,
+    "pinch_ahead": 0.02,
+    "grasp_z_offset": {
+      "box": 0.005,
+      "bottle": 0.0
+    },
+    "measured": {
+      "hold_force_N": {
+        "box": [
+          10.4,
+          10.3
+        ],
+        "bottle": [
+          8.2,
+          8.0
+        ]
+      },
+      "close_steps_to_contact": {
+        "box": 83,
+        "bottle": 193
+      },
+      "lift_dz_m": 0.102
+    }
+  },
+  "force": {
+    "F_target": [
+      5.0,
+      8.0
+    ],
+    "box": {
+      "F_safe": 10.0,
+      "F_crush": 18.0
+    },
+    "bottle": {
+      "F_safe": 15.0,
+      "F_crush": 30.0
+    }
+  },
+  "robot": {
+    "base_body": "base_link",
+    "arm_joints": {
+      "left": [
+        "left_arm_joint1",
+        "left_arm_joint2",
+        "left_arm_joint3",
+        "left_arm_joint4",
+        "left_arm_joint5",
+        "left_arm_joint6",
+        "left_arm_joint7"
+      ],
+      "right": [
+        "right_arm_joint1",
+        "right_arm_joint2",
+        "right_arm_joint3",
+        "right_arm_joint4",
+        "right_arm_joint5",
+        "right_arm_joint6",
+        "right_arm_joint7"
+      ]
+    },
+    "gripper_joints": {
+      "left": "left_gripper_joint",
+      "right": "right_gripper_joint"
+    },
+    "gripper_actuators": {
+      "left": "left_gripper_joint",
+      "right": "right_gripper_joint"
+    },
+    "finger_links": {
+      "left": [
+        "left_gripper_r_finger_link",
+        "left_gripper_l_finger_link"
+      ],
+      "right": [
+        "right_gripper_r_finger_link",
+        "right_gripper_l_finger_link"
+      ]
+    }
+  },
+  "perception": {
+    "wrist_cameras": {
+      "right": "right_wrist_camera",
+      "left": "left_wrist_camera"
+    },
+    "depth_suffix": "_depth",
+    "rgb_resolution": [
+      640,
+      480
+    ],
+    "fovy_deg": 45.0,
+    "det_onnx": "models/yolo/med4_det.onnx",
+    "pose_onnx": "models/yolo/gripper_pose.onnx"
+  }
+}

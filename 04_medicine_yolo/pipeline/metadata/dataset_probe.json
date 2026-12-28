@@ -1,0 +1,161 @@
+[
+  {
+    "key": "A",
+    "name": "Medicine Packages 2",
+    "url": "http<LOCAL_PATH>",
+    "workspace": "medicine-packages-ocr",
+    "project": "medicine-packages-2-zoyqb",
+    "requested_version": null,
+    "purpose": "药盒检测 (medicine_box)",
+    "probed_at": "2026-12-22T14:07:55",
+    "status": "ok",
+    "available_versions": [
+      "3",
+      "1"
+    ],
+    "selected_version": "3",
+    "version": "3",
+    "image_count": 7920,
+    "is_public": true,
+    "split_sizes": {
+      "valid": 660,
+      "test": 330,
+      "train": 6930
+    },
+    "classes": [
+      "Medicine Box"
+    ],
+    "class_counts": {
+      "Medicine Box": 3711
+    },
+    "num_classes": 1,
+    "license": "NOT_RETURNED_BY_API (confirm on Roboflow Universe page)",
+    "license_url": "http<LOCAL_PATH>"
+  },
+  {
+    "key": "B",
+    "name": "Medicine Bottle Dataset",
+    "url": "http<LOCAL_PATH>",
+    "workspace": "yeah-l76mr",
+    "project": "medicine_bottle_dataset",
+    "requested_version": 9,
+    "purpose": "药瓶检测 (medicine_bottle)",
+    "probed_at": "2026-12-22T14:07:59",
+    "status": "ok",
+    "available_versions": [
+      "14",
+      "13",
+      "12",
+      "11",
+      "10",
+      "9",
+      "8",
+      "7",
+      "6",
+      "5",
+      "4",
+      "3",
+      "2",
+      "1"
+    ],
+    "selected_version": "9",
+    "version": "9",
+    "image_count": 4197,
+    "is_public": true,
+    "split_sizes": {
+      "valid": 525,
+      "train": 3672
+    },
+    "classes": [
+      "0",
+      "1",
+      "2"
+    ],
+    "class_counts": {
+      "0": 7785,
+      "1": 1478,
+      "2": 2528
+    },
+    "num_classes": 3,
+    "license": "NOT_RETURNED_BY_API (confirm on Roboflow Universe page)",
+    "license_url": "http<LOCAL_PATH>"
+  },
+  {
+    "key": "C",
+    "name": "Medicine Packaging",
+    "url": "http<LOCAL_PATH>",
+    "workspace": "fyp-hdzz0",
+    "project": "medicine-packaging",
+    "requested_version": null,
+    "purpose": "补充药品包装",
+    "probed_at": "2026-12-22T14:08:03",
+    "status": "ok",
+    "available_versions": [
+      "8",
+      "7",
+      "6",
+      "5",
+      "4",
+      "1"
+    ],
+    "selected_version": "8",
+    "version": "8",
+    "image_count": 2075,
+    "is_public": true,
+    "split_sizes": {
+      "valid": 173,
+      "test": 87,
+      "train": 1815
+    },
+    "classes": [
+      "Paracetamol",
+      "Calcium",
+      "Atenelol",
+      "Anarex",
+      "Lozarsin"
+    ],
+    "class_counts": {
+      "Paracetamol": 174,
+      "Calcium": 173,
+      "Atenelol": 172,
+      "Anarex": 177,
+      "Lozarsin": 169
+    },
+    "num_classes": 5,
+    "license": "NOT_RETURNED_BY_API (confirm on Roboflow Universe page)",
+    "license_url": "http<LOCAL_PATH>"
+  },
+  {
+    "key": "D",
+    "name": "Medicine Bottle",
+    "url": "http<LOCAL_PATH>",
+    "workspace": "littlefish-qbbgg",
+    "project": "medicine-bottle-bdfhz",
+    "requested_version": null,
+    "purpose": "补充药瓶",
+    "probed_at": "2026-12-22T14:08:06",
+    "status": "ok",
+    "available_versions": [
+      "2",
+      "1"
+    ],
+    "selected_version": "2",
+    "version": "2",
+    "image_count": 196,
+    "is_public": true,
+    "split_sizes": {
+      "valid": 16,
+      "test": 9,
+      "train": 171
+    },
+    "classes": [
+      "medicine_bottle"
+    ],
+    "class_counts": {
+      "medicine_bottle": 80
+    },
+    "num_classes": 1,
+    "license": "NOT_RETURNED_BY_API (confirm on Roboflow Universe page)",
+    "license_url": "http<LOCAL_PATH>"
+  }
+]

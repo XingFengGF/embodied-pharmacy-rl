@@ -1,0 +1,15 @@
+# T-04 isolated held-out test split for clutter_ft5 vs clutter_ft6 A/B evaluation.
+# clutter_ft5 / clutter_ft6 were both trained with yolo_clutter_all2.yaml:
+#   train = yolo_clutter/train + yolo_clutter_obs/train + yolo_clutter_sparse/train
+#   val   = yolo_clutter_obs/val (80 images, used every epoch for monitoring)
+# The two val directories below are disjoint from those splits (120 + 40 = 160 images)
+# and must NEVER be used for training, checkpoint selection, or threshold tuning.
+path: <PROJECT_ROOT>/03_matrix_pharmacy/datasets
+test:
+  - yolo_clutter/val/images
+  - yolo_clutter_sparse/val/images
+names:
+  0: medicine_bottle
+  1: medicine_box
+  2: medicine_cabinet
+  3: robot_gripper

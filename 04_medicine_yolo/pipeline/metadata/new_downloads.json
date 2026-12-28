@@ -1,0 +1,38 @@
+[
+  {
+    "key": "E",
+    "workspace": "spot-datasets-ectut",
+    "project": "spot-medicine-bottle-dataset",
+    "version": "1",
+    "name": "SPOT Medicine Bottle Dataset",
+    "local": "pipeline\\datasets\\E_spot-medicine-bottle-dataset",
+    "status": "ok"
+  },
+  {
+    "key": "F",
+    "workspace": "radhikaramireddy96-gmail-com",
+    "project": "medicine-bottle-ah3u2",
+    "version": "4",
+    "name": "medicine bottle (radhikaramireddy)",
+    "local": "pipeline\\datasets\\F_medicine-bottle-ah3u2",
+    "status": "ok"
+  },
+  {
+    "key": "G",
+    "workspace": "s-workspace-gfchf",
+    "project": "medicine-bottle-ldasr",
+    "version": "1",
+    "name": "medicine bottle (s workspace)",
+    "local": "pipeline\\datasets\\G_medicine-bottle-ldasr",
+    "status": "ok"
+  },
+  {
+    "key": "H",
+    "workspace": "classproj",
+    "project": "medicine-bottle-fqnpf",
+    "version": "5",
+    "name": "medicine bottle (classproj)",
+    "local": "pipeline\\datasets\\H_medicine-bottle-fqnpf",
+    "status": "ok"
+  }
+]

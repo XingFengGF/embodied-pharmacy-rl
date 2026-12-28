@@ -1,0 +1,21 @@
+# Medicine YOLO dataset configuration
+# Grouped split (70/20/10) is performed by scripts/split_dataset.py.
+# Paths are relative to the project root (medicine_yolo/).
+
+path: .
+train: datasets/images/train
+val: datasets/images/val
+test: datasets/images/test
+
+nc: 4
+names:
+  0: medicine_box
+  1: medicine_bottle
+  2: barcode_region
+  3: storage_slot
+
+# Annotation convention:
+# 0 medicine_box       - medicine carton / paper box packaging
+# 1 medicine_bottle    - medicine bottle / plastic vial
+# 2 barcode_region     - full barcode area including required quiet zones
+# 3 storage_slot       - ONE individual storage cell (not the whole shelf)

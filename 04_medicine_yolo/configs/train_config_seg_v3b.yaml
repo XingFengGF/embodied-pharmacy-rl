@@ -1,0 +1,13 @@
+# Seg v3b: v3 warm-start + labeled real webcam frame (augmented)
+model: checkpoints_seg_v3/best.pt
+epochs: 8
+imgsz: 640
+batch: 8
+seed: 42
+device: 0
+workers: 0
+patience: 0
+optimizer: auto
+lr0: 0.0003
+cos_lr: true
+close_mosaic: 2

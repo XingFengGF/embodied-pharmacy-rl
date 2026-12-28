@@ -1,0 +1,866 @@
+# -*- coding: utf-8 -*-
+"""Scripted dual-arm expert for the clutter task (sensor-only: wrist RGB-D + YOLO + encoders + forces).
+
+Both arms work at the same time, each with its own wrist camera / perception and its own target
+pads (division of labour):
+  left arm  : objects that start in the left half of the bin -> orange pads left of the bin
+  right arm : objects that start in the right half of the bin -> blue pads right of the bin
+Every object gets its own pad: per arm the objects are sorted by bin y (row 0, 1, 2 from the
+front) and mapped to the arm's pads in canonical order (deepest first), the same deterministic
+rule as the env's `_assign_slots`, so the front-row object picked first is placed on the
+deepest pad and the placement order is always deep -> front (collision-free).
+
+Per-arm state machine:
+  select   : take the next pending object of this arm (visible, corridor clear)
+  pregrasp : move the TCP 9 cm behind the object along the approach axis, gripper open
+  descend  : advance to the calibrated grasp point (TCP = centre - pinch_ahead*approach + z_off)
+  close    : ramp the gripper command until the finger force reaches the target window (5..8 N),
+             never exceeding F_safe
+  lift     : servo the TCP up 10 cm (no joint teleport)
+  air      : carry to the air point above the bin front edge
+  reorient : rotate the wrist so the held object's up -> +Z and front -> -Y (proprioceptive
+             held-object estimate captured at grasp time from perception)
+  carry    : move above this object's target pad
+  lower    : set the object down on the pad
+  release  : open the gripper, retreat, mark the object done, select the next one
+
+Outputs the same 14-dim incremental action as the RL policy (right 7 dims, then left 7 dims).
+"""
+from __future__ import annotations
+
+import argparse
+import copy
+import math
+import os
+import sys
+import time
+
+import numpy as np
+
+SCRIPTS = os.path.dirname(os.path.abspath(__file__))
+PROJ = os.path.dirname(SCRIPTS)
+sys.path.insert(0, SCRIPTS)
+
+from g1_dual_arm_ik import axis_angle, rot_err, rot_z
+from clutter_env import ClutterEnv, ACT_DIM, ACT_POS, ACT_ROT, GRIPPER_CMD_MAX, SIDES
+
+
+def wrap_pi(a):
+    return (a + math.pi) % (2.0 * math.pi) - math.pi
+
+
+def wrap_half_pi(a):
+    return (a + 0.5 * math.pi) % math.pi - 0.5 * math.pi
+
+
+class _ArmExpert:
+    """State machine of one arm (sensor-only: uses this arm's wrist perception)."""
+
+    def __init__(self, env, side):
+        self.env = env
+        self.side = side
+        self.peer = None
+        self.reset()
+
+    def reset(self):
+        self.phase = 'select'
+        self.t_phase = 0
+        self.total = 0
+        self.tasks = None          # [{'kind', 'center', 'slot', 'done'}] assigned to this arm
+        self.task = None
+        self.target = None
+        self.target_kind = None
+        self.slot = None
+        self.grasp_yaw = 0.0
+        self.grasp_pos = None
+        self.pregrasp_pos = None
+        self.R_grasp = None
+        self.R_final = None
+        self.cmd = 0.0
+        self.hold_cnt = 0
+        self.lift_goal = None
+        self.air_point = None
+        self.place_pos = None
+        self.place_high = None
+        self.retreat_pos = None
+        self.last_perc = -1
+        self.stuck_cnt = 0
+        self.last_rot_err = None
+        self.log = []
+        self.failed = False
+        self.fail_reason = None
+        self.phases_seen = []
+        self.wait_cnt = 0
+        self.attempts = 0          # failed grasp attempts on the current task
+        self.done_pads = set()     # names of this arm's pads whose object has been placed
+        self.retreat_wait = False  # aborted inside the bin: open the gripper before pulling back
+        self._moved_cnt = 0
+
+    # state that is rolled back during DAgger policy steps so the state machine only advances
+    # on steps where its own action was actually executed (see ClutterExpert.act(advance=False))
+    _STATE_KEYS = (
+        'phase', 't_phase', 'total', 'tasks', 'task', 'target', 'target_kind', 'slot', 'grasp_yaw',
+        'grasp_pos', 'pregrasp_pos', 'R_grasp', 'R_final', 'cmd', 'hold_cnt', 'lift_goal',
+        'air_point', 'place_pos', 'place_high', 'retreat_pos', 'last_perc', 'stuck_cnt',
+        'last_rot_err', 'log', 'failed', 'fail_reason', 'phases_seen', 'wait_cnt', 'attempts',
+        'done_pads', 'grasp_center', 'moved_abort', 'desc_stage', 'place_retries',
+        'retreat_wait', '_moved_cnt',
+    )
+
+    def snapshot(self):
+        return {k: copy.deepcopy(getattr(self, k)) for k in self._STATE_KEYS if hasattr(self, k)}
+
+    def restore(self, snap):
+        for k, v in snap.items():
+            setattr(self, k, v)
+
+    # ------------------------------------------------------------------ helpers
+    def _note(self, msg):
+        self.log.append('[%s %s] %s' % (self.side, self.phase, msg))
+
+    def _goto(self, phase, **kw):
+        self._note('done after %d steps' % self.t_phase)
+        self.phase = phase
+        self.t_phase = 0
+        self.phases_seen.append(phase)
+        for k, v in kw.items():
+            setattr(self, k, v)
+
+    def _servo(self, env, pos_des, R_des, cmd, pos_step=ACT_POS, rot_step=ACT_ROT):
+        s = self.side
+        a = np.zeros(7)
+        tgt_p = env.tgt_pos[s]
+        tgt_R = env.tgt_R[s]
+        if R_des is None:
+            R_des = tgt_R
+        # pos_step is the error that maps to a full action, so the loop gain is ACT_POS/pos_step.
+        # A pos_step below ACT_POS makes the gain > 1: the arm then bounces across the target at
+        # full 15 mm steps every tick (a +/-7.5 mm limit cycle around the grasp point that
+        # slammed deep-row fingers into the bin wall). Clamp the gain to <= 1 (deadbeat).
+        ps = max(float(pos_step), ACT_POS)
+        rs = max(float(rot_step), ACT_ROT)
+        dp = (np.asarray(pos_des, dtype=float) - tgt_p) / ps
+        n = float(np.linalg.norm(dp))
+        if n > 1.0:
+            dp = dp / n
+        a[0:3] = np.clip(dp, -1.0, 1.0)
+        er = rot_err(R_des, tgt_R)
+        B_l = env.ik.arm[s]['B_l']
+        a_w = tgt_R @ B_l[:, 0]
+        c_w = tgt_R @ B_l[:, 1]
+        d = np.array([float(er @ a_w), float(er @ c_w), float(er[2])]) / rs
+        a[3:6] = np.clip(d, -1.0, 1.0)
+        a[6] = 2.0 * float(np.clip(cmd, 0.0, 1.0)) - 1.0
+        return a
+
+    def _pos_err(self, env, pos_des):
+        return float(np.linalg.norm(env.tgt_pos[self.side] - np.asarray(pos_des, dtype=float)))
+
+    def _rot_err(self, env, R_des):
+        return float(np.linalg.norm(rot_err(R_des, env.tgt_R[self.side])))
+
+    def _perc(self, env):
+        return env.perc_objects_by_side[self.side]
+
+    def _live(self, env, max_age=None):
+        """Fresh entries of the fused object map (seen within the last couple of perception ticks)."""
+        if max_age is None:
+            max_age = 2 * int(getattr(env, 'perception_every', 8))
+        return [t for t in env.obj_map if (env.steps - t.get('last_seen', -10 ** 9)) <= max_age]
+
+    def _in_bin(self, c, pad=0.02):
+        return (env_ix(self, env) - pad <= c[0] <= env_ix(self, env, 1) + pad and
+                env_iy(self, env) - pad <= c[1] <= env_iy(self, env, 1) + pad)
+
+    # ------------------------------------------------------------------ target selection
+    def _candidates(self, env):
+        """Detected objects of this arm's half of the bin that are free to grasp: upright, inside
+        the bin, and with no other object blocking the horizontal approach corridor in front."""
+        s = self.side
+        live = self._live(env)
+        all_objs = env.obj_map
+        cx = 0.5 * (env.ix0 + env.ix1)
+        out = []
+        for t in live:
+            c = t['center']
+            if not (env.ix0 - 0.02 <= c[0] <= env.ix1 + 0.02 and env.iy0 - 0.02 <= c[1] <= env.iy1 + 0.02):
+                continue
+            if (c[0] < cx) != (s == 'left'):
+                continue
+            if c[2] > env.floor_top + 0.12 or c[2] < env.floor_top + 0.01:
+                continue
+            up_z = float(t['up'][2])
+            if up_z < 0.80:
+                continue
+            kind = t['kind']
+            top_z = t.get('top_z')
+            z_grasp = (float(top_z) - env.obj_half_h[kind] + env.grasp_z_off[kind]) if top_z is not None \
+                else float(c[2]) + env.grasp_z_off[kind]
+            # corridor check: the open gripper (finger pads at +-0.0685 +- 0.012, base 0.16 behind
+            # the TCP) sweeps a 0.165 m wide, 0.20 m long volume at the grasp height; any other
+            # object inside that volume blocks the approach
+            blocked = False
+            for t2 in all_objs:
+                if t2 is t:
+                    continue
+                if int(t2.get('hits', 1)) < 2:
+                    continue          # unconfirmed single-frame detection (ghost), not a real blocker
+                c2 = t2['center']
+                r2x = 0.05 if t2['kind'] == 'box' else 0.02
+                r2y = 0.035 if t2['kind'] == 'box' else 0.02
+                if abs(c2[0] - c[0]) > 0.050 + r2x:
+                    continue
+                dy = c[1] - c2[1]
+                if not (-0.02 - r2y < dy < 0.18 + r2y):
+                    continue
+                top2 = t2.get('top_z')
+                top2 = float(top2) if top2 is not None else float(c2[2]) + 0.03
+                if top2 > z_grasp - 0.020:
+                    blocked = True
+                    break
+            psi = math.atan2(float(t['front'][0]), -float(t['front'][1]))
+            feas = (-math.radians(55.0) <= psi <= math.radians(32.0)) and t['front_conf'] >= 0.35
+            score = 2.0 * (1.0 if feas else 0.0) + 1.0 * t['front_conf'] + 0.4 * up_z + 0.3 * t['conf'] \
+                - 0.5 * abs(psi) + 0.6 * min(1.0, max(0.0, (c[2] - env.floor_top - 0.025) / 0.025)) \
+                - (3.0 if blocked else 0.0)
+            out.append((score, t, psi, feas, blocked))
+        out.sort(key=lambda x: -x[0])
+        return out
+
+    def _rows_y(self, env):
+        """Bin row y coordinates (row 0 = front) from the scene grid (same as env._place_objects)."""
+        return [env.iy0 + 0.030, float(env.bin_center[1]), env.iy1 - 0.030]
+
+    def _n_rows(self, env):
+        cur = int(getattr(env, 'curriculum', 2))
+        return 1 if cur <= 0 else (2 if cur == 1 else 3)
+
+    def _all_done(self, env):
+        """Done when every pad this arm's curriculum uses has been filled."""
+        pads = env.pads_by_arm[self.side][:self._n_rows(env)]
+        return all(sl['name'] in self.done_pads for sl in pads)
+
+    def _sync_tasks(self, env):
+        """Task list for this arm from the fused object map. Assignment is deterministic and
+        identical to the env's `_assign_slots`: a task's bin row (0, 1, 2 from the front,
+        from its y against the known grid rows) selects the arm's pad with the same index
+        (canonical order = deepest first). No sticky pads, so a row that was occluded at
+        first refresh still lands on the right pad once it appears."""
+        s = self.side
+        cx = 0.5 * (env.ix0 + env.ix1)
+        pads = env.pads_by_arm[s]
+        rows = self._rows_y(env)
+        best_by_row = {}
+        for t in env.obj_map:
+            c = np.asarray(t['center'], dtype=float)
+            if not (env.ix0 - 0.02 <= c[0] <= env.ix1 + 0.02 and env.iy0 - 0.02 <= c[1] <= env.iy1 + 0.02):
+                continue
+            if (c[0] < cx) != (s == 'left'):
+                continue
+            r = int(np.argmin([abs(float(c[1]) - ry) for ry in rows]))
+            if r >= len(pads):
+                continue
+            dy = abs(float(c[1]) - rows[r])
+            if r not in best_by_row or dy < best_by_row[r][0]:
+                best_by_row[r] = (dy, t, c)
+        tasks = []
+        for r in sorted(best_by_row):
+            dy, t, c = best_by_row[r]
+            sl = pads[r]
+            tasks.append({'kind': t['kind'], 'center': c, 'slot': sl,
+                          'done': sl['name'] in self.done_pads, 'row': r})
+        tasks.sort(key=lambda x: (x['row'], float(x['center'][2])))
+        self.tasks = tasks
+        return tasks
+
+    def _find_task_track(self, env, task, live):
+        """Current live track of a task's object (matched by kind + position near its last pose)."""
+        best = None
+        for t in live:
+            c = t['center']
+            if not (env.ix0 - 0.03 <= c[0] <= env.ix1 + 0.03 and env.iy0 - 0.03 <= c[1] <= env.iy1 + 0.03):
+                continue
+            if t['kind'] != task['kind']:
+                continue
+            dxy = math.hypot(float(c[0] - task['center'][0]), float(c[1] - task['center'][1]))
+            dz = abs(float(c[2] - task['center'][2]))
+            if dxy < 0.06 and dz < 0.035 and (best is None or dxy < best[0]):
+                best = (dxy, t)
+        return best[1] if best is not None else None
+
+    def _setup_grasp(self, env, t, psi):
+        s = self.side
+        self.target = {k: (np.array(v, dtype=float) if isinstance(v, np.ndarray) else v) for k, v in t.items()}
+        self.target_kind = t['kind']
+        self.grasp_center = np.array(t['center'], dtype=float)
+        self.moved_abort = False
+        self._moved_cnt = 0
+        self.desc_stage = 0
+        self.place_retries = 0
+        self.place_high = None
+        # Keep the hand within +-8 deg of the bin axes: with a larger hand yaw the open
+        # knuckle swings towards the side wall (reach 0.098 m at 17 deg vs 0.089 m at 0 deg)
+        # and the only collision-free TCP window between wall and object end vanishes. A box
+        # rotated 17 deg is still pinched reliably by pads yawed 8 deg (rel <= 9 deg).
+        if t['kind'] == 'box':
+            theta = wrap_half_pi(psi)
+            theta = float(np.clip(theta, -math.radians(8.0), math.radians(8.0)))
+        else:
+            theta = float(np.clip(psi, -math.radians(8.0), math.radians(8.0)))
+        self.grasp_yaw = theta
+        self._refresh_grasp(env)
+
+    def _refresh_grasp(self, env):
+        s = self.side
+        t = self.target
+        c = np.asarray(t['center'], dtype=float)
+        # lateral search offset on retries: one-finger contact means the estimate is a bit off
+        off = [0.0, 0.008, -0.008, 0.016, -0.016][min(self.attempts, 4)]
+        if off != 0.0:
+            lat = np.cross(np.asarray(t['up'], dtype=float), np.asarray(t['front'], dtype=float))
+            lat[2] = 0.0
+            n = float(np.linalg.norm(lat))
+            if n > 1e-6:
+                c = c + lat / n * off
+        R_des = env.ik.R_des_yaw(s, self.grasp_yaw)
+        a_w = R_des @ env.ik.arm[s]['B_l'][:, 0]
+        kind = self.target_kind
+        zoff = env.grasp_z_off[kind]
+        # grasp height from the perceived TOP face (robust to centre-z bias):
+        #   box: TCP = top - half_h + z_off,  bottle: TCP = top - half_h (centre of the cap)
+        top_z = t.get('top_z')
+        if top_z is not None:
+            z = float(top_z) - env.obj_half_h[kind] + zoff
+        else:
+            z = float(c[2]) + zoff
+        if kind == 'bottle':
+            # bottles stand in the back row, ~10 mm from the bin's 50 mm tall back wall
+            # (top z = 0.804); a grip at the bottle's mid-height (z ~ 0.802) puts the finger
+            # links level with the wall top and they ram it at q ~ 0.8 while closing
+            # (20-40 N). Pinch 26 mm above mid-height instead (pads land ~0.81-0.85, still on
+            # the 0.10 m body): with the ~4 mm PD sag the finger bottoms stay ~20 mm above the
+            # wall top for the whole close.
+            z += 0.032
+        self.grasp_pos = np.array([c[0] - env.pinch_ahead * a_w[0], c[1] - env.pinch_ahead * a_w[1], z])
+        # keep the fully open gripper off the bin's side walls: objects sit only ~7 mm from
+        # the inner wall face and the hand envelope (measured over all gripper geom AABBs at
+        # q=0) reaches 0.0887 m along the closing axis at yaw 0, growing by 0.033*sin(yaw)
+        # (the yawed knuckle swings towards the wall; hand yaw is capped at +-8 deg so the
+        # reach stays <= 0.0933 m). 2 mm control margin on top. The pinch sits at most
+        # ~7 mm off the object's centre: the open finger links only leave ~9 mm of lateral
+        # slack before they clip the object's end during descent (a larger offset jammed
+        # a box end with >100 N in testing); the object slides those ~7 mm between the pads
+        # while closing.
+        th_yaw = float(self.grasp_yaw)
+        if s == 'left':
+            reach = 0.0887 - 0.033 * math.sin(th_yaw) + 0.002
+            self.grasp_pos[0] = max(self.grasp_pos[0], env.ix0 + reach)
+        else:
+            reach = 0.0887 + 0.033 * math.sin(th_yaw) + 0.002
+            self.grasp_pos[0] = min(self.grasp_pos[0], env.ix1 - reach)
+        self.pregrasp_pos = self.grasp_pos - 0.09 * a_w + np.array([0.0, 0.0, 0.035])
+        self.R_grasp = R_des
+
+    def _refresh_target(self, env):
+        """Update the target estimate from fresh perception (before it is occluded by the gripper)."""
+        if self.target is None or self.phase in ('lift', 'air', 'reorient', 'carry', 'lower',
+                                                 'release', 'retreat', 'hold', 'done'):
+            return
+        if env.last_perc_step == self.last_perc:
+            return
+        self.last_perc = env.last_perc_step
+        best = None
+        for t in self._live(env, max_age=int(getattr(env, 'perception_every', 8))):
+            if t['kind'] != self.target_kind:
+                continue
+            d = float(np.linalg.norm(t['center'] - self.target['center']))
+            if d < 0.06 and (best is None or d < best[0]):
+                best = (d, t)
+        if best is None:
+            return
+        t = best[1]
+        psi = math.atan2(float(t['front'][0]), -float(t['front'][1]))
+        if self.phase == 'close':
+            # own fingers occlude the object here: detections jump by 1-2cm, so do not trust
+            # them. Only while no pinch force is established yet (fingers just sweeping in)
+            # does a repeated large displacement with a clear front view count as "pushed
+            # away"; once the pinch carries force the grasp is real and perception noise
+            # must not abort it (a healthy 9.6 N pinch was aborted this way in testing)
+            if float(env.forces[self.side].min()) >= 0.8:
+                self._moved_cnt = 0
+                return
+            far = float(np.linalg.norm(np.asarray(t['center'], dtype=float) - self.grasp_center)) > 0.045
+            if t.get('front_conf', 0.0) >= 0.5 and far:
+                self._moved_cnt += 1
+                if self._moved_cnt >= 2:
+                    self.moved_abort = True
+            else:
+                self._moved_cnt = 0
+            return
+        old_c = np.asarray(self.target['center'], dtype=float).copy()
+        self.target = {k: (np.array(v, dtype=float) if isinstance(v, np.ndarray) else v) for k, v in t.items()}
+        if self.phase == 'descend':
+            # only refine laterally while descending (keep the current height profile smooth)
+            self.target['center'][2] = old_c[2]
+        if self.phase == 'pregrasp' and t['front_conf'] >= 0.5:
+            # the closer pre-grasp view sees the front marker clearly: refine the grasp yaw
+            if t['kind'] == 'box':
+                th = wrap_half_pi(psi)
+            else:
+                th = psi
+            self.grasp_yaw = float(np.clip(th, -math.radians(8.0), math.radians(8.0)))
+        self._refresh_grasp(env)
+        self.grasp_center = np.array(t['center'], dtype=float)
+        if self.task is not None and self.phase in ('pregrasp', 'descend'):
+            self.task['center'] = np.array(t['center'], dtype=float)
+
+    # ------------------------------------------------------------------ main step
+    def act(self, env):
+        s = self.side
+        self.t_phase += 1
+        self.total += 1
+        cur = env.tgt_pos[s]
+        # grip force servo while carrying: each medicine has its own mass, so keep the pinch
+        # force near 0.8*F_safe (enough friction for heavy objects, below the crush limit)
+        if self.phase in ('lift', 'air', 'reorient', 'carry', 'lower') and self.task is not None:
+            f_safe = env.F_safe[self.task['kind']]
+            f_now = float(env.forces[s].min())
+            f_max = float(env.forces[s].max())
+            if f_now < 0.62 * f_safe and f_max < 0.80 * f_safe:
+                self.cmd = min(0.80, self.cmd + 0.012)
+            elif f_max > 0.80 * f_safe:
+                self.cmd = max(0.15, self.cmd - 0.03)
+        cmd_hold = min(self.cmd, 0.85)
+
+        if self.phase == 'select':
+            self._refresh_target(env)
+            if self.retreat_wait:
+                # aborted with the fingers still around/in the object: open fully at the
+                # current pose before retracting, otherwise the half-closed fingers drag it
+                if env.grip_q[s] > 0.12 and self.t_phase < 45:
+                    return self._servo(env, cur, env.tgt_R[s], 0.0)
+                self.retreat_wait = False
+            if self.t_phase < 2:
+                self._sync_tasks(env)
+            # bring the wrist camera back over the bin so the arm can see its next target
+            obs_p, obs_R = env.tcp_obs[s], env.R_obs[s]
+            at_obs = (self._pos_err(env, obs_p) < 0.030 and self._rot_err(env, obs_R) < 0.15)
+            if not at_obs:
+                return self._servo(env, obs_p, obs_R, 0.0, pos_step=0.010)
+            self._sync_tasks(env)
+            if self._all_done(env) or (self.tasks and all(task['done'] for task in self.tasks)):
+                self._goto('done')
+                return self._servo(env, cur, env.tgt_R[s], 0.0)
+            live = self._live(env)
+            cands = self._candidates(env)
+            pick = None
+            for task in self.tasks:
+                if task['done']:
+                    continue
+                t = self._find_task_track(env, task, live)
+                if t is None:
+                    continue
+                good = None
+                for c in cands:
+                    if c[1] is t:
+                        good = c
+                        break
+                if good is None or good[4] or not good[3]:
+                    continue          # blocked / not feasible (front marker hidden): try another task
+                pick = (task, good)
+                break
+            if pick is None:
+                if self.t_phase > 160:
+                    self.failed = True
+                    self.fail_reason = 'no_target'
+                    self._goto('done')
+                return self._servo(env, cur, env.tgt_R[s], 0.0)
+            task, (score, t, psi, feas, blocked) = pick
+            self.task = task
+            self.slot = task['slot']
+            self._setup_grasp(env, t, psi)
+            self._note('target %s center=%s slot=(%.3f,%.3f) psi=%.0fdeg theta=%.0fdeg front_conf=%.2f' % (
+                t['kind'], np.round(t['center'], 3), task['slot']['xy'][0], task['slot']['xy'][1],
+                math.degrees(psi), math.degrees(self.grasp_yaw), t['front_conf']))
+            self.last_perc = env.last_perc_step
+            self._goto('pregrasp')
+            return self._servo(env, self.pregrasp_pos, self.R_grasp, 0.0)
+
+        if self.phase == 'pregrasp':
+            self._refresh_target(env)
+            a = self._servo(env, self.pregrasp_pos, self.R_grasp, 0.0)
+            ok = (self._pos_err(env, self.pregrasp_pos) < 0.010 and self._rot_err(env, self.R_grasp) < 0.06)
+            # row lock: never dive into the bin on the same row as the other arm
+            peer_busy = False
+            if self.peer is not None and self.peer.phase in ('pregrasp', 'descend', 'close') \
+                    and self.peer.target is not None:
+                if abs(float(self.peer.target['center'][1]) - float(self.target['center'][1])) < 0.09:
+                    # same-row picks are serialised: left arm has priority
+                    if self.peer.phase in ('descend', 'close') or (self.peer.phase == 'pregrasp' and self.side == 'right'):
+                        peer_busy = True
+            if peer_busy:
+                self.wait_cnt += 1
+            elif ok or self.t_phase > 140:
+                self.desc_stage = 0
+                self._goto('descend')
+            return a
+
+        if self.phase == 'descend':
+            self._refresh_target(env)
+            if self.desc_stage == 0:
+                # stage 1: hover 4 cm above the object's top face so the last perception update
+                # (fresh centre) arrives before the fingers enter the bin, and the palm clears
+                # the object while crossing over it (transit sag/overshoot is > 1 cm; a hover
+                # only 8 mm above a box top knocked the next row's box flat in testing)
+                top_z = self.target.get('top_z')
+                hz = self.grasp_pos[2] + 0.030
+                if top_z is not None:
+                    hz = max(hz, float(top_z) + 0.040)
+                hover = np.array([self.grasp_pos[0], self.grasp_pos[1], hz])
+                a = self._servo(env, hover, self.R_grasp, 0.0, pos_step=0.020)
+                if self._pos_err(env, hover) < 0.008 or self.t_phase > 80:
+                    self.desc_stage = 1
+                return a
+            # stage 2: slow final descent (avoid pushing the object / neighbours). pos_step 0.10
+            # caps the gain at ACT_POS/0.10: a 6 cm approach decays smoothly (~20-25 steps,
+            # <= 7.5 mm/step) instead of slamming 15 mm/step and sagging into the object
+            a = self._servo(env, self.grasp_pos, self.R_grasp, 0.0, pos_step=0.10)
+            if self._pos_err(env, self.grasp_pos) < 0.005 or self.t_phase > 140:
+                self.cmd = 0.0
+                self.hold_cnt = 0
+                self._goto('close')
+            return a
+
+        if self.phase == 'close':
+            self._refresh_target(env)
+            if self.moved_abort:
+                self.attempts += 1
+                self.cmd = 0.0
+                self.moved_abort = False
+                self.task = None
+                self.target = None
+                self._note('target moved during close -> retry %d' % self.attempts)
+                if self.attempts <= 5:
+                    self.retreat_wait = True
+                    self._goto('select')
+                else:
+                    self.failed = True
+                    self.fail_reason = 'close_failed'
+                    self._goto('done')
+                return self._servo(env, cur, env.tgt_R[s], 0.0)
+            # keep the TCP at the grasp point, ramp the gripper command
+            if self.t_phase > 2:
+                self.cmd = min(1.0, self.cmd + 0.015)
+            fmin = float(env.forces[s].min())
+            fmax = float(env.forces[s].max())
+            kind = self.target_kind or 'box'
+            f_hi = env.F_tgt[1]
+            f_lo = env.F_tgt[0]
+            f_safe = env.F_safe[kind]
+            f_abort = min(0.85 * env.F_crush[kind], 1.25 * f_safe)
+            if fmax > f_abort and self.t_phase > 6:
+                # one finger jammed against the object/neighbour: release immediately, do not crush
+                self.attempts += 1
+                self.cmd = 0.0
+                self.task = None
+                self.target = None
+                self._note('over-force fmax=%.1f -> release, retry %d' % (fmax, self.attempts))
+                if self.attempts <= 5:
+                    self.retreat_wait = True
+                    self._goto('select')
+                else:
+                    self.failed = True
+                    self.fail_reason = 'over_force'
+                    self._goto('done')
+                return self._servo(env, cur, env.tgt_R[s], 0.0)
+            if fmax > f_safe:
+                self.cmd = max(0.0, self.cmd - 0.04)
+            a = self._servo(env, self.grasp_pos, self.R_grasp, self.cmd, pos_step=0.006)
+            reached = (fmin >= 0.8 * f_hi) or (fmin >= f_lo and self.cmd >= 0.85)
+            if reached:
+                self.hold_cnt += 1
+            # closed on nothing / jammed: go back to the observe pose and retry the pick
+            if not reached and self.t_phase > 55 and fmin < 0.8:
+                self.attempts += 1
+                self.cmd = 0.0
+                self.task = None
+                self.target = None
+                self._note('close missed (fmin=%.1f fmax=%.1f) -> retry %d' % (fmin, fmax, self.attempts))
+                if self.attempts <= 5:
+                    self.retreat_wait = True
+                    self._goto('select')
+                else:
+                    self.failed = True
+                    self.fail_reason = 'close_failed'
+                    self._goto('done')
+                return self._servo(env, cur, self.R_grasp, 0.0)
+            if (reached and self.hold_cnt >= 8) or self.t_phase > 380:
+                if fmin >= 2.5:
+                    # keep the achieved command: boxes reach the window at cmd~0.4 while
+                    # bottles (40 mm) need cmd~0.78-0.80; clamping to 0.50 opens the fingers
+                    # off a bottle and it slips during lift
+                    self._note('grasp force fmin=%.1f fmax=%.1f cmd=%.2f' % (fmin, fmax, self.cmd))
+                    self.lift_goal = env.tcp[s] + np.array([0.0, 0.0, 0.10])
+                    air_x = env.bin_center[0] + (0.0 if s == 'right' else -0.15)
+                    self.air_point = np.array([air_x, env.bin_center[1] - 0.10, env.floor_top + 0.21])
+                    self._goto('lift')
+                else:
+                    self._note('close failed fmin=%.2f fmax=%.2f cmd=%.2f' % (fmin, fmax, self.cmd))
+                    self.failed = True
+                    self.fail_reason = 'close_failed'
+                    self._goto('done')
+            return a
+
+        if self.phase == 'lift':
+            a = self._servo(env, self.lift_goal, self.R_grasp, cmd_hold, pos_step=0.004)
+            if env.tcp[s][2] >= self.lift_goal[2] - 0.006 or self.t_phase > 80:
+                if float(env.forces[s].min()) < 1.5:
+                    self._note('slip during lift fmin=%.2f' % float(env.forces[s].min()))
+                    self.failed = True
+                    self.fail_reason = 'slip'
+                    self._goto('done')
+                else:
+                    self._goto('air')
+            return a
+
+        if self.phase == 'air':
+            a = self._servo(env, self.air_point, self.R_grasp, cmd_hold, pos_step=0.006)
+            if self._pos_err(env, self.air_point) < 0.012 or self.t_phase > 140:
+                R_obj = env.held_est[s]['R']
+                R_delta = R_obj.T                      # maps object frame -> world target frame
+                self.R_final = R_delta @ env.tgt_R[s]
+                self.stuck_cnt = 0
+                self.last_rot_err = None
+                self._note('reorient start: up=%s front=%s  yaw=%.0fdeg' % (
+                    np.round(R_obj[:, 2], 2), np.round(-R_obj[:, 1], 2),
+                    math.degrees(math.atan2(R_delta[1, 0], R_delta[0, 0]))))
+                self._goto('reorient')
+            return a
+
+        if self.phase == 'reorient':
+            a = self._servo(env, self.air_point, self.R_final, cmd_hold, pos_step=0.006)
+            re = self._rot_err(env, self.R_final)
+            if re < 0.04 or self.t_phase > 160:
+                self._note('reorient done err=%.3f' % re)
+                self.R_final = env.tgt_R[s].copy()
+                self._goto('carry')
+            else:
+                if self.last_rot_err is not None and re > self.last_rot_err - 0.004:
+                    self.stuck_cnt += 1
+                else:
+                    self.stuck_cnt = 0
+                self.last_rot_err = re
+                if self.stuck_cnt > 25:
+                    self._note('reorient stuck err=%.2f, keep current orientation' % re)
+                    self.R_final = env.tgt_R[s].copy()
+                    self._goto('carry')
+            return a
+
+        if self.phase == 'carry':
+            if self.place_high is None:
+                self._compute_place(env)
+            a = self._servo(env, self.place_high, self.R_final, cmd_hold, pos_step=0.008)
+            if self._pos_err(env, self.place_high) < 0.014 or self.t_phase > 180:
+                self._goto('lower')
+            return a
+
+        if self.phase == 'lower':
+            # gentle proportional descent: pos_step is the error that maps to a full action
+            # (full action moves ACT_POS=15 mm), so 0.06 gives a 0.25 gain -> <=4 mm/step near
+            # the pad instead of slamming the box 15 mm/step into the board (force spike -> crush)
+            a = self._servo(env, self.place_pos, self.R_final, cmd_hold, pos_step=0.06)
+            fmax = float(env.forces[s].max())
+            # pad contact is kind-aware, 0.75 * F_crush (box 13.5, bottle 22.5): normal box
+            # holding forces are 8-10.4 N here (a 10.0 threshold false-triggered mid-air),
+            # while a wedged box spikes fast toward the 18 N crush limit
+            kind_place = self.target_kind or 'box'
+            f_contact = 0.75 * env.F_crush[kind_place]
+            if env.tcp[s][2] <= self.place_pos[2] + 0.004 or fmax > f_contact:
+                if fmax > f_contact:
+                    self._note('pad contact at tcp z=%.3f fmax=%.1f' % (env.tcp[s][2], fmax))
+                self._goto('release')
+            elif self.t_phase > 45:
+                # blocked / cannot reach the pad: never release in mid-air (it would drop the
+                # object and knock over what is already placed). Lift back and retry the approach.
+                if self.place_retries < 2:
+                    self.place_retries += 1
+                    self._note('lower stalled at tcp z=%.3f -> lift back and retry %d' % (
+                        env.tcp[s][2], self.place_retries))
+                    self.place_high = None
+                    self._goto('carry')
+                else:
+                    self._note('place blocked, keep holding (tcp z=%.3f)' % env.tcp[s][2])
+                    self.failed = True
+                    self.fail_reason = 'place_blocked'
+                    self._goto('done')
+            return a
+
+        if self.phase == 'release':
+            self.cmd = max(0.0, self.cmd - 0.10)
+            a = self._servo(env, self.place_pos, self.R_final, self.cmd, pos_step=0.003)
+            fmax = float(env.forces[s].max())
+            if (self.cmd <= 0.02 or fmax < 0.3) and self.t_phase >= 14:
+                self.retreat_pos = env.tcp[s] + np.array([0.0, -0.045, 0.09])
+                self._goto('retreat')
+            return a
+
+        if self.phase == 'retreat':
+            if self.retreat_pos is None:
+                self.retreat_pos = cur + np.array([0.0, -0.045, 0.09])
+            a = self._servo(env, self.retreat_pos, self.R_final, 0.0, pos_step=0.006)
+            if self._pos_err(env, self.retreat_pos) < 0.015 or self.t_phase > 60:
+                if self.task is not None:
+                    self.task['done'] = True
+                    if self.slot is not None:
+                        self.done_pads.add(self.slot['name'])
+                self.attempts = 0
+                self.place_pos = None
+                self.place_high = None
+                # one object per arm: both arms work at the same time, each on its own pad;
+                # hold still for a moment so the env's placement-hold window can elapse
+                self._goto('hold')
+            return a
+
+        if self.phase == 'hold':
+            a = self._servo(env, cur, env.tgt_R[s], 0.0)
+            if self.t_phase > 15:
+                if not self._all_done(env) and self.tasks is not None and \
+                        any(not t['done'] for t in self.tasks):
+                    # more medicines left on this arm's pads: select the next one
+                    self.task = None
+                    self.target = None
+                    self._goto('select')
+                elif not self._all_done(env):
+                    # nothing visible yet for a remaining row (occluded): refresh from perception
+                    self.task = None
+                    self.target = None
+                    self._goto('select')
+                else:
+                    self._goto('done')
+            return a
+
+        # done: hold pose, gripper open
+        return self._servo(env, cur, env.tgt_R[s], 0.0)
+
+    def _compute_place(self, env):
+        s = self.side
+        kind = self.target_kind or 'box'
+        hh = env.obj_half_h[kind]
+        zoff = env.grasp_z_off[kind]
+        a_w = self.R_final @ env.ik.arm[s]['B_l'][:, 0]
+        sl = self.slot
+        base = np.array([sl['xy'][0], sl['xy'][1], sl['z'] + hh]) - env.pinch_ahead * a_w + \
+            np.array([0.0, 0.0, zoff])
+        self.place_pos = base + np.array([0.0, 0.0, 0.002])
+        self.place_high = base + np.array([0.0, 0.0, 0.085])
+
+
+def env_ix(ex, env, hi=0):
+    return env.ix1 if hi else env.ix0
+
+
+def env_iy(ex, env, hi=0):
+    return env.iy1 if hi else env.iy0
+
+
+class ClutterExpert:
+    """Both arms at once: two independent per-arm state machines, one 14-dim action out."""
+
+    def __init__(self, env, verbose=False):
+        self.env = env
+        self.verbose = verbose
+        self.arms = {s: _ArmExpert(env, s) for s in SIDES}
+        self.arms['right'].peer = self.arms['left']
+        self.arms['left'].peer = self.arms['right']
+        self.reset()
+
+    def reset(self):
+        for a in self.arms.values():
+            a.reset()
+
+    @property
+    def log(self):
+        out = []
+        for s in SIDES:
+            out += self.arms[s].log
+        return out
+
+    @property
+    def failed(self):
+        return any(a.failed for a in self.arms.values())
+
+    @property
+    def t_phase(self):
+        return max(a.t_phase for a in self.arms.values())
+
+    @property
+    def phase(self):
+        if all(a.phase == 'done' for a in self.arms.values()):
+            return 'done'
+        return next((a.phase for a in self.arms.values() if a.phase != 'done'), 'select')
+
+    def act(self, env, advance=True):
+        """advance=False: compute the expert action at the current state without mutating any
+        arm state (used to label DAgger policy steps: the state machine must only move forward
+        on steps where its own action is actually executed)."""
+        a = np.zeros(ACT_DIM)
+        for i, s in enumerate(SIDES):
+            arm = self.arms[s]
+            if advance:
+                a[i * 7:(i + 1) * 7] = arm.act(env)
+            else:
+                snap = arm.snapshot()
+                a[i * 7:(i + 1) * 7] = arm.act(env)
+                arm.restore(snap)
+        return a
+
+
+# ---------------------------------------------------------------------- runner
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--episodes', type=int, default=3)
+    ap.add_argument('--curriculum', type=int, default=2)
+    ap.add_argument('--seed', type=int, default=0)
+    ap.add_argument('--perception-every', type=int, default=5)
+    ap.add_argument('--max-steps', type=int, default=1600)
+    ap.add_argument('--no-perception', action='store_true')
+    ap.add_argument('--verbose', action='store_true')
+    ap.add_argument('--vis-dir', type=str, default='')
+    args = ap.parse_args()
+    env = ClutterEnv(seed=args.seed, curriculum=args.curriculum, use_perception=not args.no_perception,
+                     perception_every=args.perception_every, max_steps=args.max_steps)
+    if args.vis_dir:
+        os.makedirs(args.vis_dir, exist_ok=True)
+    expert = ClutterExpert(env, verbose=args.verbose)
+    n_ok = 0
+    for ep in range(args.episodes):
+        seed = args.seed + ep
+        obs, info = env.reset(seed=seed)
+        expert.reset()
+        t0 = time.time()
+        phases = []
+        last_phase = None
+        while not env.done:
+            a = expert.act(env)
+            obs, r, done, info = env.step(a)
+            # expert finished its sequence: a failure can be cut short, a placement needs the
+            # env's success-hold window to elapse
+            if expert.phase == 'done' and (expert.failed or expert.t_phase > 25):
+                break
+            if expert.phase != last_phase:
+                last_phase = expert.phase
+                phases.append((expert.phase, info['steps'], round(info['phi'], 2)))
+        ok = bool(info.get('success'))
+        n_ok += int(ok)
+        print('[ep %d seed=%d] %s steps=%d time=%.1fs phi=%.2f placed=%s fail=%s milestones=%s' % (
+            ep, seed, 'SUCCESS' if ok else 'fail', info['steps'], time.time() - t0, info['phi'],
+            info.get('placed'), info.get('fail'), info.get('milestones')), flush=True)
+        print('    phases:', phases, flush=True)
+        for line in expert.log:
+            print('    ' + line, flush=True)
+    print('=== expert success %d/%d ===' % (n_ok, args.episodes))
+    env.close()
+
+
+if __name__ == '__main__':
+    main()
