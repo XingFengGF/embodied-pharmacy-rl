@@ -2,7 +2,7 @@
 """自主探索回归测试：随机安全起点 + 复用同一台机器人重置，断言覆盖率/位姿误差/卡困次数。
 
 Run with the MotrixSim venv:
-  & '<MOTRIXSIM_ROOT>\\.venv\\Scripts\\python.exe' scripts\\test_exploration_regression.py
+  & 'D:\\matrix sim\\motrixsim\\.venv\\Scripts\\python.exe' scripts\\test_exploration_regression.py
 Outputs: logs/explore_map/regression.json（每个 run 的地图输出在 logs/explore_map/regression/run_XX/）
 """
 from __future__ import annotations

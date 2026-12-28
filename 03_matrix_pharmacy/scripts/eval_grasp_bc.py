@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Evaluate the behavior-cloned grasp policy in MotrixSim (pure NumPy inference).
 
-Run with: & '<MOTRIXSIM_ROOT>\\.venv\\Scripts\\python.exe' scripts\\eval_grasp_bc.py
+Run with: & 'D:\\matrix sim\\motrixsim\\.venv\\Scripts\\python.exe' scripts\\eval_grasp_bc.py
 """
 from __future__ import annotations
 

@@ -267,7 +267,7 @@ while ($true) {
     if ($dataYamlToUse -and (Test-Path $dataYamlToUse)) {
         try {
             $dy = Get-Content -Path $dataYamlToUse -Raw -Encoding UTF8
-            if ($dy -match '(?m)^\s*pat<LOCAL_PATH>)\s*$') {
+            if ($dy -match '(?m)^\s*path:\s*(.+?)\s*$') {
                 $p = $Matches[1].Trim().Trim('"').Trim("'")
                 if ($p -and (Test-Path $p)) { $datasetRoot = $p }
             }

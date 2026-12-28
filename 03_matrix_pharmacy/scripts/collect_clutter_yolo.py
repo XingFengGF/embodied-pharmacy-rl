@@ -10,7 +10,7 @@ For each sample:
 Output: datasets/yolo_clutter/{train,val}/{images,labels} + data.yaml snippet
 
 Run (motrixsim venv):
-  & '<MOTRIXSIM_ROOT>\\.venv\\Scripts\\python.exe' scripts/collect_clutter_yolo.py --n-train 700 --n-val 120
+  & 'D:\\matrix sim\\motrixsim\\.venv\\Scripts\\python.exe' scripts/collect_clutter_yolo.py --n-train 700 --n-val 120
 """
 from __future__ import annotations
 
@@ -488,7 +488,7 @@ def main():
                     i + 1, total, made['train'], made['val'], el, el / (i + 1)), flush=True)
     yaml = os.path.join(args.out, 'data_clutter.yaml')
     with open(yaml, 'w', encoding='utf-8') as f:
-        f.write('path: %s\ntrain: train/images\nval: val/images\nnc: 4\nname<LOCAL_PATH>  0: medicine_bottle\n'
+        f.write('path: %s\ntrain: train/images\nval: val/images\nnc: 4\nnames:\n  0: medicine_bottle\n'
                 '  1: medicine_box\n  2: medicine_cabinet\n  3: robot_gripper\n' % args.out.replace('\\', '/'))
     print('DONE train=%d val=%d  %.1fs  -> %s' % (made['train'], made['val'], time.time() - t0, args.out))
 

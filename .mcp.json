@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "switchboard": {
+      "type": "http",
+      "url": "http://10.161.228.7:7420/v1/mcp",
+      "headers": {
+        "Authorization": "Bearer ${SWITCHBOARD_CLONE_TOKEN:-}"
+      }
+    }
+  }
+}

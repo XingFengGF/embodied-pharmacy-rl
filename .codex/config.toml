@@ -1,0 +1,7 @@
+# switchboard:start — managed by `switchboard init`; edits inside are overwritten
+[mcp_servers.switchboard]
+url = "http://10.161.228.7:7420/v1/mcp"
+# Uncomment after `export SWITCHBOARD_CLONE_TOKEN=$(cat .switchboard/local.json | ...)`
+# — optional hardening; without it the tools identify via sessionId/sessionKey args.
+# bearer_token_env_var = "SWITCHBOARD_CLONE_TOKEN"
+# switchboard:end

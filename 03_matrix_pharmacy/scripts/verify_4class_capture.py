@@ -12,7 +12,7 @@ Samples:
   0003_wrist_right_arm_raised right wrist camera at the same raised-arm pose
 
 Run (MotrixSim venv):
-  & '<MOTRIXSIM_ROOT>\\.venv\\Scripts\\python.exe' scripts\\verify_4class_capture.py
+  & 'D:\\matrix sim\\motrixsim\\.venv\\Scripts\\python.exe' scripts\\verify_4class_capture.py
 Outputs: datasets/yolo_demo_4class/  logs/verify_4class_capture.json
 """
 import json
@@ -240,7 +240,7 @@ def main():
     with open(os.path.join(OUT_DIR, "classes.txt"), "w", encoding="utf-8") as f:
         f.write("\n".join(vdf.CLASS_NAMES) + "\n")
     with open(os.path.join(OUT_DIR, "data.yaml"), "w", encoding="utf-8") as f:
-        f.write("path: .\ntrain: images\nval: images\nname<LOCAL_PATH>")
+        f.write("path: .\ntrain: images\nval: images\nnames:\n")
         for i, n in enumerate(vdf.CLASS_NAMES):
             f.write("  %d: %s\n" % (i, n))
     summary["elapsed_s"] = round(time.time() - t0, 2)

@@ -10,9 +10,9 @@ r"""从 MotrixSim 的药店场景自动采集 YOLO 训练数据（RGB + id-color
   - 按槽位所属货架划分 train / val（默认 4 号货架作为 val，训练时模型没见过该货架视角）。
 
 运行（用 motrixsim 的 venv，CPU 无头渲染，不会弹窗）：
-  "<MOTRIXSIM_ROOT>\.venv\Scripts\python.exe" scripts\collect_sim_dataset.py --samples 3
+  "D:\matrix sim\motrixsim\.venv\Scripts\python.exe" scripts\collect_sim_dataset.py --samples 3
 
-输出（默认 <PROJECT_ROOT>/03_matrix_pharmacy\sim_dataset）：
+输出（默认 E:\具身智能项目、\matrix_pharmacy\sim_dataset）：
   images/train/*.jpg  images/val/*.jpg  labels/train/*.txt  labels/val/*.txt
   data.yaml  collect_stats.json  _preview/*.jpg
 """
@@ -315,7 +315,7 @@ def main():
         "train: images/train\n"
         "val: images/val\n"
         "nc: 2\n"
-        "name<LOCAL_PATH>"
+        "names:\n"
         "  0: medicine_box\n"
         "  1: medicine_bottle\n",
         encoding="utf-8",

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Collect scripted-IK grasp demonstrations for behavior cloning / RL initialization.
 
-Run with: & '<MOTRIXSIM_ROOT>\\.venv\\Scripts\\python.exe' scripts\\collect_grasp_demos.py
+Run with: & 'D:\\matrix sim\\motrixsim\\.venv\\Scripts\\python.exe' scripts\\collect_grasp_demos.py
 Outputs: logs/grasp_demos/demos.npz + summary.json
 """
 from __future__ import annotations

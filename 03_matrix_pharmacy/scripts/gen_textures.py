@@ -12,7 +12,7 @@ PROJ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(PROJ, 'assets', 'visual', 'textures')
 os.makedirs(OUT, exist_ok=True)
 
-FONT_DIR = r'<SYSTEM_FONTS>'
+FONT_DIR = r'C:\Windows\Fonts'
 F_BOLD = os.path.join(FONT_DIR, 'arialbd.ttf')
 F_REG = os.path.join(FONT_DIR, 'arial.ttf')
 F_CN = os.path.join(FONT_DIR, 'msyhbd.ttc')

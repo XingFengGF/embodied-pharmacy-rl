@@ -5,7 +5,7 @@ Only reads/controls the existing pharmacy_with_g1.xml scene through the real
 MotrixSim 1.0.0 Python API.  Writes logs/phase0_audit.json.
 
 Run (MotrixSim venv):
-  & '<MOTRIXSIM_ROOT>\\.venv\\Scripts\\python.exe' scripts\\phase0_audit_probe.py
+  & 'D:\\matrix sim\\motrixsim\\.venv\\Scripts\\python.exe' scripts\\phase0_audit_probe.py
 """
 import importlib.metadata
 import json

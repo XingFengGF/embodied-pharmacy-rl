@@ -11,11 +11,11 @@ import numpy as np
 from ultralytics import YOLO
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--weights", default=r"<PROJECT_ROOT>/04_medicine_yolo\models\checkpoints_2000\best.pt")
-parser.add_argument("--out-dir", default=r"<PROJECT_ROOT>/03_matrix_pharmacy\datasets\yolo_demo_4class\predictions_2000")
+parser.add_argument("--weights", default=r"D:\具身智能项目、\medicine_yolo\models\checkpoints_2000\best.pt")
+parser.add_argument("--out-dir", default=r"E:\具身智能项目、\matrix_pharmacy\datasets\yolo_demo_4class\predictions_2000")
 args = parser.parse_args()
 
-SIM_DIR = Path(r"<PROJECT_ROOT>/03_matrix_pharmacy\datasets\yolo_demo_4class")
+SIM_DIR = Path(r"E:\具身智能项目、\matrix_pharmacy\datasets\yolo_demo_4class")
 IMG_DIR = SIM_DIR / "images"
 OUT_DIR = Path(args.out_dir)
 WEIGHTS = Path(args.weights)

@@ -18,8 +18,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-E_ROOT = Path(r"<PROJECT_ROOT>/03_matrix_pharmacy\datasets")
-D_ROOT = Path(r"<PROJECT_ROOT>/04_medicine_yolo")
+E_ROOT = Path(r"E:\具身智能项目、\matrix_pharmacy\datasets")
+D_ROOT = Path(r"D:\具身智能项目、\medicine_yolo")
 SEG_V2 = E_ROOT / "seg_4class_v2"
 POSE_V2 = E_ROOT / "pose_gripper_v2"
 SEG_OUT = E_ROOT / "seg_4class_v3"

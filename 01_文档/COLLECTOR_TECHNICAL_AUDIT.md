@@ -1,8 +1,8 @@
 # Vision Dataset Factory — 阶段 0 技术审计（COLLECTOR_TECHNICAL_AUDIT）
 
 - 审计日期：2026-12-23
-- 审计对象：`<PROJECT_ROOT>/03_matrix_pharmacy\`（场景 `mjcf/pharmacy_with_g1.xml`）
-- 运行环境：MotrixSim 1.0.0（`<MOTRIXSIM_ROOT>\.venv`，Python 3.13.17，CPU 物理后端）
+- 审计对象：`E:\具身智能项目、\matrix_pharmacy\`（场景 `mjcf/pharmacy_with_g1.xml`）
+- 运行环境：MotrixSim 1.0.0（`D:\matrix sim\motrixsim\.venv`，Python 3.13.17，CPU 物理后端）
 - 审计原则：只记录本机实际运行或源码/配置可核实的事实；禁止虚构 API。
 - 证据文件（均由本仓库脚本重新生成，可复跑）：
   - `logs/phase0_audit.json` ← `scripts/phase0_audit_probe.py`
@@ -52,10 +52,10 @@
 ### 1.2 运行命令
 
 ```powershell
-$py = '<MOTRIXSIM_ROOT>\.venv\Scripts\python.exe'
-& $py '<PROJECT_ROOT>/03_matrix_pharmacy\scripts\phase0_audit_probe.py'
-& $py '<PROJECT_ROOT>/03_matrix_pharmacy\scripts\phase0_seg_id_check.py'
-& $py '<PROJECT_ROOT>/03_matrix_pharmacy\scripts\verify_phase0_minimal_capture.py'
+$py = 'D:\matrix sim\motrixsim\.venv\Scripts\python.exe'
+& $py 'E:\具身智能项目、\matrix_pharmacy\scripts\phase0_audit_probe.py'
+& $py 'E:\具身智能项目、\matrix_pharmacy\scripts\phase0_seg_id_check.py'
+& $py 'E:\具身智能项目、\matrix_pharmacy\scripts\verify_phase0_minimal_capture.py'
 ```
 
 ### 1.3 渲染环境更正

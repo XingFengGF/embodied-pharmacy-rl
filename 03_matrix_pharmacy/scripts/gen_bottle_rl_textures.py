@@ -13,7 +13,7 @@ back half carries an instructions/barcode panel, so "front faces outward" is a r
 observable material property in the simulation and in the live viewer window.
 
 Output: assets/visual/textures/rl_bottle_01.png .. rl_bottle_10.png
-Run:  & '<MOTRIXSIM_ROOT>\\.venv\\Scripts\\python.exe' scripts/gen_bottle_rl_textures.py
+Run:  & 'D:\\matrix sim\\motrixsim\\.venv\\Scripts\\python.exe' scripts/gen_bottle_rl_textures.py
 """
 from __future__ import annotations
 

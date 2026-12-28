@@ -2,7 +2,7 @@
 r"""Sanity check of the generated MJCF with the local MotrixSim SDK (NOT a MATRiX validation).
 
 Run with the motrixsim venv python:
-    & '<MOTRIXSIM_ROOT>\.venv\Scripts\python.exe' scripts/check_scene_motrixsim.py
+    & 'D:\matrix sim\motrixsim\.venv\Scripts\python.exe' scripts/check_scene_motrixsim.py
 """
 import os, sys, json, math, time
 

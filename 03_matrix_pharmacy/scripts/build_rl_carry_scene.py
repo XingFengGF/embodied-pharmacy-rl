@@ -7,7 +7,7 @@ Changes:
      cabinet's left side panel: the robot's shoulder would hit the divider while reaching in.)
   2. Add a flat orange visual-only target pad at (2.39, 2.64, 0.7515) marking the placement spot.
 
-Run: & '<MOTRIXSIM_ROOT>\\.venv\\Scripts\\python.exe' scripts/build_rl_carry_scene.py
+Run: & 'D:\\matrix sim\\motrixsim\\.venv\\Scripts\\python.exe' scripts/build_rl_carry_scene.py
 """
 from __future__ import annotations
 

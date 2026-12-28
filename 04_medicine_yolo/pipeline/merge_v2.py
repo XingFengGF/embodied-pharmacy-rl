@@ -157,13 +157,13 @@ def main():
         "val: images/val\n"
         "test: images/test\n\n"
         "nc: 2\n"
-        "name<LOCAL_PATH>"
+        "names:\n"
         "  0: medicine_box\n"
         "  1: medicine_bottle\n"
     )
     (OUT / "data.yaml").write_text(txt, encoding="utf-8")
     print(f"[DONE] {OUT}")
-    print("data.yam<LOCAL_PATH>" + txt)
+    print("data.yaml:\n" + txt)
 
     meta = {
         "created_at": datetime.now().isoformat(timespec="seconds"),

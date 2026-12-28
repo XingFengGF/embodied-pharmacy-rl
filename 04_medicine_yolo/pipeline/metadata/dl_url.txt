@@ -1,3 +1,3 @@
 READY: None
-LINK: http<LOCAL_PATH>
+LINK: https://app.roboflow.com/ds/4VCwXcoGQx?key=BWaWIra3tf
 SIZE: 425.533134

@@ -6,7 +6,7 @@
 - 算法核心只依赖 RobotAPI，真机侧换 RealAdapter 即可复用同一套探索/建图代码。
 
 Run with the MotrixSim venv:
-  & '<MOTRIXSIM_ROOT>\\.venv\\Scripts\\python.exe' scripts\\explore_environment.py
+  & 'D:\\matrix sim\\motrixsim\\.venv\\Scripts\\python.exe' scripts\\explore_environment.py
 Outputs: logs/explore_map/{occupancy.png,map_preview.png,map.npz,summary.json,semantic_map.json}
 """
 from __future__ import annotations

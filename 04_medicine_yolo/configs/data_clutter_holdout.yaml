@@ -4,7 +4,7 @@
 #   val   = yolo_clutter_obs/val (80 images, used every epoch for monitoring)
 # The two val directories below are disjoint from those splits (120 + 40 = 160 images)
 # and must NEVER be used for training, checkpoint selection, or threshold tuning.
-path: <PROJECT_ROOT>/03_matrix_pharmacy/datasets
+path: E:/具身智能项目、/matrix_pharmacy/datasets
 test:
   - yolo_clutter/val/images
   - yolo_clutter_sparse/val/images

@@ -92,5 +92,5 @@
 ## 6. 变更与运行记录
 
 - 代码改动（待合入 `switchboard/live`）：`clutter_env.py`（奖励重塑）、`train_clutter_rl.py`（DAgger 闭环选模 + PPO 默认参数 + KL 锚 + 日志）、`ppo_numpy.py`（ent_coef=0.01、log_std 下界、KL 参考策略）。
-- 新训练：`<PROJECT_ROOT>/03_matrix_pharmacy\logs\clutter_rl\run_20261228_111307`（c0 / max_steps 400 / GUI 监控），日志 `console.log`、`metrics.csv`。
+- 新训练：`E:\具身智能项目、\matrix_pharmacy\logs\clutter_rl\run_20261228_111307`（c0 / max_steps 400 / GUI 监控），日志 `console.log`、`metrics.csv`。
 - 冒烟测试：`logs/clutter_rl/_smoke_fix`（无 GUI，1 update）验证 DAgger 回滚、KL 锚、best ckpt 保存均正常。

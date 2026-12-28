@@ -10,7 +10,7 @@ Material / texture handling added on top of pharmacy_with_g1.xml:
      (r=0.012, h=0.025) instead of one r=0.02 cylinder, matching the visual mesh.
   4. Contact material: bottle friction 0.9, gripper pads friction 1.0 (condim 4 kept).
 
-Run: & '<MOTRIXSIM_ROOT>\\.venv\\Scripts\\python.exe' scripts/build_rl_grasp_scene.py
+Run: & 'D:\\matrix sim\\motrixsim\\.venv\\Scripts\\python.exe' scripts/build_rl_grasp_scene.py
 """
 from __future__ import annotations
 

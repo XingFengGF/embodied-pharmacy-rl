@@ -9,8 +9,8 @@ import cv2
 import numpy as np
 from ultralytics import YOLO
 
-ROOT = Path(r"<PROJECT_ROOT>/04_medicine_yolo")
-DATA = Path(r"<PROJECT_ROOT>/03_matrix_pharmacy\datasets\yolo_4class_batch_2000")
+ROOT = Path(r"D:\具身智能项目、\medicine_yolo")
+DATA = Path(r"E:\具身智能项目、\matrix_pharmacy\datasets\yolo_4class_batch_2000")
 OUT = ROOT / "results" / "predictions" / "demo_2000"
 WEIGHTS = ROOT / "models" / "checkpoints_2000" / "best.pt"
 

@@ -15,9 +15,9 @@
   例如 --out datasets/raw/synthetic 时，对应 batch_id=synthetic 的 raw 布局。
 
 运行示例（路径含中文逗号时必须加双引号）：
-    python "<PROJECT_ROOT>/04_medicine_yolo/scripts/generate_synthetic.py" --smoke
-    python "<PROJECT_ROOT>/04_medicine_yolo/scripts/generate_synthetic.py" \
-        --out "<PROJECT_ROOT>/04_medicine_yolo/datasets/raw/synthetic" \
+    python "E:/具身智能项目、/medicine_yolo/scripts/generate_synthetic.py" --smoke
+    python "E:/具身智能项目、/medicine_yolo/scripts/generate_synthetic.py" \
+        --out "E:/具身智能项目、/medicine_yolo/datasets/raw/synthetic" \
         --groups 20 --per-group 12 --seed 42 --imgsz 640x480
 """
 

@@ -1,8 +1,8 @@
 # 药房 G1 双臂机器人：乱堆药品抓取与放置 RL 技术设计文档
 
 > 版本：v1（设计稿，2026-12-25）
-> 适用项目：`<PROJECT_ROOT>/03_matrix_pharmacy`
-> 运行环境：`<MOTRIXSIM_ROOT>\.venv\Scripts\python.exe`（numpy / mujoco / motrixsim / PIL / matplotlib，无 torch）
+> 适用项目：`E:\具身智能项目、\matrix_pharmacy`
+> 运行环境：`D:\matrix sim\motrixsim\.venv\Scripts\python.exe`（numpy / mujoco / motrixsim / PIL / matplotlib，无 torch）
 
 ---
 
@@ -461,16 +461,16 @@
 
 ```powershell
 # 生成乱堆场景
-& '<MOTRIXSIM_ROOT>\.venv\Scripts\python.exe' scripts\build_clutter_scene.py
+& 'D:\matrix sim\motrixsim\.venv\Scripts\python.exe' scripts\build_clutter_scene.py
 
 # 专家自检（多随机种子）
-& '<MOTRIXSIM_ROOT>\.venv\Scripts\python.exe' scripts\eval_clutter.py --expert --n 8
+& 'D:\matrix sim\motrixsim\.venv\Scripts\python.exe' scripts\eval_clutter.py --expert --n 8
 
 # BC/DAgger 暖启动
-& '<MOTRIXSIM_ROOT>\.venv\Scripts\python.exe' scripts\bc_warmstart_clutter.py --episodes 32 --workers 14
+& 'D:\matrix sim\motrixsim\.venv\Scripts\python.exe' scripts\bc_warmstart_clutter.py --episodes 32 --workers 14
 
 # PPO 微调（实时窗口）
-& '<MOTRIXSIM_ROOT>\.venv\Scripts\python.exe' scripts\train_dual_arm_bottle_rl.py --task clutter --workers 14 --resume logs\clutter_bc\bc_policy.npz
+& 'D:\matrix sim\motrixsim\.venv\Scripts\python.exe' scripts\train_dual_arm_bottle_rl.py --task clutter --workers 14 --resume logs\clutter_bc\bc_policy.npz
 ```
 
 ---

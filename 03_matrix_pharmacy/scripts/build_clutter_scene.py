@@ -11,7 +11,7 @@ What it does (all discovery is by XML naming / geometry, no hard-coded item name
   5. Writes the manifest (roles, bin/target geometry, force thresholds, base pose, counts).
 
 Run:
-  & '<MOTRIXSIM_ROOT>\\.venv\\Scripts\\python.exe' scripts\\build_clutter_scene.py
+  & 'D:\\matrix sim\\motrixsim\\.venv\\Scripts\\python.exe' scripts\\build_clutter_scene.py
 """
 from __future__ import annotations
 

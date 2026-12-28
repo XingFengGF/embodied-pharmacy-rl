@@ -1,7 +1,7 @@
 # T-02 评估报告：run23 PPO 策略 100 局 held-out 基线（perception on/off）
 
 > 日期：2026-12-28
-> 负责人：gpu-host-agent（Hub 主机 <GPU_HOST>）
+> 负责人：Trae-Lenovo（Hub 主机 LAPTOP-SCFAECIK）
 > 任务：T-02 独立评估脚本（100 局固定 held-out，覆盖 curriculum 0/1/2、perception on/off）
 > 脚本：`03_matrix_pharmacy/scripts/eval_clutter_policy.py`（新增，不改训练逻辑）
 
@@ -24,12 +24,12 @@
 
 ```powershell
 # perception on（约 26.5 分钟，4 workers）
-& '<MOTRIXSIM_ROOT>\.venv\Scripts\python.exe' scripts/eval_clutter_policy.py `
+& 'D:\matrix sim\motrixsim\.venv\Scripts\python.exe' scripts/eval_clutter_policy.py `
   --ckpt logs/clutter_rl_run23/ckpt_ppo_latest.npz --episodes 100 --workers 4 `
   --out-dir logs/evals/eval_run23_latest_perc --label run23_ppo_latest
 
 # perception off（约 9.5 分钟）
-& '<MOTRIXSIM_ROOT>\.venv\Scripts\python.exe' scripts/eval_clutter_policy.py `
+& 'D:\matrix sim\motrixsim\.venv\Scripts\python.exe' scripts/eval_clutter_policy.py `
   --ckpt logs/clutter_rl_run23/ckpt_ppo_latest.npz --episodes 100 --workers 4 --no-perception `
   --out-dir logs/evals/eval_run23_latest_noperc --label run23_ppo_latest_noperc
 
@@ -68,7 +68,7 @@
 
 - `03_matrix_pharmacy/logs/evals/eval_run23_latest_perc/`：`eval_episodes.csv`（100 行逐局）、`eval_summary.csv`、`eval_summary.json`
 - `03_matrix_pharmacy/logs/evals/eval_run23_latest_noperc/`：同上（perception off）
-- 本地原始输出：`<PROJECT_ROOT>/03_matrix_pharmacy\logs\evals\...`（同内容）
+- 本地原始输出：`E:\具身智能项目、\matrix_pharmacy\logs\evals\...`（同内容）
 
 ---
 

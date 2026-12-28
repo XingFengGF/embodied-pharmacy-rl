@@ -17,7 +17,7 @@ Action (10-d, [-1, 1]): per arm [dx, dy, dz, dyaw, gripper] (right 0:5, left 5:1
   gripper -> 0 = open, 1 = closed (absolute).
 
 Run smoke test:
-  & '<MOTRIXSIM_ROOT>\\.venv\\Scripts\\python.exe' scripts\\dual_arm_bottle_env.py
+  & 'D:\\matrix sim\\motrixsim\\.venv\\Scripts\\python.exe' scripts\\dual_arm_bottle_env.py
 """
 from __future__ import annotations
 

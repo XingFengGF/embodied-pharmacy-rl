@@ -13,7 +13,7 @@ def main():
         'Metaretail Farmacia',
     ]
     for q in queries:
-        u = 'http<LOCAL_PATH>' + urllib.parse.quote(q)
+        u = 'https://api.sketchfab.com/v3/search?type=models&q=' + urllib.parse.quote(q)
         try:
             d = get(u)
         except Exception as e:

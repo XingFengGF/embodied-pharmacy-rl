@@ -1,0 +1,106 @@
+{
+  "slug": "pharmacy-shelf-boxes",
+  "name": {
+    "en": "Pharmacy Shelf",
+    "de": "Apothekenregal",
+    "es": "Estante de farmacia"
+  },
+  "summary": "Retro pharmacy wall shelf in mint and cream full of pastel medicine boxes, bottles, pill jars and apothecary jars, with two sliding drawers.",
+  "category": "furniture",
+  "categoryName": "Furniture & Interior",
+  "tier": "lightweight",
+  "style": "stylized",
+  "kit": {
+    "slug": "cozy-retro-shops",
+    "name": "Cozy Retro Shops Kit",
+    "page": "https://grab3d.com/kits/cozy-retro-shops/"
+  },
+  "tags": [
+    "pharmacy shelf",
+    "medicine shelf",
+    "drugstore shelf",
+    "medicine boxes",
+    "retro",
+    "store simulator",
+    "stylized"
+  ],
+  "license": "CC0-1.0",
+  "origin": {
+    "method": "procedural",
+    "aiContent": false,
+    "aiAssistedCode": true,
+    "detail": "Built procedurally with Blender scripts. The scripts were written with the help of an AI coding assistant. No generative AI model produced the geometry or textures directly.",
+    "licenseUrl": "https://grab3d.com/dl/pharmacy-shelf-boxes/LICENSE.txt",
+    "manifestUrl": "https://grab3d.com/dl/pharmacy-shelf-boxes/manifest.json"
+  },
+  "created": "2026-09-26",
+  "specs": {
+    "triangles": 17496,
+    "trianglesLight": null,
+    "texturePx": 2048,
+    "texturePxLight": null,
+    "maps": [
+      "baseColor",
+      "roughness",
+      "metallic",
+      "normal"
+    ],
+    "dimensionsMeters": [
+      1.512,
+      0.458,
+      2.27
+    ],
+    "movingParts": [
+      "pharmacy-shelf-boxes_drawer_l",
+      "pharmacy-shelf-boxes_drawer_r"
+    ]
+  },
+  "media": {
+    "thumbnail": "https://grab3d.com/m/pharmacy-shelf-boxes/pharmacy-shelf-boxes-3d-model.webp",
+    "thumbnailSmall": "https://grab3d.com/m/pharmacy-shelf-boxes/thumb-400.webp",
+    "og": "https://grab3d.com/m/pharmacy-shelf-boxes/og.jpg",
+    "previewGlb": "https://grab3d.com/m/pharmacy-shelf-boxes/preview.glb",
+    "turntableWebm": "https://grab3d.com/m/pharmacy-shelf-boxes/turntable.webm",
+    "turntableMp4": "https://grab3d.com/m/pharmacy-shelf-boxes/turntable.mp4"
+  },
+  "files": [
+    {
+      "format": "glb",
+      "variant": "full",
+      "file": "pharmacy-shelf-boxes.glb",
+      "bytes": 1404952,
+      "url": "https://grab3d.com/dl/pharmacy-shelf-boxes/pharmacy-shelf-boxes.glb"
+    },
+    {
+      "format": "fbx",
+      "variant": "full",
+      "file": "pharmacy-shelf-boxes.fbx",
+      "bytes": 2216636,
+      "url": "https://grab3d.com/dl/pharmacy-shelf-boxes/pharmacy-shelf-boxes.fbx"
+    },
+    {
+      "format": "blend",
+      "variant": "full",
+      "file": "pharmacy-shelf-boxes.blend",
+      "bytes": 1087041,
+      "url": "https://grab3d.com/dl/pharmacy-shelf-boxes/pharmacy-shelf-boxes.blend"
+    },
+    {
+      "format": "usdz",
+      "variant": "full",
+      "file": "pharmacy-shelf-boxes.usdz",
+      "bytes": 2054331,
+      "url": "https://grab3d.com/dl/pharmacy-shelf-boxes/pharmacy-shelf-boxes.usdz"
+    },
+    {
+      "format": "obj-zip",
+      "variant": "full",
+      "file": "pharmacy-shelf-boxes-obj.zip",
+      "bytes": 1131702,
+      "url": "https://grab3d.com/dl/pharmacy-shelf-boxes/pharmacy-shelf-boxes-obj.zip"
+    }
+  ],
+  "rigged": null,
+  "relatedVariant": null,
+  "page": "https://grab3d.com/models/furniture/pharmacy-shelf-boxes/"
+}

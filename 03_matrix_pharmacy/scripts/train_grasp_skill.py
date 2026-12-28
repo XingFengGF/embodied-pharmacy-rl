@@ -2,7 +2,7 @@
 """Train a grasp-skill parameter network from scripted IK demos (target -> q_pre, q_grasp, q_lift).
 
 Run with medicine venv (torch):
-  & '<LOCAL_PATH>' scripts\\train_grasp_skill.py
+  & 'D:\\具身智能项目、\\medicine_yolo\\.venv\\Scripts\\python.exe' scripts\\train_grasp_skill.py
 """
 from __future__ import annotations
 

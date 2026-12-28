@@ -107,10 +107,10 @@ def draw_pose(img, res):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--seg-weights", default=r"<PROJECT_ROOT>/04_medicine_yolo\models\checkpoints_seg_v3b\best.pt")
-    parser.add_argument("--pose-weights", default=r"<PROJECT_ROOT>/04_medicine_yolo\models\checkpoints_pose_v3\best.pt")
-    parser.add_argument("--img-dir", default=r"<PROJECT_ROOT>/03_matrix_pharmacy\datasets\yolo_demo_4class\images")
-    parser.add_argument("--out-dir", default=r"<PROJECT_ROOT>/03_matrix_pharmacy\datasets\yolo_demo_4class\predictions_seg_pose")
+    parser.add_argument("--seg-weights", default=r"D:\具身智能项目、\medicine_yolo\models\checkpoints_seg_v3b\best.pt")
+    parser.add_argument("--pose-weights", default=r"D:\具身智能项目、\medicine_yolo\models\checkpoints_pose_v3\best.pt")
+    parser.add_argument("--img-dir", default=r"E:\具身智能项目、\matrix_pharmacy\datasets\yolo_demo_4class\images")
+    parser.add_argument("--out-dir", default=r"E:\具身智能项目、\matrix_pharmacy\datasets\yolo_demo_4class\predictions_seg_pose")
     parser.add_argument("--conf", type=float, default=0.25)
     args = parser.parse_args()
 

@@ -5,7 +5,7 @@ IK is planned with mujoco (installed in the motrixsim venv) on the same merged M
 then executed in MotrixSim (CPU) with position actuators.
 
 Run:
-    & '<MOTRIXSIM_ROOT>\.venv\Scripts\python.exe' scripts/test_robot_grasp.py
+    & 'D:\matrix sim\motrixsim\.venv\Scripts\python.exe' scripts/test_robot_grasp.py
 """
 import os, sys, json, math, time
 import numpy as np

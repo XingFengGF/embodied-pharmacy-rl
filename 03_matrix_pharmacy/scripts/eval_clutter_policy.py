@@ -17,7 +17,7 @@ Held-out seeds are fixed and disjoint from training seeds (BC 1000+, DAgger 5000
 in-training eval 90000+): seed = seed_base + curriculum * 1000 + i, seed_base = 950000 by default.
 
 Run (motrixsim venv):
-  & '<MOTRIXSIM_ROOT>\\.venv\\Scripts\\python.exe' scripts/eval_clutter_policy.py ^
+  & 'D:\\matrix sim\\motrixsim\\.venv\\Scripts\\python.exe' scripts/eval_clutter_policy.py ^
       --ckpt logs/clutter_rl_run23/ckpt_ppo_latest.npz --episodes 100
 """
 from __future__ import annotations

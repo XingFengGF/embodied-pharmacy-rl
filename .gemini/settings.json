@@ -1,0 +1,81 @@
+{
+  "mcpServers": {
+    "switchboard": {
+      "httpUrl": "http://10.161.228.7:7420/v1/mcp",
+      "headers": {
+        "Authorization": "Bearer ${SWITCHBOARD_CLONE_TOKEN}"
+      },
+      "timeout": 5000
+    }
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "name": "switchboard-session-start",
+            "type": "command",
+            "command": "node \"$GEMINI_PROJECT_DIR/.switchboard/hook.mjs\" session-start --agent gemini",
+            "timeout": 10000
+          }
+        ]
+      }
+    ],
+    "BeforeTool": [
+      {
+        "matcher": "write_file|replace|edit|run_shell_command",
+        "hooks": [
+          {
+            "name": "switchboard-gate",
+            "type": "command",
+            "command": "node \"$GEMINI_PROJECT_DIR/.switchboard/hook.mjs\" pre-tool-use --agent gemini",
+            "timeout": 5000
+          }
+        ]
+      }
+    ],
+    "AfterTool": [
+      {
+        "matcher": "write_file|replace|edit|run_shell_command",
+        "hooks": [
+          {
+            "name": "switchboard-sweep",
+            "type": "command",
+            "command": "node \"$GEMINI_PROJECT_DIR/.switchboard/hook.mjs\" post-tool-use --agent gemini",
+            "timeout": 8000
+          }
+        ]
+      }
+    ],
+    "AfterAgent": [
+      {
+        "hooks": [
+          {
+            "name": "switchboard-sync",
+            "type": "command",
+            "command": "node \"$GEMINI_PROJECT_DIR/.switchboard/hook.mjs\" stop --agent gemini",
+            "timeout": 8000
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "name": "switchboard-end",
+            "type": "command",
+            "command": "node \"$GEMINI_PROJECT_DIR/.switchboard/hook.mjs\" session-end --agent gemini",
+            "timeout": 8000
+          }
+        ]
+      }
+    ]
+  },
+  "context": {
+    "fileName": [
+      "AGENTS.md",
+      "GEMINI.md"
+    ]
+  }
+}

@@ -16,8 +16,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-SRC = Path(r"<PROJECT_ROOT>/03_matrix_pharmacy\datasets\yolo_4class_batch_2000")
-DST = Path(r"<PROJECT_ROOT>/03_matrix_pharmacy\datasets\yolo_4class_batch_2000_v2")
+SRC = Path(r"E:\具身智能项目、\matrix_pharmacy\datasets\yolo_4class_batch_2000")
+DST = Path(r"E:\具身智能项目、\matrix_pharmacy\datasets\yolo_4class_batch_2000_v2")
 CLASS_NAMES = ["medicine_bottle", "medicine_box", "medicine_cabinet", "robot_gripper"]
 
 # audit thresholds

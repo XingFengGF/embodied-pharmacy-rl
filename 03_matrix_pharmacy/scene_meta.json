@@ -1,0 +1,4922 @@
+{
+  "scene": "matrix_pharmacy",
+  "version": "1.0",
+  "mjcf": "mjcf/pharmacy_scene.xml",
+  "minimal_mjcf": "mjcf/minimal_sample.xml",
+  "units": "meter",
+  "up_axis": "Z",
+  "origin": "center of the store floor at z=0",
+  "axes": {
+    "X": "store width, left(-4.5) to right(+4.5)",
+    "Y": "store depth, entrance/front(-3.0) to back wall(+3.0); shelves face -Y",
+    "Z": "up, floor z=0, ceiling z=2.8"
+  },
+  "robot_side": "-Y",
+  "store": {
+    "interior_x": [
+      -4.5,
+      4.5
+    ],
+    "interior_y": [
+      -3.0,
+      3.0
+    ],
+    "height": 2.8,
+    "door": {
+      "x": [
+        -1.0,
+        1.0
+      ],
+      "height": 2.2
+    }
+  },
+  "shelf": {
+    "count": 4,
+    "width": 1.6,
+    "depth": 0.5,
+    "height": 2.0,
+    "layer_top_z": [
+      0.75,
+      1.15,
+      1.55
+    ],
+    "centers": [
+      [
+        -2.7,
+        2.7,
+        0.0
+      ],
+      [
+        -0.9,
+        2.7,
+        0.0
+      ],
+      [
+        0.9,
+        2.7,
+        0.0
+      ],
+      [
+        2.7,
+        2.7,
+        0.0
+      ]
+    ],
+    "names": [
+      "shelf_group_01",
+      "shelf_group_02",
+      "shelf_group_03",
+      "shelf_group_04"
+    ]
+  },
+  "slot_convention": {
+    "name": "shelf_<shelf:02d>_layer_<layer:02d>",
+    "pos": "center of the layer top surface (world coords)",
+    "size": "[usable width X, usable depth Y, clearance height Z]",
+    "front_dir": [
+      0.0,
+      -1.0,
+      0.0
+    ]
+  },
+  "physics": {
+    "timestep": 0.002,
+    "gravity": [
+      0.0,
+      0.0,
+      -9.81
+    ],
+    "iterations": 100,
+    "static_friction": "0.9 0.005 0.0001",
+    "medicine_friction": "0.8 0.005 0.0001",
+    "solref": "0.004 1",
+    "solimp": "0.95 0.99 0.001",
+    "medicine_condim": 4,
+    "medicine_joint_damping": 0.001,
+    "medicine_joint_frictionloss": 0.0005
+  },
+  "counts": {
+    "slots": 12,
+    "medicines": 60,
+    "medicine_box": 40,
+    "medicine_bottle": 20
+  },
+  "yolo_classes": [
+    "medicine_box",
+    "medicine_bottle",
+    "barcode_region",
+    "storage_slot"
+  ],
+  "slots": [
+    {
+      "name": "shelf_01_layer_01",
+      "shelf": 1,
+      "layer": 1,
+      "pos": [
+        -2.7,
+        2.7,
+        0.75
+      ],
+      "size": [
+        1.56,
+        0.46,
+        0.37
+      ],
+      "top_z": 0.75,
+      "front_dir": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "items": [
+        "medicine_box_001",
+        "medicine_box_002",
+        "medicine_bottle_001",
+        "medicine_box_003",
+        "medicine_box_004"
+      ],
+      "item_classes": {
+        "medicine_box": 4,
+        "medicine_bottle": 1
+      },
+      "item_details": [
+        {
+          "name": "medicine_box_001",
+          "class": "medicine_box",
+          "variant": 1,
+          "mesh": "medicine_box_01",
+          "anchor": "shelf_01_layer_01",
+          "shelf": 1,
+          "layer": 1,
+          "slot": 1,
+          "pos": [
+            -3.32,
+            2.64,
+            0.775
+          ],
+          "size": [
+            0.1,
+            0.025,
+            0.05
+          ],
+          "mass": 0.04,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true,
+          "barcode_local": {
+            "face": "+Y",
+            "center": [
+              0.0,
+              0.0125,
+              -0.008
+            ],
+            "size": [
+              0.07,
+              0.0,
+              0.022
+            ]
+          }
+        },
+        {
+          "name": "medicine_box_002",
+          "class": "medicine_box",
+          "variant": 2,
+          "mesh": "medicine_box_02",
+          "anchor": "shelf_01_layer_01",
+          "shelf": 1,
+          "layer": 1,
+          "slot": 2,
+          "pos": [
+            -3.01,
+            2.64,
+            0.775
+          ],
+          "size": [
+            0.1,
+            0.025,
+            0.05
+          ],
+          "mass": 0.04,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true,
+          "barcode_local": {
+            "face": "+Y",
+            "center": [
+              0.0,
+              0.0125,
+              -0.008
+            ],
+            "size": [
+              0.07,
+              0.0,
+              0.022
+            ]
+          }
+        },
+        {
+          "name": "medicine_bottle_001",
+          "class": "medicine_bottle",
+          "variant": 1,
+          "mesh": "medicine_bottle_01",
+          "anchor": "shelf_01_layer_01",
+          "shelf": 1,
+          "layer": 1,
+          "slot": 3,
+          "pos": [
+            -2.7,
+            2.64,
+            0.8
+          ],
+          "size": [
+            0.04,
+            0.04,
+            0.1
+          ],
+          "mass": 0.06,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true
+        },
+        {
+          "name": "medicine_box_003",
+          "class": "medicine_box",
+          "variant": 3,
+          "mesh": "medicine_box_03",
+          "anchor": "shelf_01_layer_01",
+          "shelf": 1,
+          "layer": 1,
+          "slot": 4,
+          "pos": [
+            -2.39,
+            2.64,
+            0.775
+          ],
+          "size": [
+            0.1,
+            0.025,
+            0.05
+          ],
+          "mass": 0.04,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true,
+          "barcode_local": {
+            "face": "+Y",
+            "center": [
+              0.0,
+              0.0125,
+              -0.008
+            ],
+            "size": [
+              0.07,
+              0.0,
+              0.022
+            ]
+          }
+        },
+        {
+          "name": "medicine_box_004",
+          "class": "medicine_box",
+          "variant": 4,
+          "mesh": "medicine_box_04",
+          "anchor": "shelf_01_layer_01",
+          "shelf": 1,
+          "layer": 1,
+          "slot": 5,
+          "pos": [
+            -2.08,
+            2.64,
+            0.775
+          ],
+          "size": [
+            0.1,
+            0.025,
+            0.05
+          ],
+          "mass": 0.04,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true,
+          "barcode_local": {
+            "face": "+Y",
+            "center": [
+              0.0,
+              0.0125,
+              -0.008
+            ],
+            "size": [
+              0.07,
+              0.0,
+              0.022
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "shelf_01_layer_02",
+      "shelf": 1,
+      "layer": 2,
+      "pos": [
+        -2.7,
+        2.7,
+        1.15
+      ],
+      "size": [
+        1.56,
+        0.46,
+        0.37
+      ],
+      "top_z": 1.15,
+      "front_dir": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "items": [
+        "medicine_box_005",
+        "medicine_bottle_002",
+        "medicine_box_006",
+        "medicine_bottle_003",
+        "medicine_box_007"
+      ],
+      "item_classes": {
+        "medicine_box": 3,
+        "medicine_bottle": 2
+      },
+      "item_details": [
+        {
+          "name": "medicine_box_005",
+          "class": "medicine_box",
+          "variant": 5,
+          "mesh": "medicine_box_05",
+          "anchor": "shelf_01_layer_02",
+          "shelf": 1,
+          "layer": 2,
+          "slot": 1,
+          "pos": [
+            -3.32,
+            2.64,
+            1.175
+          ],
+          "size": [
+            0.1,
+            0.025,
+            0.05
+          ],
+          "mass": 0.04,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true,
+          "barcode_local": {
+            "face": "+Y",
+            "center": [
+              0.0,
+              0.0125,
+              -0.008
+            ],
+            "size": [
+              0.07,
+              0.0,
+              0.022
+            ]
+          }
+        },
+        {
+          "name": "medicine_bottle_002",
+          "class": "medicine_bottle",
+          "variant": 2,
+          "mesh": "medicine_bottle_02",
+          "anchor": "shelf_01_layer_02",
+          "shelf": 1,
+          "layer": 2,
+          "slot": 2,
+          "pos": [
+            -3.01,
+            2.64,
+            1.2
+          ],
+          "size": [
+            0.04,
+            0.04,
+            0.1
+          ],
+          "mass": 0.06,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true
+        },
+        {
+          "name": "medicine_box_006",
+          "class": "medicine_box",
+          "variant": 6,
+          "mesh": "medicine_box_06",
+          "anchor": "shelf_01_layer_02",
+          "shelf": 1,
+          "layer": 2,
+          "slot": 3,
+          "pos": [
+            -2.7,
+            2.64,
+            1.175
+          ],
+          "size": [
+            0.1,
+            0.025,
+            0.05
+          ],
+          "mass": 0.04,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true,
+          "barcode_local": {
+            "face": "+Y",
+            "center": [
+              0.0,
+              0.0125,
+              -0.008
+            ],
+            "size": [
+              0.07,
+              0.0,
+              0.022
+            ]
+          }
+        },
+        {
+          "name": "medicine_bottle_003",
+          "class": "medicine_bottle",
+          "variant": 3,
+          "mesh": "medicine_bottle_03",
+          "anchor": "shelf_01_layer_02",
+          "shelf": 1,
+          "layer": 2,
+          "slot": 4,
+          "pos": [
+            -2.39,
+            2.64,
+            1.2
+          ],
+          "size": [
+            0.04,
+            0.04,
+            0.1
+          ],
+          "mass": 0.06,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true
+        },
+        {
+          "name": "medicine_box_007",
+          "class": "medicine_box",
+          "variant": 7,
+          "mesh": "medicine_box_07",
+          "anchor": "shelf_01_layer_02",
+          "shelf": 1,
+          "layer": 2,
+          "slot": 5,
+          "pos": [
+            -2.08,
+            2.64,
+            1.175
+          ],
+          "size": [
+            0.1,
+            0.025,
+            0.05
+          ],
+          "mass": 0.04,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true,
+          "barcode_local": {
+            "face": "+Y",
+            "center": [
+              0.0,
+              0.0125,
+              -0.008
+            ],
+            "size": [
+              0.07,
+              0.0,
+              0.022
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "shelf_01_layer_03",
+      "shelf": 1,
+      "layer": 3,
+      "pos": [
+        -2.7,
+        2.7,
+        1.55
+      ],
+      "size": [
+        1.56,
+        0.46,
+        0.42
+      ],
+      "top_z": 1.55,
+      "front_dir": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "items": [
+        "medicine_bottle_004",
+        "medicine_box_008",
+        "medicine_box_009",
+        "medicine_bottle_005",
+        "medicine_box_010"
+      ],
+      "item_classes": {
+        "medicine_bottle": 2,
+        "medicine_box": 3
+      },
+      "item_details": [
+        {
+          "name": "medicine_bottle_004",
+          "class": "medicine_bottle",
+          "variant": 4,
+          "mesh": "medicine_bottle_04",
+          "anchor": "shelf_01_layer_03",
+          "shelf": 1,
+          "layer": 3,
+          "slot": 1,
+          "pos": [
+            -3.32,
+            2.64,
+            1.6
+          ],
+          "size": [
+            0.04,
+            0.04,
+            0.1
+          ],
+          "mass": 0.06,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true
+        },
+        {
+          "name": "medicine_box_008",
+          "class": "medicine_box",
+          "variant": 8,
+          "mesh": "medicine_box_08",
+          "anchor": "shelf_01_layer_03",
+          "shelf": 1,
+          "layer": 3,
+          "slot": 2,
+          "pos": [
+            -3.01,
+            2.64,
+            1.575
+          ],
+          "size": [
+            0.1,
+            0.025,
+            0.05
+          ],
+          "mass": 0.04,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true,
+          "barcode_local": {
+            "face": "+Y",
+            "center": [
+              0.0,
+              0.0125,
+              -0.008
+            ],
+            "size": [
+              0.07,
+              0.0,
+              0.022
+            ]
+          }
+        },
+        {
+          "name": "medicine_box_009",
+          "class": "medicine_box",
+          "variant": 9,
+          "mesh": "medicine_box_09",
+          "anchor": "shelf_01_layer_03",
+          "shelf": 1,
+          "layer": 3,
+          "slot": 3,
+          "pos": [
+            -2.7,
+            2.64,
+            1.575
+          ],
+          "size": [
+            0.1,
+            0.025,
+            0.05
+          ],
+          "mass": 0.04,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true,
+          "barcode_local": {
+            "face": "+Y",
+            "center": [
+              0.0,
+              0.0125,
+              -0.008
+            ],
+            "size": [
+              0.07,
+              0.0,
+              0.022
+            ]
+          }
+        },
+        {
+          "name": "medicine_bottle_005",
+          "class": "medicine_bottle",
+          "variant": 5,
+          "mesh": "medicine_bottle_05",
+          "anchor": "shelf_01_layer_03",
+          "shelf": 1,
+          "layer": 3,
+          "slot": 4,
+          "pos": [
+            -2.39,
+            2.64,
+            1.6
+          ],
+          "size": [
+            0.04,
+            0.04,
+            0.1
+          ],
+          "mass": 0.06,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true
+        },
+        {
+          "name": "medicine_box_010",
+          "class": "medicine_box",
+          "variant": 10,
+          "mesh": "medicine_box_10",
+          "anchor": "shelf_01_layer_03",
+          "shelf": 1,
+          "layer": 3,
+          "slot": 5,
+          "pos": [
+            -2.08,
+            2.64,
+            1.575
+          ],
+          "size": [
+            0.1,
+            0.025,
+            0.05
+          ],
+          "mass": 0.04,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true,
+          "barcode_local": {
+            "face": "+Y",
+            "center": [
+              0.0,
+              0.0125,
+              -0.008
+            ],
+            "size": [
+              0.07,
+              0.0,
+              0.022
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "shelf_02_layer_01",
+      "shelf": 2,
+      "layer": 1,
+      "pos": [
+        -0.9,
+        2.7,
+        0.75
+      ],
+      "size": [
+        1.56,
+        0.46,
+        0.37
+      ],
+      "top_z": 0.75,
+      "front_dir": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "items": [
+        "medicine_box_011",
+        "medicine_bottle_006",
+        "medicine_box_012",
+        "medicine_bottle_007",
+        "medicine_box_013"
+      ],
+      "item_classes": {
+        "medicine_box": 3,
+        "medicine_bottle": 2
+      },
+      "item_details": [
+        {
+          "name": "medicine_box_011",
+          "class": "medicine_box",
+          "variant": 11,
+          "mesh": "medicine_box_11",
+          "anchor": "shelf_02_layer_01",
+          "shelf": 2,
+          "layer": 1,
+          "slot": 1,
+          "pos": [
+            -1.52,
+            2.64,
+            0.775
+          ],
+          "size": [
+            0.1,
+            0.025,
+            0.05
+          ],
+          "mass": 0.04,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true,
+          "barcode_local": {
+            "face": "+Y",
+            "center": [
+              0.0,
+              0.0125,
+              -0.008
+            ],
+            "size": [
+              0.07,
+              0.0,
+              0.022
+            ]
+          }
+        },
+        {
+          "name": "medicine_bottle_006",
+          "class": "medicine_bottle",
+          "variant": 6,
+          "mesh": "medicine_bottle_06",
+          "anchor": "shelf_02_layer_01",
+          "shelf": 2,
+          "layer": 1,
+          "slot": 2,
+          "pos": [
+            -1.21,
+            2.64,
+            0.8
+          ],
+          "size": [
+            0.04,
+            0.04,
+            0.1
+          ],
+          "mass": 0.06,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true
+        },
+        {
+          "name": "medicine_box_012",
+          "class": "medicine_box",
+          "variant": 12,
+          "mesh": "medicine_box_12",
+          "anchor": "shelf_02_layer_01",
+          "shelf": 2,
+          "layer": 1,
+          "slot": 3,
+          "pos": [
+            -0.9,
+            2.64,
+            0.775
+          ],
+          "size": [
+            0.1,
+            0.025,
+            0.05
+          ],
+          "mass": 0.04,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true,
+          "barcode_local": {
+            "face": "+Y",
+            "center": [
+              0.0,
+              0.0125,
+              -0.008
+            ],
+            "size": [
+              0.07,
+              0.0,
+              0.022
+            ]
+          }
+        },
+        {
+          "name": "medicine_bottle_007",
+          "class": "medicine_bottle",
+          "variant": 7,
+          "mesh": "medicine_bottle_07",
+          "anchor": "shelf_02_layer_01",
+          "shelf": 2,
+          "layer": 1,
+          "slot": 4,
+          "pos": [
+            -0.59,
+            2.64,
+            0.8
+          ],
+          "size": [
+            0.04,
+            0.04,
+            0.1
+          ],
+          "mass": 0.06,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true
+        },
+        {
+          "name": "medicine_box_013",
+          "class": "medicine_box",
+          "variant": 13,
+          "mesh": "medicine_box_13",
+          "anchor": "shelf_02_layer_01",
+          "shelf": 2,
+          "layer": 1,
+          "slot": 5,
+          "pos": [
+            -0.28,
+            2.64,
+            0.775
+          ],
+          "size": [
+            0.1,
+            0.025,
+            0.05
+          ],
+          "mass": 0.04,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true,
+          "barcode_local": {
+            "face": "+Y",
+            "center": [
+              0.0,
+              0.0125,
+              -0.008
+            ],
+            "size": [
+              0.07,
+              0.0,
+              0.022
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "shelf_02_layer_02",
+      "shelf": 2,
+      "layer": 2,
+      "pos": [
+        -0.9,
+        2.7,
+        1.15
+      ],
+      "size": [
+        1.56,
+        0.46,
+        0.37
+      ],
+      "top_z": 1.15,
+      "front_dir": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "items": [
+        "medicine_bottle_008",
+        "medicine_box_014",
+        "medicine_box_015",
+        "medicine_bottle_009",
+        "medicine_box_016"
+      ],
+      "item_classes": {
+        "medicine_bottle": 2,
+        "medicine_box": 3
+      },
+      "item_details": [
+        {
+          "name": "medicine_bottle_008",
+          "class": "medicine_bottle",
+          "variant": 8,
+          "mesh": "medicine_bottle_08",
+          "anchor": "shelf_02_layer_02",
+          "shelf": 2,
+          "layer": 2,
+          "slot": 1,
+          "pos": [
+            -1.52,
+            2.64,
+            1.2
+          ],
+          "size": [
+            0.04,
+            0.04,
+            0.1
+          ],
+          "mass": 0.06,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true
+        },
+        {
+          "name": "medicine_box_014",
+          "class": "medicine_box",
+          "variant": 14,
+          "mesh": "medicine_box_14",
+          "anchor": "shelf_02_layer_02",
+          "shelf": 2,
+          "layer": 2,
+          "slot": 2,
+          "pos": [
+            -1.21,
+            2.64,
+            1.175
+          ],
+          "size": [
+            0.1,
+            0.025,
+            0.05
+          ],
+          "mass": 0.04,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true,
+          "barcode_local": {
+            "face": "+Y",
+            "center": [
+              0.0,
+              0.0125,
+              -0.008
+            ],
+            "size": [
+              0.07,
+              0.0,
+              0.022
+            ]
+          }
+        },
+        {
+          "name": "medicine_box_015",
+          "class": "medicine_box",
+          "variant": 15,
+          "mesh": "medicine_box_15",
+          "anchor": "shelf_02_layer_02",
+          "shelf": 2,
+          "layer": 2,
+          "slot": 3,
+          "pos": [
+            -0.9,
+            2.64,
+            1.175
+          ],
+          "size": [
+            0.1,
+            0.025,
+            0.05
+          ],
+          "mass": 0.04,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true,
+          "barcode_local": {
+            "face": "+Y",
+            "center": [
+              0.0,
+              0.0125,
+              -0.008
+            ],
+            "size": [
+              0.07,
+              0.0,
+              0.022
+            ]
+          }
+        },
+        {
+          "name": "medicine_bottle_009",
+          "class": "medicine_bottle",
+          "variant": 9,
+          "mesh": "medicine_bottle_09",
+          "anchor": "shelf_02_layer_02",
+          "shelf": 2,
+          "layer": 2,
+          "slot": 4,
+          "pos": [
+            -0.59,
+            2.64,
+            1.2
+          ],
+          "size": [
+            0.04,
+            0.04,
+            0.1
+          ],
+          "mass": 0.06,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true
+        },
+        {
+          "name": "medicine_box_016",
+          "class": "medicine_box",
+          "variant": 16,
+          "mesh": "medicine_box_16",
+          "anchor": "shelf_02_layer_02",
+          "shelf": 2,
+          "layer": 2,
+          "slot": 5,
+          "pos": [
+            -0.28,
+            2.64,
+            1.175
+          ],
+          "size": [
+            0.1,
+            0.025,
+            0.05
+          ],
+          "mass": 0.04,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true,
+          "barcode_local": {
+            "face": "+Y",
+            "center": [
+              0.0,
+              0.0125,
+              -0.008
+            ],
+            "size": [
+              0.07,
+              0.0,
+              0.022
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "shelf_02_layer_03",
+      "shelf": 2,
+      "layer": 3,
+      "pos": [
+        -0.9,
+        2.7,
+        1.55
+      ],
+      "size": [
+        1.56,
+        0.46,
+        0.42
+      ],
+      "top_z": 1.55,
+      "front_dir": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "items": [
+        "medicine_box_017",
+        "medicine_box_018",
+        "medicine_bottle_010",
+        "medicine_box_019",
+        "medicine_box_020"
+      ],
+      "item_classes": {
+        "medicine_box": 4,
+        "medicine_bottle": 1
+      },
+      "item_details": [
+        {
+          "name": "medicine_box_017",
+          "class": "medicine_box",
+          "variant": 17,
+          "mesh": "medicine_box_17",
+          "anchor": "shelf_02_layer_03",
+          "shelf": 2,
+          "layer": 3,
+          "slot": 1,
+          "pos": [
+            -1.52,
+            2.64,
+            1.575
+          ],
+          "size": [
+            0.1,
+            0.025,
+            0.05
+          ],
+          "mass": 0.04,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true,
+          "barcode_local": {
+            "face": "+Y",
+            "center": [
+              0.0,
+              0.0125,
+              -0.008
+            ],
+            "size": [
+              0.07,
+              0.0,
+              0.022
+            ]
+          }
+        },
+        {
+          "name": "medicine_box_018",
+          "class": "medicine_box",
+          "variant": 18,
+          "mesh": "medicine_box_18",
+          "anchor": "shelf_02_layer_03",
+          "shelf": 2,
+          "layer": 3,
+          "slot": 2,
+          "pos": [
+            -1.21,
+            2.64,
+            1.575
+          ],
+          "size": [
+            0.1,
+            0.025,
+            0.05
+          ],
+          "mass": 0.04,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true,
+          "barcode_local": {
+            "face": "+Y",
+            "center": [
+              0.0,
+              0.0125,
+              -0.008
+            ],
+            "size": [
+              0.07,
+              0.0,
+              0.022
+            ]
+          }
+        },
+        {
+          "name": "medicine_bottle_010",
+          "class": "medicine_bottle",
+          "variant": 10,
+          "mesh": "medicine_bottle_10",
+          "anchor": "shelf_02_layer_03",
+          "shelf": 2,
+          "layer": 3,
+          "slot": 3,
+          "pos": [
+            -0.9,
+            2.64,
+            1.6
+          ],
+          "size": [
+            0.04,
+            0.04,
+            0.1
+          ],
+          "mass": 0.06,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true
+        },
+        {
+          "name": "medicine_box_019",
+          "class": "medicine_box",
+          "variant": 1,
+          "mesh": "medicine_box_01",
+          "anchor": "shelf_02_layer_03",
+          "shelf": 2,
+          "layer": 3,
+          "slot": 4,
+          "pos": [
+            -0.59,
+            2.64,
+            1.575
+          ],
+          "size": [
+            0.1,
+            0.025,
+            0.05
+          ],
+          "mass": 0.04,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true,
+          "barcode_local": {
+            "face": "+Y",
+            "center": [
+              0.0,
+              0.0125,
+              -0.008
+            ],
+            "size": [
+              0.07,
+              0.0,
+              0.022
+            ]
+          }
+        },
+        {
+          "name": "medicine_box_020",
+          "class": "medicine_box",
+          "variant": 2,
+          "mesh": "medicine_box_02",
+          "anchor": "shelf_02_layer_03",
+          "shelf": 2,
+          "layer": 3,
+          "slot": 5,
+          "pos": [
+            -0.28,
+            2.64,
+            1.575
+          ],
+          "size": [
+            0.1,
+            0.025,
+            0.05
+          ],
+          "mass": 0.04,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true,
+          "barcode_local": {
+            "face": "+Y",
+            "center": [
+              0.0,
+              0.0125,
+              -0.008
+            ],
+            "size": [
+              0.07,
+              0.0,
+              0.022
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "shelf_03_layer_01",
+      "shelf": 3,
+      "layer": 1,
+      "pos": [
+        0.9,
+        2.7,
+        0.75
+      ],
+      "size": [
+        1.56,
+        0.46,
+        0.37
+      ],
+      "top_z": 0.75,
+      "front_dir": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "items": [
+        "medicine_bottle_011",
+        "medicine_box_021",
+        "medicine_box_022",
+        "medicine_bottle_012",
+        "medicine_box_023"
+      ],
+      "item_classes": {
+        "medicine_bottle": 2,
+        "medicine_box": 3
+      },
+      "item_details": [
+        {
+          "name": "medicine_bottle_011",
+          "class": "medicine_bottle",
+          "variant": 1,
+          "mesh": "medicine_bottle_01",
+          "anchor": "shelf_03_layer_01",
+          "shelf": 3,
+          "layer": 1,
+          "slot": 1,
+          "pos": [
+            0.28,
+            2.64,
+            0.8
+          ],
+          "size": [
+            0.04,
+            0.04,
+            0.1
+          ],
+          "mass": 0.06,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true
+        },
+        {
+          "name": "medicine_box_021",
+          "class": "medicine_box",
+          "variant": 3,
+          "mesh": "medicine_box_03",
+          "anchor": "shelf_03_layer_01",
+          "shelf": 3,
+          "layer": 1,
+          "slot": 2,
+          "pos": [
+            0.59,
+            2.64,
+            0.775
+          ],
+          "size": [
+            0.1,
+            0.025,
+            0.05
+          ],
+          "mass": 0.04,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true,
+          "barcode_local": {
+            "face": "+Y",
+            "center": [
+              0.0,
+              0.0125,
+              -0.008
+            ],
+            "size": [
+              0.07,
+              0.0,
+              0.022
+            ]
+          }
+        },
+        {
+          "name": "medicine_box_022",
+          "class": "medicine_box",
+          "variant": 4,
+          "mesh": "medicine_box_04",
+          "anchor": "shelf_03_layer_01",
+          "shelf": 3,
+          "layer": 1,
+          "slot": 3,
+          "pos": [
+            0.9,
+            2.64,
+            0.775
+          ],
+          "size": [
+            0.1,
+            0.025,
+            0.05
+          ],
+          "mass": 0.04,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true,
+          "barcode_local": {
+            "face": "+Y",
+            "center": [
+              0.0,
+              0.0125,
+              -0.008
+            ],
+            "size": [
+              0.07,
+              0.0,
+              0.022
+            ]
+          }
+        },
+        {
+          "name": "medicine_bottle_012",
+          "class": "medicine_bottle",
+          "variant": 2,
+          "mesh": "medicine_bottle_02",
+          "anchor": "shelf_03_layer_01",
+          "shelf": 3,
+          "layer": 1,
+          "slot": 4,
+          "pos": [
+            1.21,
+            2.64,
+            0.8
+          ],
+          "size": [
+            0.04,
+            0.04,
+            0.1
+          ],
+          "mass": 0.06,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true
+        },
+        {
+          "name": "medicine_box_023",
+          "class": "medicine_box",
+          "variant": 5,
+          "mesh": "medicine_box_05",
+          "anchor": "shelf_03_layer_01",
+          "shelf": 3,
+          "layer": 1,
+          "slot": 5,
+          "pos": [
+            1.52,
+            2.64,
+            0.775
+          ],
+          "size": [
+            0.1,
+            0.025,
+            0.05
+          ],
+          "mass": 0.04,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true,
+          "barcode_local": {
+            "face": "+Y",
+            "center": [
+              0.0,
+              0.0125,
+              -0.008
+            ],
+            "size": [
+              0.07,
+              0.0,
+              0.022
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "shelf_03_layer_02",
+      "shelf": 3,
+      "layer": 2,
+      "pos": [
+        0.9,
+        2.7,
+        1.15
+      ],
+      "size": [
+        1.56,
+        0.46,
+        0.37
+      ],
+      "top_z": 1.15,
+      "front_dir": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "items": [
+        "medicine_box_024",
+        "medicine_box_025",
+        "medicine_bottle_013",
+        "medicine_box_026",
+        "medicine_box_027"
+      ],
+      "item_classes": {
+        "medicine_box": 4,
+        "medicine_bottle": 1
+      },
+      "item_details": [
+        {
+          "name": "medicine_box_024",
+          "class": "medicine_box",
+          "variant": 6,
+          "mesh": "medicine_box_06",
+          "anchor": "shelf_03_layer_02",
+          "shelf": 3,
+          "layer": 2,
+          "slot": 1,
+          "pos": [
+            0.28,
+            2.64,
+            1.175
+          ],
+          "size": [
+            0.1,
+            0.025,
+            0.05
+          ],
+          "mass": 0.04,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true,
+          "barcode_local": {
+            "face": "+Y",
+            "center": [
+              0.0,
+              0.0125,
+              -0.008
+            ],
+            "size": [
+              0.07,
+              0.0,
+              0.022
+            ]
+          }
+        },
+        {
+          "name": "medicine_box_025",
+          "class": "medicine_box",
+          "variant": 7,
+          "mesh": "medicine_box_07",
+          "anchor": "shelf_03_layer_02",
+          "shelf": 3,
+          "layer": 2,
+          "slot": 2,
+          "pos": [
+            0.59,
+            2.64,
+            1.175
+          ],
+          "size": [
+            0.1,
+            0.025,
+            0.05
+          ],
+          "mass": 0.04,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true,
+          "barcode_local": {
+            "face": "+Y",
+            "center": [
+              0.0,
+              0.0125,
+              -0.008
+            ],
+            "size": [
+              0.07,
+              0.0,
+              0.022
+            ]
+          }
+        },
+        {
+          "name": "medicine_bottle_013",
+          "class": "medicine_bottle",
+          "variant": 3,
+          "mesh": "medicine_bottle_03",
+          "anchor": "shelf_03_layer_02",
+          "shelf": 3,
+          "layer": 2,
+          "slot": 3,
+          "pos": [
+            0.9,
+            2.64,
+            1.2
+          ],
+          "size": [
+            0.04,
+            0.04,
+            0.1
+          ],
+          "mass": 0.06,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true
+        },
+        {
+          "name": "medicine_box_026",
+          "class": "medicine_box",
+          "variant": 8,
+          "mesh": "medicine_box_08",
+          "anchor": "shelf_03_layer_02",
+          "shelf": 3,
+          "layer": 2,
+          "slot": 4,
+          "pos": [
+            1.21,
+            2.64,
+            1.175
+          ],
+          "size": [
+            0.1,
+            0.025,
+            0.05
+          ],
+          "mass": 0.04,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true,
+          "barcode_local": {
+            "face": "+Y",
+            "center": [
+              0.0,
+              0.0125,
+              -0.008
+            ],
+            "size": [
+              0.07,
+              0.0,
+              0.022
+            ]
+          }
+        },
+        {
+          "name": "medicine_box_027",
+          "class": "medicine_box",
+          "variant": 9,
+          "mesh": "medicine_box_09",
+          "anchor": "shelf_03_layer_02",
+          "shelf": 3,
+          "layer": 2,
+          "slot": 5,
+          "pos": [
+            1.52,
+            2.64,
+            1.175
+          ],
+          "size": [
+            0.1,
+            0.025,
+            0.05
+          ],
+          "mass": 0.04,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true,
+          "barcode_local": {
+            "face": "+Y",
+            "center": [
+              0.0,
+              0.0125,
+              -0.008
+            ],
+            "size": [
+              0.07,
+              0.0,
+              0.022
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "shelf_03_layer_03",
+      "shelf": 3,
+      "layer": 3,
+      "pos": [
+        0.9,
+        2.7,
+        1.55
+      ],
+      "size": [
+        1.56,
+        0.46,
+        0.42
+      ],
+      "top_z": 1.55,
+      "front_dir": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "items": [
+        "medicine_box_028",
+        "medicine_bottle_014",
+        "medicine_box_029",
+        "medicine_bottle_015",
+        "medicine_box_030"
+      ],
+      "item_classes": {
+        "medicine_box": 3,
+        "medicine_bottle": 2
+      },
+      "item_details": [
+        {
+          "name": "medicine_box_028",
+          "class": "medicine_box",
+          "variant": 10,
+          "mesh": "medicine_box_10",
+          "anchor": "shelf_03_layer_03",
+          "shelf": 3,
+          "layer": 3,
+          "slot": 1,
+          "pos": [
+            0.28,
+            2.64,
+            1.575
+          ],
+          "size": [
+            0.1,
+            0.025,
+            0.05
+          ],
+          "mass": 0.04,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true,
+          "barcode_local": {
+            "face": "+Y",
+            "center": [
+              0.0,
+              0.0125,
+              -0.008
+            ],
+            "size": [
+              0.07,
+              0.0,
+              0.022
+            ]
+          }
+        },
+        {
+          "name": "medicine_bottle_014",
+          "class": "medicine_bottle",
+          "variant": 4,
+          "mesh": "medicine_bottle_04",
+          "anchor": "shelf_03_layer_03",
+          "shelf": 3,
+          "layer": 3,
+          "slot": 2,
+          "pos": [
+            0.59,
+            2.64,
+            1.6
+          ],
+          "size": [
+            0.04,
+            0.04,
+            0.1
+          ],
+          "mass": 0.06,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true
+        },
+        {
+          "name": "medicine_box_029",
+          "class": "medicine_box",
+          "variant": 11,
+          "mesh": "medicine_box_11",
+          "anchor": "shelf_03_layer_03",
+          "shelf": 3,
+          "layer": 3,
+          "slot": 3,
+          "pos": [
+            0.9,
+            2.64,
+            1.575
+          ],
+          "size": [
+            0.1,
+            0.025,
+            0.05
+          ],
+          "mass": 0.04,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true,
+          "barcode_local": {
+            "face": "+Y",
+            "center": [
+              0.0,
+              0.0125,
+              -0.008
+            ],
+            "size": [
+              0.07,
+              0.0,
+              0.022
+            ]
+          }
+        },
+        {
+          "name": "medicine_bottle_015",
+          "class": "medicine_bottle",
+          "variant": 5,
+          "mesh": "medicine_bottle_05",
+          "anchor": "shelf_03_layer_03",
+          "shelf": 3,
+          "layer": 3,
+          "slot": 4,
+          "pos": [
+            1.21,
+            2.64,
+            1.6
+          ],
+          "size": [
+            0.04,
+            0.04,
+            0.1
+          ],
+          "mass": 0.06,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true
+        },
+        {
+          "name": "medicine_box_030",
+          "class": "medicine_box",
+          "variant": 12,
+          "mesh": "medicine_box_12",
+          "anchor": "shelf_03_layer_03",
+          "shelf": 3,
+          "layer": 3,
+          "slot": 5,
+          "pos": [
+            1.52,
+            2.64,
+            1.575
+          ],
+          "size": [
+            0.1,
+            0.025,
+            0.05
+          ],
+          "mass": 0.04,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true,
+          "barcode_local": {
+            "face": "+Y",
+            "center": [
+              0.0,
+              0.0125,
+              -0.008
+            ],
+            "size": [
+              0.07,
+              0.0,
+              0.022
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "shelf_04_layer_01",
+      "shelf": 4,
+      "layer": 1,
+      "pos": [
+        2.7,
+        2.7,
+        0.75
+      ],
+      "size": [
+        1.56,
+        0.46,
+        0.37
+      ],
+      "top_z": 0.75,
+      "front_dir": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "items": [
+        "medicine_box_031",
+        "medicine_box_032",
+        "medicine_bottle_016",
+        "medicine_box_033",
+        "medicine_box_034"
+      ],
+      "item_classes": {
+        "medicine_box": 4,
+        "medicine_bottle": 1
+      },
+      "item_details": [
+        {
+          "name": "medicine_box_031",
+          "class": "medicine_box",
+          "variant": 13,
+          "mesh": "medicine_box_13",
+          "anchor": "shelf_04_layer_01",
+          "shelf": 4,
+          "layer": 1,
+          "slot": 1,
+          "pos": [
+            2.08,
+            2.64,
+            0.775
+          ],
+          "size": [
+            0.1,
+            0.025,
+            0.05
+          ],
+          "mass": 0.04,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true,
+          "barcode_local": {
+            "face": "+Y",
+            "center": [
+              0.0,
+              0.0125,
+              -0.008
+            ],
+            "size": [
+              0.07,
+              0.0,
+              0.022
+            ]
+          }
+        },
+        {
+          "name": "medicine_box_032",
+          "class": "medicine_box",
+          "variant": 14,
+          "mesh": "medicine_box_14",
+          "anchor": "shelf_04_layer_01",
+          "shelf": 4,
+          "layer": 1,
+          "slot": 2,
+          "pos": [
+            2.39,
+            2.64,
+            0.775
+          ],
+          "size": [
+            0.1,
+            0.025,
+            0.05
+          ],
+          "mass": 0.04,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true,
+          "barcode_local": {
+            "face": "+Y",
+            "center": [
+              0.0,
+              0.0125,
+              -0.008
+            ],
+            "size": [
+              0.07,
+              0.0,
+              0.022
+            ]
+          }
+        },
+        {
+          "name": "medicine_bottle_016",
+          "class": "medicine_bottle",
+          "variant": 6,
+          "mesh": "medicine_bottle_06",
+          "anchor": "shelf_04_layer_01",
+          "shelf": 4,
+          "layer": 1,
+          "slot": 3,
+          "pos": [
+            2.7,
+            2.64,
+            0.8
+          ],
+          "size": [
+            0.04,
+            0.04,
+            0.1
+          ],
+          "mass": 0.06,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true
+        },
+        {
+          "name": "medicine_box_033",
+          "class": "medicine_box",
+          "variant": 15,
+          "mesh": "medicine_box_15",
+          "anchor": "shelf_04_layer_01",
+          "shelf": 4,
+          "layer": 1,
+          "slot": 4,
+          "pos": [
+            3.01,
+            2.64,
+            0.775
+          ],
+          "size": [
+            0.1,
+            0.025,
+            0.05
+          ],
+          "mass": 0.04,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true,
+          "barcode_local": {
+            "face": "+Y",
+            "center": [
+              0.0,
+              0.0125,
+              -0.008
+            ],
+            "size": [
+              0.07,
+              0.0,
+              0.022
+            ]
+          }
+        },
+        {
+          "name": "medicine_box_034",
+          "class": "medicine_box",
+          "variant": 16,
+          "mesh": "medicine_box_16",
+          "anchor": "shelf_04_layer_01",
+          "shelf": 4,
+          "layer": 1,
+          "slot": 5,
+          "pos": [
+            3.32,
+            2.64,
+            0.775
+          ],
+          "size": [
+            0.1,
+            0.025,
+            0.05
+          ],
+          "mass": 0.04,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true,
+          "barcode_local": {
+            "face": "+Y",
+            "center": [
+              0.0,
+              0.0125,
+              -0.008
+            ],
+            "size": [
+              0.07,
+              0.0,
+              0.022
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "shelf_04_layer_02",
+      "shelf": 4,
+      "layer": 2,
+      "pos": [
+        2.7,
+        2.7,
+        1.15
+      ],
+      "size": [
+        1.56,
+        0.46,
+        0.37
+      ],
+      "top_z": 1.15,
+      "front_dir": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "items": [
+        "medicine_box_035",
+        "medicine_bottle_017",
+        "medicine_box_036",
+        "medicine_bottle_018",
+        "medicine_box_037"
+      ],
+      "item_classes": {
+        "medicine_box": 3,
+        "medicine_bottle": 2
+      },
+      "item_details": [
+        {
+          "name": "medicine_box_035",
+          "class": "medicine_box",
+          "variant": 17,
+          "mesh": "medicine_box_17",
+          "anchor": "shelf_04_layer_02",
+          "shelf": 4,
+          "layer": 2,
+          "slot": 1,
+          "pos": [
+            2.08,
+            2.64,
+            1.175
+          ],
+          "size": [
+            0.1,
+            0.025,
+            0.05
+          ],
+          "mass": 0.04,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true,
+          "barcode_local": {
+            "face": "+Y",
+            "center": [
+              0.0,
+              0.0125,
+              -0.008
+            ],
+            "size": [
+              0.07,
+              0.0,
+              0.022
+            ]
+          }
+        },
+        {
+          "name": "medicine_bottle_017",
+          "class": "medicine_bottle",
+          "variant": 7,
+          "mesh": "medicine_bottle_07",
+          "anchor": "shelf_04_layer_02",
+          "shelf": 4,
+          "layer": 2,
+          "slot": 2,
+          "pos": [
+            2.39,
+            2.64,
+            1.2
+          ],
+          "size": [
+            0.04,
+            0.04,
+            0.1
+          ],
+          "mass": 0.06,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true
+        },
+        {
+          "name": "medicine_box_036",
+          "class": "medicine_box",
+          "variant": 18,
+          "mesh": "medicine_box_18",
+          "anchor": "shelf_04_layer_02",
+          "shelf": 4,
+          "layer": 2,
+          "slot": 3,
+          "pos": [
+            2.7,
+            2.64,
+            1.175
+          ],
+          "size": [
+            0.1,
+            0.025,
+            0.05
+          ],
+          "mass": 0.04,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true,
+          "barcode_local": {
+            "face": "+Y",
+            "center": [
+              0.0,
+              0.0125,
+              -0.008
+            ],
+            "size": [
+              0.07,
+              0.0,
+              0.022
+            ]
+          }
+        },
+        {
+          "name": "medicine_bottle_018",
+          "class": "medicine_bottle",
+          "variant": 8,
+          "mesh": "medicine_bottle_08",
+          "anchor": "shelf_04_layer_02",
+          "shelf": 4,
+          "layer": 2,
+          "slot": 4,
+          "pos": [
+            3.01,
+            2.64,
+            1.2
+          ],
+          "size": [
+            0.04,
+            0.04,
+            0.1
+          ],
+          "mass": 0.06,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true
+        },
+        {
+          "name": "medicine_box_037",
+          "class": "medicine_box",
+          "variant": 1,
+          "mesh": "medicine_box_01",
+          "anchor": "shelf_04_layer_02",
+          "shelf": 4,
+          "layer": 2,
+          "slot": 5,
+          "pos": [
+            3.32,
+            2.64,
+            1.175
+          ],
+          "size": [
+            0.1,
+            0.025,
+            0.05
+          ],
+          "mass": 0.04,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true,
+          "barcode_local": {
+            "face": "+Y",
+            "center": [
+              0.0,
+              0.0125,
+              -0.008
+            ],
+            "size": [
+              0.07,
+              0.0,
+              0.022
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "shelf_04_layer_03",
+      "shelf": 4,
+      "layer": 3,
+      "pos": [
+        2.7,
+        2.7,
+        1.55
+      ],
+      "size": [
+        1.56,
+        0.46,
+        0.42
+      ],
+      "top_z": 1.55,
+      "front_dir": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "items": [
+        "medicine_bottle_019",
+        "medicine_box_038",
+        "medicine_box_039",
+        "medicine_bottle_020",
+        "medicine_box_040"
+      ],
+      "item_classes": {
+        "medicine_bottle": 2,
+        "medicine_box": 3
+      },
+      "item_details": [
+        {
+          "name": "medicine_bottle_019",
+          "class": "medicine_bottle",
+          "variant": 9,
+          "mesh": "medicine_bottle_09",
+          "anchor": "shelf_04_layer_03",
+          "shelf": 4,
+          "layer": 3,
+          "slot": 1,
+          "pos": [
+            2.08,
+            2.64,
+            1.6
+          ],
+          "size": [
+            0.04,
+            0.04,
+            0.1
+          ],
+          "mass": 0.06,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true
+        },
+        {
+          "name": "medicine_box_038",
+          "class": "medicine_box",
+          "variant": 2,
+          "mesh": "medicine_box_02",
+          "anchor": "shelf_04_layer_03",
+          "shelf": 4,
+          "layer": 3,
+          "slot": 2,
+          "pos": [
+            2.39,
+            2.64,
+            1.575
+          ],
+          "size": [
+            0.1,
+            0.025,
+            0.05
+          ],
+          "mass": 0.04,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true,
+          "barcode_local": {
+            "face": "+Y",
+            "center": [
+              0.0,
+              0.0125,
+              -0.008
+            ],
+            "size": [
+              0.07,
+              0.0,
+              0.022
+            ]
+          }
+        },
+        {
+          "name": "medicine_box_039",
+          "class": "medicine_box",
+          "variant": 3,
+          "mesh": "medicine_box_03",
+          "anchor": "shelf_04_layer_03",
+          "shelf": 4,
+          "layer": 3,
+          "slot": 3,
+          "pos": [
+            2.7,
+            2.64,
+            1.575
+          ],
+          "size": [
+            0.1,
+            0.025,
+            0.05
+          ],
+          "mass": 0.04,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true,
+          "barcode_local": {
+            "face": "+Y",
+            "center": [
+              0.0,
+              0.0125,
+              -0.008
+            ],
+            "size": [
+              0.07,
+              0.0,
+              0.022
+            ]
+          }
+        },
+        {
+          "name": "medicine_bottle_020",
+          "class": "medicine_bottle",
+          "variant": 10,
+          "mesh": "medicine_bottle_10",
+          "anchor": "shelf_04_layer_03",
+          "shelf": 4,
+          "layer": 3,
+          "slot": 4,
+          "pos": [
+            3.01,
+            2.64,
+            1.6
+          ],
+          "size": [
+            0.04,
+            0.04,
+            0.1
+          ],
+          "mass": 0.06,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true
+        },
+        {
+          "name": "medicine_box_040",
+          "class": "medicine_box",
+          "variant": 4,
+          "mesh": "medicine_box_04",
+          "anchor": "shelf_04_layer_03",
+          "shelf": 4,
+          "layer": 3,
+          "slot": 5,
+          "pos": [
+            3.32,
+            2.64,
+            1.575
+          ],
+          "size": [
+            0.1,
+            0.025,
+            0.05
+          ],
+          "mass": 0.04,
+          "quat": [
+            1.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "graspable": true,
+          "barcode_local": {
+            "face": "+Y",
+            "center": [
+              0.0,
+              0.0125,
+              -0.008
+            ],
+            "size": [
+              0.07,
+              0.0,
+              0.022
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "medicines": [
+    {
+      "name": "medicine_box_001",
+      "class": "medicine_box",
+      "variant": 1,
+      "mesh": "medicine_box_01",
+      "anchor": "shelf_01_layer_01",
+      "shelf": 1,
+      "layer": 1,
+      "slot": 1,
+      "pos": [
+        -3.32,
+        2.64,
+        0.775
+      ],
+      "size": [
+        0.1,
+        0.025,
+        0.05
+      ],
+      "mass": 0.04,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true,
+      "barcode_local": {
+        "face": "+Y",
+        "center": [
+          0.0,
+          0.0125,
+          -0.008
+        ],
+        "size": [
+          0.07,
+          0.0,
+          0.022
+        ]
+      }
+    },
+    {
+      "name": "medicine_box_002",
+      "class": "medicine_box",
+      "variant": 2,
+      "mesh": "medicine_box_02",
+      "anchor": "shelf_01_layer_01",
+      "shelf": 1,
+      "layer": 1,
+      "slot": 2,
+      "pos": [
+        -3.01,
+        2.64,
+        0.775
+      ],
+      "size": [
+        0.1,
+        0.025,
+        0.05
+      ],
+      "mass": 0.04,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true,
+      "barcode_local": {
+        "face": "+Y",
+        "center": [
+          0.0,
+          0.0125,
+          -0.008
+        ],
+        "size": [
+          0.07,
+          0.0,
+          0.022
+        ]
+      }
+    },
+    {
+      "name": "medicine_bottle_001",
+      "class": "medicine_bottle",
+      "variant": 1,
+      "mesh": "medicine_bottle_01",
+      "anchor": "shelf_01_layer_01",
+      "shelf": 1,
+      "layer": 1,
+      "slot": 3,
+      "pos": [
+        -2.7,
+        2.64,
+        0.8
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.1
+      ],
+      "mass": 0.06,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true
+    },
+    {
+      "name": "medicine_box_003",
+      "class": "medicine_box",
+      "variant": 3,
+      "mesh": "medicine_box_03",
+      "anchor": "shelf_01_layer_01",
+      "shelf": 1,
+      "layer": 1,
+      "slot": 4,
+      "pos": [
+        -2.39,
+        2.64,
+        0.775
+      ],
+      "size": [
+        0.1,
+        0.025,
+        0.05
+      ],
+      "mass": 0.04,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true,
+      "barcode_local": {
+        "face": "+Y",
+        "center": [
+          0.0,
+          0.0125,
+          -0.008
+        ],
+        "size": [
+          0.07,
+          0.0,
+          0.022
+        ]
+      }
+    },
+    {
+      "name": "medicine_box_004",
+      "class": "medicine_box",
+      "variant": 4,
+      "mesh": "medicine_box_04",
+      "anchor": "shelf_01_layer_01",
+      "shelf": 1,
+      "layer": 1,
+      "slot": 5,
+      "pos": [
+        -2.08,
+        2.64,
+        0.775
+      ],
+      "size": [
+        0.1,
+        0.025,
+        0.05
+      ],
+      "mass": 0.04,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true,
+      "barcode_local": {
+        "face": "+Y",
+        "center": [
+          0.0,
+          0.0125,
+          -0.008
+        ],
+        "size": [
+          0.07,
+          0.0,
+          0.022
+        ]
+      }
+    },
+    {
+      "name": "medicine_box_005",
+      "class": "medicine_box",
+      "variant": 5,
+      "mesh": "medicine_box_05",
+      "anchor": "shelf_01_layer_02",
+      "shelf": 1,
+      "layer": 2,
+      "slot": 1,
+      "pos": [
+        -3.32,
+        2.64,
+        1.175
+      ],
+      "size": [
+        0.1,
+        0.025,
+        0.05
+      ],
+      "mass": 0.04,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true,
+      "barcode_local": {
+        "face": "+Y",
+        "center": [
+          0.0,
+          0.0125,
+          -0.008
+        ],
+        "size": [
+          0.07,
+          0.0,
+          0.022
+        ]
+      }
+    },
+    {
+      "name": "medicine_bottle_002",
+      "class": "medicine_bottle",
+      "variant": 2,
+      "mesh": "medicine_bottle_02",
+      "anchor": "shelf_01_layer_02",
+      "shelf": 1,
+      "layer": 2,
+      "slot": 2,
+      "pos": [
+        -3.01,
+        2.64,
+        1.2
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.1
+      ],
+      "mass": 0.06,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true
+    },
+    {
+      "name": "medicine_box_006",
+      "class": "medicine_box",
+      "variant": 6,
+      "mesh": "medicine_box_06",
+      "anchor": "shelf_01_layer_02",
+      "shelf": 1,
+      "layer": 2,
+      "slot": 3,
+      "pos": [
+        -2.7,
+        2.64,
+        1.175
+      ],
+      "size": [
+        0.1,
+        0.025,
+        0.05
+      ],
+      "mass": 0.04,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true,
+      "barcode_local": {
+        "face": "+Y",
+        "center": [
+          0.0,
+          0.0125,
+          -0.008
+        ],
+        "size": [
+          0.07,
+          0.0,
+          0.022
+        ]
+      }
+    },
+    {
+      "name": "medicine_bottle_003",
+      "class": "medicine_bottle",
+      "variant": 3,
+      "mesh": "medicine_bottle_03",
+      "anchor": "shelf_01_layer_02",
+      "shelf": 1,
+      "layer": 2,
+      "slot": 4,
+      "pos": [
+        -2.39,
+        2.64,
+        1.2
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.1
+      ],
+      "mass": 0.06,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true
+    },
+    {
+      "name": "medicine_box_007",
+      "class": "medicine_box",
+      "variant": 7,
+      "mesh": "medicine_box_07",
+      "anchor": "shelf_01_layer_02",
+      "shelf": 1,
+      "layer": 2,
+      "slot": 5,
+      "pos": [
+        -2.08,
+        2.64,
+        1.175
+      ],
+      "size": [
+        0.1,
+        0.025,
+        0.05
+      ],
+      "mass": 0.04,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true,
+      "barcode_local": {
+        "face": "+Y",
+        "center": [
+          0.0,
+          0.0125,
+          -0.008
+        ],
+        "size": [
+          0.07,
+          0.0,
+          0.022
+        ]
+      }
+    },
+    {
+      "name": "medicine_bottle_004",
+      "class": "medicine_bottle",
+      "variant": 4,
+      "mesh": "medicine_bottle_04",
+      "anchor": "shelf_01_layer_03",
+      "shelf": 1,
+      "layer": 3,
+      "slot": 1,
+      "pos": [
+        -3.32,
+        2.64,
+        1.6
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.1
+      ],
+      "mass": 0.06,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true
+    },
+    {
+      "name": "medicine_box_008",
+      "class": "medicine_box",
+      "variant": 8,
+      "mesh": "medicine_box_08",
+      "anchor": "shelf_01_layer_03",
+      "shelf": 1,
+      "layer": 3,
+      "slot": 2,
+      "pos": [
+        -3.01,
+        2.64,
+        1.575
+      ],
+      "size": [
+        0.1,
+        0.025,
+        0.05
+      ],
+      "mass": 0.04,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true,
+      "barcode_local": {
+        "face": "+Y",
+        "center": [
+          0.0,
+          0.0125,
+          -0.008
+        ],
+        "size": [
+          0.07,
+          0.0,
+          0.022
+        ]
+      }
+    },
+    {
+      "name": "medicine_box_009",
+      "class": "medicine_box",
+      "variant": 9,
+      "mesh": "medicine_box_09",
+      "anchor": "shelf_01_layer_03",
+      "shelf": 1,
+      "layer": 3,
+      "slot": 3,
+      "pos": [
+        -2.7,
+        2.64,
+        1.575
+      ],
+      "size": [
+        0.1,
+        0.025,
+        0.05
+      ],
+      "mass": 0.04,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true,
+      "barcode_local": {
+        "face": "+Y",
+        "center": [
+          0.0,
+          0.0125,
+          -0.008
+        ],
+        "size": [
+          0.07,
+          0.0,
+          0.022
+        ]
+      }
+    },
+    {
+      "name": "medicine_bottle_005",
+      "class": "medicine_bottle",
+      "variant": 5,
+      "mesh": "medicine_bottle_05",
+      "anchor": "shelf_01_layer_03",
+      "shelf": 1,
+      "layer": 3,
+      "slot": 4,
+      "pos": [
+        -2.39,
+        2.64,
+        1.6
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.1
+      ],
+      "mass": 0.06,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true
+    },
+    {
+      "name": "medicine_box_010",
+      "class": "medicine_box",
+      "variant": 10,
+      "mesh": "medicine_box_10",
+      "anchor": "shelf_01_layer_03",
+      "shelf": 1,
+      "layer": 3,
+      "slot": 5,
+      "pos": [
+        -2.08,
+        2.64,
+        1.575
+      ],
+      "size": [
+        0.1,
+        0.025,
+        0.05
+      ],
+      "mass": 0.04,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true,
+      "barcode_local": {
+        "face": "+Y",
+        "center": [
+          0.0,
+          0.0125,
+          -0.008
+        ],
+        "size": [
+          0.07,
+          0.0,
+          0.022
+        ]
+      }
+    },
+    {
+      "name": "medicine_box_011",
+      "class": "medicine_box",
+      "variant": 11,
+      "mesh": "medicine_box_11",
+      "anchor": "shelf_02_layer_01",
+      "shelf": 2,
+      "layer": 1,
+      "slot": 1,
+      "pos": [
+        -1.52,
+        2.64,
+        0.775
+      ],
+      "size": [
+        0.1,
+        0.025,
+        0.05
+      ],
+      "mass": 0.04,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true,
+      "barcode_local": {
+        "face": "+Y",
+        "center": [
+          0.0,
+          0.0125,
+          -0.008
+        ],
+        "size": [
+          0.07,
+          0.0,
+          0.022
+        ]
+      }
+    },
+    {
+      "name": "medicine_bottle_006",
+      "class": "medicine_bottle",
+      "variant": 6,
+      "mesh": "medicine_bottle_06",
+      "anchor": "shelf_02_layer_01",
+      "shelf": 2,
+      "layer": 1,
+      "slot": 2,
+      "pos": [
+        -1.21,
+        2.64,
+        0.8
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.1
+      ],
+      "mass": 0.06,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true
+    },
+    {
+      "name": "medicine_box_012",
+      "class": "medicine_box",
+      "variant": 12,
+      "mesh": "medicine_box_12",
+      "anchor": "shelf_02_layer_01",
+      "shelf": 2,
+      "layer": 1,
+      "slot": 3,
+      "pos": [
+        -0.9,
+        2.64,
+        0.775
+      ],
+      "size": [
+        0.1,
+        0.025,
+        0.05
+      ],
+      "mass": 0.04,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true,
+      "barcode_local": {
+        "face": "+Y",
+        "center": [
+          0.0,
+          0.0125,
+          -0.008
+        ],
+        "size": [
+          0.07,
+          0.0,
+          0.022
+        ]
+      }
+    },
+    {
+      "name": "medicine_bottle_007",
+      "class": "medicine_bottle",
+      "variant": 7,
+      "mesh": "medicine_bottle_07",
+      "anchor": "shelf_02_layer_01",
+      "shelf": 2,
+      "layer": 1,
+      "slot": 4,
+      "pos": [
+        -0.59,
+        2.64,
+        0.8
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.1
+      ],
+      "mass": 0.06,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true
+    },
+    {
+      "name": "medicine_box_013",
+      "class": "medicine_box",
+      "variant": 13,
+      "mesh": "medicine_box_13",
+      "anchor": "shelf_02_layer_01",
+      "shelf": 2,
+      "layer": 1,
+      "slot": 5,
+      "pos": [
+        -0.28,
+        2.64,
+        0.775
+      ],
+      "size": [
+        0.1,
+        0.025,
+        0.05
+      ],
+      "mass": 0.04,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true,
+      "barcode_local": {
+        "face": "+Y",
+        "center": [
+          0.0,
+          0.0125,
+          -0.008
+        ],
+        "size": [
+          0.07,
+          0.0,
+          0.022
+        ]
+      }
+    },
+    {
+      "name": "medicine_bottle_008",
+      "class": "medicine_bottle",
+      "variant": 8,
+      "mesh": "medicine_bottle_08",
+      "anchor": "shelf_02_layer_02",
+      "shelf": 2,
+      "layer": 2,
+      "slot": 1,
+      "pos": [
+        -1.52,
+        2.64,
+        1.2
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.1
+      ],
+      "mass": 0.06,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true
+    },
+    {
+      "name": "medicine_box_014",
+      "class": "medicine_box",
+      "variant": 14,
+      "mesh": "medicine_box_14",
+      "anchor": "shelf_02_layer_02",
+      "shelf": 2,
+      "layer": 2,
+      "slot": 2,
+      "pos": [
+        -1.21,
+        2.64,
+        1.175
+      ],
+      "size": [
+        0.1,
+        0.025,
+        0.05
+      ],
+      "mass": 0.04,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true,
+      "barcode_local": {
+        "face": "+Y",
+        "center": [
+          0.0,
+          0.0125,
+          -0.008
+        ],
+        "size": [
+          0.07,
+          0.0,
+          0.022
+        ]
+      }
+    },
+    {
+      "name": "medicine_box_015",
+      "class": "medicine_box",
+      "variant": 15,
+      "mesh": "medicine_box_15",
+      "anchor": "shelf_02_layer_02",
+      "shelf": 2,
+      "layer": 2,
+      "slot": 3,
+      "pos": [
+        -0.9,
+        2.64,
+        1.175
+      ],
+      "size": [
+        0.1,
+        0.025,
+        0.05
+      ],
+      "mass": 0.04,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true,
+      "barcode_local": {
+        "face": "+Y",
+        "center": [
+          0.0,
+          0.0125,
+          -0.008
+        ],
+        "size": [
+          0.07,
+          0.0,
+          0.022
+        ]
+      }
+    },
+    {
+      "name": "medicine_bottle_009",
+      "class": "medicine_bottle",
+      "variant": 9,
+      "mesh": "medicine_bottle_09",
+      "anchor": "shelf_02_layer_02",
+      "shelf": 2,
+      "layer": 2,
+      "slot": 4,
+      "pos": [
+        -0.59,
+        2.64,
+        1.2
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.1
+      ],
+      "mass": 0.06,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true
+    },
+    {
+      "name": "medicine_box_016",
+      "class": "medicine_box",
+      "variant": 16,
+      "mesh": "medicine_box_16",
+      "anchor": "shelf_02_layer_02",
+      "shelf": 2,
+      "layer": 2,
+      "slot": 5,
+      "pos": [
+        -0.28,
+        2.64,
+        1.175
+      ],
+      "size": [
+        0.1,
+        0.025,
+        0.05
+      ],
+      "mass": 0.04,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true,
+      "barcode_local": {
+        "face": "+Y",
+        "center": [
+          0.0,
+          0.0125,
+          -0.008
+        ],
+        "size": [
+          0.07,
+          0.0,
+          0.022
+        ]
+      }
+    },
+    {
+      "name": "medicine_box_017",
+      "class": "medicine_box",
+      "variant": 17,
+      "mesh": "medicine_box_17",
+      "anchor": "shelf_02_layer_03",
+      "shelf": 2,
+      "layer": 3,
+      "slot": 1,
+      "pos": [
+        -1.52,
+        2.64,
+        1.575
+      ],
+      "size": [
+        0.1,
+        0.025,
+        0.05
+      ],
+      "mass": 0.04,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true,
+      "barcode_local": {
+        "face": "+Y",
+        "center": [
+          0.0,
+          0.0125,
+          -0.008
+        ],
+        "size": [
+          0.07,
+          0.0,
+          0.022
+        ]
+      }
+    },
+    {
+      "name": "medicine_box_018",
+      "class": "medicine_box",
+      "variant": 18,
+      "mesh": "medicine_box_18",
+      "anchor": "shelf_02_layer_03",
+      "shelf": 2,
+      "layer": 3,
+      "slot": 2,
+      "pos": [
+        -1.21,
+        2.64,
+        1.575
+      ],
+      "size": [
+        0.1,
+        0.025,
+        0.05
+      ],
+      "mass": 0.04,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true,
+      "barcode_local": {
+        "face": "+Y",
+        "center": [
+          0.0,
+          0.0125,
+          -0.008
+        ],
+        "size": [
+          0.07,
+          0.0,
+          0.022
+        ]
+      }
+    },
+    {
+      "name": "medicine_bottle_010",
+      "class": "medicine_bottle",
+      "variant": 10,
+      "mesh": "medicine_bottle_10",
+      "anchor": "shelf_02_layer_03",
+      "shelf": 2,
+      "layer": 3,
+      "slot": 3,
+      "pos": [
+        -0.9,
+        2.64,
+        1.6
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.1
+      ],
+      "mass": 0.06,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true
+    },
+    {
+      "name": "medicine_box_019",
+      "class": "medicine_box",
+      "variant": 1,
+      "mesh": "medicine_box_01",
+      "anchor": "shelf_02_layer_03",
+      "shelf": 2,
+      "layer": 3,
+      "slot": 4,
+      "pos": [
+        -0.59,
+        2.64,
+        1.575
+      ],
+      "size": [
+        0.1,
+        0.025,
+        0.05
+      ],
+      "mass": 0.04,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true,
+      "barcode_local": {
+        "face": "+Y",
+        "center": [
+          0.0,
+          0.0125,
+          -0.008
+        ],
+        "size": [
+          0.07,
+          0.0,
+          0.022
+        ]
+      }
+    },
+    {
+      "name": "medicine_box_020",
+      "class": "medicine_box",
+      "variant": 2,
+      "mesh": "medicine_box_02",
+      "anchor": "shelf_02_layer_03",
+      "shelf": 2,
+      "layer": 3,
+      "slot": 5,
+      "pos": [
+        -0.28,
+        2.64,
+        1.575
+      ],
+      "size": [
+        0.1,
+        0.025,
+        0.05
+      ],
+      "mass": 0.04,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true,
+      "barcode_local": {
+        "face": "+Y",
+        "center": [
+          0.0,
+          0.0125,
+          -0.008
+        ],
+        "size": [
+          0.07,
+          0.0,
+          0.022
+        ]
+      }
+    },
+    {
+      "name": "medicine_bottle_011",
+      "class": "medicine_bottle",
+      "variant": 1,
+      "mesh": "medicine_bottle_01",
+      "anchor": "shelf_03_layer_01",
+      "shelf": 3,
+      "layer": 1,
+      "slot": 1,
+      "pos": [
+        0.28,
+        2.64,
+        0.8
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.1
+      ],
+      "mass": 0.06,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true
+    },
+    {
+      "name": "medicine_box_021",
+      "class": "medicine_box",
+      "variant": 3,
+      "mesh": "medicine_box_03",
+      "anchor": "shelf_03_layer_01",
+      "shelf": 3,
+      "layer": 1,
+      "slot": 2,
+      "pos": [
+        0.59,
+        2.64,
+        0.775
+      ],
+      "size": [
+        0.1,
+        0.025,
+        0.05
+      ],
+      "mass": 0.04,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true,
+      "barcode_local": {
+        "face": "+Y",
+        "center": [
+          0.0,
+          0.0125,
+          -0.008
+        ],
+        "size": [
+          0.07,
+          0.0,
+          0.022
+        ]
+      }
+    },
+    {
+      "name": "medicine_box_022",
+      "class": "medicine_box",
+      "variant": 4,
+      "mesh": "medicine_box_04",
+      "anchor": "shelf_03_layer_01",
+      "shelf": 3,
+      "layer": 1,
+      "slot": 3,
+      "pos": [
+        0.9,
+        2.64,
+        0.775
+      ],
+      "size": [
+        0.1,
+        0.025,
+        0.05
+      ],
+      "mass": 0.04,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true,
+      "barcode_local": {
+        "face": "+Y",
+        "center": [
+          0.0,
+          0.0125,
+          -0.008
+        ],
+        "size": [
+          0.07,
+          0.0,
+          0.022
+        ]
+      }
+    },
+    {
+      "name": "medicine_bottle_012",
+      "class": "medicine_bottle",
+      "variant": 2,
+      "mesh": "medicine_bottle_02",
+      "anchor": "shelf_03_layer_01",
+      "shelf": 3,
+      "layer": 1,
+      "slot": 4,
+      "pos": [
+        1.21,
+        2.64,
+        0.8
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.1
+      ],
+      "mass": 0.06,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true
+    },
+    {
+      "name": "medicine_box_023",
+      "class": "medicine_box",
+      "variant": 5,
+      "mesh": "medicine_box_05",
+      "anchor": "shelf_03_layer_01",
+      "shelf": 3,
+      "layer": 1,
+      "slot": 5,
+      "pos": [
+        1.52,
+        2.64,
+        0.775
+      ],
+      "size": [
+        0.1,
+        0.025,
+        0.05
+      ],
+      "mass": 0.04,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true,
+      "barcode_local": {
+        "face": "+Y",
+        "center": [
+          0.0,
+          0.0125,
+          -0.008
+        ],
+        "size": [
+          0.07,
+          0.0,
+          0.022
+        ]
+      }
+    },
+    {
+      "name": "medicine_box_024",
+      "class": "medicine_box",
+      "variant": 6,
+      "mesh": "medicine_box_06",
+      "anchor": "shelf_03_layer_02",
+      "shelf": 3,
+      "layer": 2,
+      "slot": 1,
+      "pos": [
+        0.28,
+        2.64,
+        1.175
+      ],
+      "size": [
+        0.1,
+        0.025,
+        0.05
+      ],
+      "mass": 0.04,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true,
+      "barcode_local": {
+        "face": "+Y",
+        "center": [
+          0.0,
+          0.0125,
+          -0.008
+        ],
+        "size": [
+          0.07,
+          0.0,
+          0.022
+        ]
+      }
+    },
+    {
+      "name": "medicine_box_025",
+      "class": "medicine_box",
+      "variant": 7,
+      "mesh": "medicine_box_07",
+      "anchor": "shelf_03_layer_02",
+      "shelf": 3,
+      "layer": 2,
+      "slot": 2,
+      "pos": [
+        0.59,
+        2.64,
+        1.175
+      ],
+      "size": [
+        0.1,
+        0.025,
+        0.05
+      ],
+      "mass": 0.04,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true,
+      "barcode_local": {
+        "face": "+Y",
+        "center": [
+          0.0,
+          0.0125,
+          -0.008
+        ],
+        "size": [
+          0.07,
+          0.0,
+          0.022
+        ]
+      }
+    },
+    {
+      "name": "medicine_bottle_013",
+      "class": "medicine_bottle",
+      "variant": 3,
+      "mesh": "medicine_bottle_03",
+      "anchor": "shelf_03_layer_02",
+      "shelf": 3,
+      "layer": 2,
+      "slot": 3,
+      "pos": [
+        0.9,
+        2.64,
+        1.2
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.1
+      ],
+      "mass": 0.06,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true
+    },
+    {
+      "name": "medicine_box_026",
+      "class": "medicine_box",
+      "variant": 8,
+      "mesh": "medicine_box_08",
+      "anchor": "shelf_03_layer_02",
+      "shelf": 3,
+      "layer": 2,
+      "slot": 4,
+      "pos": [
+        1.21,
+        2.64,
+        1.175
+      ],
+      "size": [
+        0.1,
+        0.025,
+        0.05
+      ],
+      "mass": 0.04,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true,
+      "barcode_local": {
+        "face": "+Y",
+        "center": [
+          0.0,
+          0.0125,
+          -0.008
+        ],
+        "size": [
+          0.07,
+          0.0,
+          0.022
+        ]
+      }
+    },
+    {
+      "name": "medicine_box_027",
+      "class": "medicine_box",
+      "variant": 9,
+      "mesh": "medicine_box_09",
+      "anchor": "shelf_03_layer_02",
+      "shelf": 3,
+      "layer": 2,
+      "slot": 5,
+      "pos": [
+        1.52,
+        2.64,
+        1.175
+      ],
+      "size": [
+        0.1,
+        0.025,
+        0.05
+      ],
+      "mass": 0.04,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true,
+      "barcode_local": {
+        "face": "+Y",
+        "center": [
+          0.0,
+          0.0125,
+          -0.008
+        ],
+        "size": [
+          0.07,
+          0.0,
+          0.022
+        ]
+      }
+    },
+    {
+      "name": "medicine_box_028",
+      "class": "medicine_box",
+      "variant": 10,
+      "mesh": "medicine_box_10",
+      "anchor": "shelf_03_layer_03",
+      "shelf": 3,
+      "layer": 3,
+      "slot": 1,
+      "pos": [
+        0.28,
+        2.64,
+        1.575
+      ],
+      "size": [
+        0.1,
+        0.025,
+        0.05
+      ],
+      "mass": 0.04,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true,
+      "barcode_local": {
+        "face": "+Y",
+        "center": [
+          0.0,
+          0.0125,
+          -0.008
+        ],
+        "size": [
+          0.07,
+          0.0,
+          0.022
+        ]
+      }
+    },
+    {
+      "name": "medicine_bottle_014",
+      "class": "medicine_bottle",
+      "variant": 4,
+      "mesh": "medicine_bottle_04",
+      "anchor": "shelf_03_layer_03",
+      "shelf": 3,
+      "layer": 3,
+      "slot": 2,
+      "pos": [
+        0.59,
+        2.64,
+        1.6
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.1
+      ],
+      "mass": 0.06,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true
+    },
+    {
+      "name": "medicine_box_029",
+      "class": "medicine_box",
+      "variant": 11,
+      "mesh": "medicine_box_11",
+      "anchor": "shelf_03_layer_03",
+      "shelf": 3,
+      "layer": 3,
+      "slot": 3,
+      "pos": [
+        0.9,
+        2.64,
+        1.575
+      ],
+      "size": [
+        0.1,
+        0.025,
+        0.05
+      ],
+      "mass": 0.04,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true,
+      "barcode_local": {
+        "face": "+Y",
+        "center": [
+          0.0,
+          0.0125,
+          -0.008
+        ],
+        "size": [
+          0.07,
+          0.0,
+          0.022
+        ]
+      }
+    },
+    {
+      "name": "medicine_bottle_015",
+      "class": "medicine_bottle",
+      "variant": 5,
+      "mesh": "medicine_bottle_05",
+      "anchor": "shelf_03_layer_03",
+      "shelf": 3,
+      "layer": 3,
+      "slot": 4,
+      "pos": [
+        1.21,
+        2.64,
+        1.6
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.1
+      ],
+      "mass": 0.06,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true
+    },
+    {
+      "name": "medicine_box_030",
+      "class": "medicine_box",
+      "variant": 12,
+      "mesh": "medicine_box_12",
+      "anchor": "shelf_03_layer_03",
+      "shelf": 3,
+      "layer": 3,
+      "slot": 5,
+      "pos": [
+        1.52,
+        2.64,
+        1.575
+      ],
+      "size": [
+        0.1,
+        0.025,
+        0.05
+      ],
+      "mass": 0.04,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true,
+      "barcode_local": {
+        "face": "+Y",
+        "center": [
+          0.0,
+          0.0125,
+          -0.008
+        ],
+        "size": [
+          0.07,
+          0.0,
+          0.022
+        ]
+      }
+    },
+    {
+      "name": "medicine_box_031",
+      "class": "medicine_box",
+      "variant": 13,
+      "mesh": "medicine_box_13",
+      "anchor": "shelf_04_layer_01",
+      "shelf": 4,
+      "layer": 1,
+      "slot": 1,
+      "pos": [
+        2.08,
+        2.64,
+        0.775
+      ],
+      "size": [
+        0.1,
+        0.025,
+        0.05
+      ],
+      "mass": 0.04,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true,
+      "barcode_local": {
+        "face": "+Y",
+        "center": [
+          0.0,
+          0.0125,
+          -0.008
+        ],
+        "size": [
+          0.07,
+          0.0,
+          0.022
+        ]
+      }
+    },
+    {
+      "name": "medicine_box_032",
+      "class": "medicine_box",
+      "variant": 14,
+      "mesh": "medicine_box_14",
+      "anchor": "shelf_04_layer_01",
+      "shelf": 4,
+      "layer": 1,
+      "slot": 2,
+      "pos": [
+        2.39,
+        2.64,
+        0.775
+      ],
+      "size": [
+        0.1,
+        0.025,
+        0.05
+      ],
+      "mass": 0.04,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true,
+      "barcode_local": {
+        "face": "+Y",
+        "center": [
+          0.0,
+          0.0125,
+          -0.008
+        ],
+        "size": [
+          0.07,
+          0.0,
+          0.022
+        ]
+      }
+    },
+    {
+      "name": "medicine_bottle_016",
+      "class": "medicine_bottle",
+      "variant": 6,
+      "mesh": "medicine_bottle_06",
+      "anchor": "shelf_04_layer_01",
+      "shelf": 4,
+      "layer": 1,
+      "slot": 3,
+      "pos": [
+        2.7,
+        2.64,
+        0.8
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.1
+      ],
+      "mass": 0.06,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true
+    },
+    {
+      "name": "medicine_box_033",
+      "class": "medicine_box",
+      "variant": 15,
+      "mesh": "medicine_box_15",
+      "anchor": "shelf_04_layer_01",
+      "shelf": 4,
+      "layer": 1,
+      "slot": 4,
+      "pos": [
+        3.01,
+        2.64,
+        0.775
+      ],
+      "size": [
+        0.1,
+        0.025,
+        0.05
+      ],
+      "mass": 0.04,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true,
+      "barcode_local": {
+        "face": "+Y",
+        "center": [
+          0.0,
+          0.0125,
+          -0.008
+        ],
+        "size": [
+          0.07,
+          0.0,
+          0.022
+        ]
+      }
+    },
+    {
+      "name": "medicine_box_034",
+      "class": "medicine_box",
+      "variant": 16,
+      "mesh": "medicine_box_16",
+      "anchor": "shelf_04_layer_01",
+      "shelf": 4,
+      "layer": 1,
+      "slot": 5,
+      "pos": [
+        3.32,
+        2.64,
+        0.775
+      ],
+      "size": [
+        0.1,
+        0.025,
+        0.05
+      ],
+      "mass": 0.04,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true,
+      "barcode_local": {
+        "face": "+Y",
+        "center": [
+          0.0,
+          0.0125,
+          -0.008
+        ],
+        "size": [
+          0.07,
+          0.0,
+          0.022
+        ]
+      }
+    },
+    {
+      "name": "medicine_box_035",
+      "class": "medicine_box",
+      "variant": 17,
+      "mesh": "medicine_box_17",
+      "anchor": "shelf_04_layer_02",
+      "shelf": 4,
+      "layer": 2,
+      "slot": 1,
+      "pos": [
+        2.08,
+        2.64,
+        1.175
+      ],
+      "size": [
+        0.1,
+        0.025,
+        0.05
+      ],
+      "mass": 0.04,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true,
+      "barcode_local": {
+        "face": "+Y",
+        "center": [
+          0.0,
+          0.0125,
+          -0.008
+        ],
+        "size": [
+          0.07,
+          0.0,
+          0.022
+        ]
+      }
+    },
+    {
+      "name": "medicine_bottle_017",
+      "class": "medicine_bottle",
+      "variant": 7,
+      "mesh": "medicine_bottle_07",
+      "anchor": "shelf_04_layer_02",
+      "shelf": 4,
+      "layer": 2,
+      "slot": 2,
+      "pos": [
+        2.39,
+        2.64,
+        1.2
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.1
+      ],
+      "mass": 0.06,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true
+    },
+    {
+      "name": "medicine_box_036",
+      "class": "medicine_box",
+      "variant": 18,
+      "mesh": "medicine_box_18",
+      "anchor": "shelf_04_layer_02",
+      "shelf": 4,
+      "layer": 2,
+      "slot": 3,
+      "pos": [
+        2.7,
+        2.64,
+        1.175
+      ],
+      "size": [
+        0.1,
+        0.025,
+        0.05
+      ],
+      "mass": 0.04,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true,
+      "barcode_local": {
+        "face": "+Y",
+        "center": [
+          0.0,
+          0.0125,
+          -0.008
+        ],
+        "size": [
+          0.07,
+          0.0,
+          0.022
+        ]
+      }
+    },
+    {
+      "name": "medicine_bottle_018",
+      "class": "medicine_bottle",
+      "variant": 8,
+      "mesh": "medicine_bottle_08",
+      "anchor": "shelf_04_layer_02",
+      "shelf": 4,
+      "layer": 2,
+      "slot": 4,
+      "pos": [
+        3.01,
+        2.64,
+        1.2
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.1
+      ],
+      "mass": 0.06,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true
+    },
+    {
+      "name": "medicine_box_037",
+      "class": "medicine_box",
+      "variant": 1,
+      "mesh": "medicine_box_01",
+      "anchor": "shelf_04_layer_02",
+      "shelf": 4,
+      "layer": 2,
+      "slot": 5,
+      "pos": [
+        3.32,
+        2.64,
+        1.175
+      ],
+      "size": [
+        0.1,
+        0.025,
+        0.05
+      ],
+      "mass": 0.04,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true,
+      "barcode_local": {
+        "face": "+Y",
+        "center": [
+          0.0,
+          0.0125,
+          -0.008
+        ],
+        "size": [
+          0.07,
+          0.0,
+          0.022
+        ]
+      }
+    },
+    {
+      "name": "medicine_bottle_019",
+      "class": "medicine_bottle",
+      "variant": 9,
+      "mesh": "medicine_bottle_09",
+      "anchor": "shelf_04_layer_03",
+      "shelf": 4,
+      "layer": 3,
+      "slot": 1,
+      "pos": [
+        2.08,
+        2.64,
+        1.6
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.1
+      ],
+      "mass": 0.06,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true
+    },
+    {
+      "name": "medicine_box_038",
+      "class": "medicine_box",
+      "variant": 2,
+      "mesh": "medicine_box_02",
+      "anchor": "shelf_04_layer_03",
+      "shelf": 4,
+      "layer": 3,
+      "slot": 2,
+      "pos": [
+        2.39,
+        2.64,
+        1.575
+      ],
+      "size": [
+        0.1,
+        0.025,
+        0.05
+      ],
+      "mass": 0.04,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true,
+      "barcode_local": {
+        "face": "+Y",
+        "center": [
+          0.0,
+          0.0125,
+          -0.008
+        ],
+        "size": [
+          0.07,
+          0.0,
+          0.022
+        ]
+      }
+    },
+    {
+      "name": "medicine_box_039",
+      "class": "medicine_box",
+      "variant": 3,
+      "mesh": "medicine_box_03",
+      "anchor": "shelf_04_layer_03",
+      "shelf": 4,
+      "layer": 3,
+      "slot": 3,
+      "pos": [
+        2.7,
+        2.64,
+        1.575
+      ],
+      "size": [
+        0.1,
+        0.025,
+        0.05
+      ],
+      "mass": 0.04,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true,
+      "barcode_local": {
+        "face": "+Y",
+        "center": [
+          0.0,
+          0.0125,
+          -0.008
+        ],
+        "size": [
+          0.07,
+          0.0,
+          0.022
+        ]
+      }
+    },
+    {
+      "name": "medicine_bottle_020",
+      "class": "medicine_bottle",
+      "variant": 10,
+      "mesh": "medicine_bottle_10",
+      "anchor": "shelf_04_layer_03",
+      "shelf": 4,
+      "layer": 3,
+      "slot": 4,
+      "pos": [
+        3.01,
+        2.64,
+        1.6
+      ],
+      "size": [
+        0.04,
+        0.04,
+        0.1
+      ],
+      "mass": 0.06,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true
+    },
+    {
+      "name": "medicine_box_040",
+      "class": "medicine_box",
+      "variant": 4,
+      "mesh": "medicine_box_04",
+      "anchor": "shelf_04_layer_03",
+      "shelf": 4,
+      "layer": 3,
+      "slot": 5,
+      "pos": [
+        3.32,
+        2.64,
+        1.575
+      ],
+      "size": [
+        0.1,
+        0.025,
+        0.05
+      ],
+      "mass": 0.04,
+      "quat": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "graspable": true,
+      "barcode_local": {
+        "face": "+Y",
+        "center": [
+          0.0,
+          0.0125,
+          -0.008
+        ],
+        "size": [
+          0.07,
+          0.0,
+          0.022
+        ]
+      }
+    }
+  ]
+}

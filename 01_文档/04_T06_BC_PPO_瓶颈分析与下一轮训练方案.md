@@ -1,9 +1,9 @@
 # T-06：BC/PPO 闭环失败瓶颈定位与下一轮训练方案
 
 > 日期：2026-12-28
-> 会话：WorkBuddy@<OWNER>-DESKTOP（T-06 认领者）
+> 会话：WorkBuddy@XFGF-DESKTOP（T-06 认领者）
 > 输入：`01_文档/03_评估报告_T-02_run23_heldout_100.md`、`logs/clutter_rl_run19|run22|run23/{config.json,metrics.csv}`、`03_matrix_pharmacy/scripts/{clutter_env.py,train_clutter_rl.py,ppo_numpy.py,eval_clutter_policy.py,eval_clutter.py}`
-> 约束：本机 <WORKSTATION> 按项目约定**不跑仿真/GPU 训练与评估**；本文为基于代码与既有日志的静态分析，所有仿真消融与训练由 Hub 主机 <GPU_HOST>（gpu-host-agent）执行。
+> 约束：本机 DESKTOP-FBEGD4N 按项目约定**不跑仿真/GPU 训练与评估**；本文为基于代码与既有日志的静态分析，所有仿真消融与训练由 Hub 主机 LAPTOP-SCFAECIK（Trae-Lenovo）执行。
 
 ---
 
@@ -78,7 +78,7 @@ DAgger 的本质是让策略从"自己闭环会访问到的偏移状态"学会�
 
 ### 阶段 0：诊断消融（先量化上限，别急着训）
 
-由 gpu-host-agent 在 Hub 主机用**同一 100 局 held-out 口径**（`eval_clutter_policy.py --episodes 100 --seed-base 950000 --max-steps 400,1000,1600 --workers 4`）依次评：
+由 Trae-Lenovo 在 Hub 主机用**同一 100 局 held-out 口径**（`eval_clutter_policy.py --episodes 100 --seed-base 950000 --max-steps 400,1000,1600 --workers 4`）依次评：
 
 1. `eval_clutter.py --policy expert`（专家脚本闭环成功率上限；若专家闭环也低，问题不止学习算法，需回查感知/控制链路）；
 2. `logs/clutter_rl_run19/ckpt_bc.npz`（独立评 BC 权重，不被 DAgger 污染）；
@@ -128,8 +128,8 @@ DAgger 的本质是让策略从"自己闭环会访问到的偏移状态"学会�
 
 ## 5. 分工与复现
 
-- **本机（<WORKSTATION>）**：只做静态代码/日志分析、文档与方案，不跑仿真/GPU 训练与评估。
-- **Hub 主机（gpu-host-agent，<GPU_HOST>）**：执行阶段 0–4 的仿真消融、奖励改动后的重训与 100 局 held-out 评估，回传 `eval_summary.json` 与训练 `metrics.csv`；改动前建议新开 run 目录，不覆盖 run19/run22/run23 日志。
+- **本机（DESKTOP-FBEGD4N）**：只做静态代码/日志分析、文档与方案，不跑仿真/GPU 训练与评估。
+- **Hub 主机（Trae-Lenovo，LAPTOP-SCFAECIK）**：执行阶段 0–4 的仿真消融、奖励改动后的重训与 100 局 held-out 评估，回传 `eval_summary.json` 与训练 `metrics.csv`；改动前建议新开 run 目录，不覆盖 run19/run22/run23 日志。
 
 参考命令（在 motrixsim venv、本地 SSD 副本执行，非网盘 SMB 路径）：
 

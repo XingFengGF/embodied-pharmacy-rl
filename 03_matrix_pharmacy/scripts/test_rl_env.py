@@ -2,7 +2,7 @@
 """Smoke test: RL layer can operate the G1 robot through PharmacyNavEnv.
 
 Run with the MotrixSim venv:
-  & '<MOTRIXSIM_ROOT>\\.venv\\Scripts\\python.exe' scripts\\test_rl_env.py
+  & 'D:\\matrix sim\\motrixsim\\.venv\\Scripts\\python.exe' scripts\\test_rl_env.py
 Outputs: logs/rl_env_test.json
 """
 from __future__ import annotations

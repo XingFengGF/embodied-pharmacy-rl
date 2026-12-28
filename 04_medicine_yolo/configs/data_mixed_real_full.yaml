@@ -1,15 +1,15 @@
 # Mixed fine-tune dataset: 2000-image synthetic 4-class + full old real photos (7355 images)
 # Real source: medicine_merged_v2, old 0=box -> new 1, old 1=bottle -> new 0.
-path: <PROJECT_ROOT>/04_medicine_yolo
+path: D:/具身智能项目、/medicine_yolo
 
 train:
-  - <PROJECT_ROOT>/03_matrix_pharmacy/datasets/yolo_4class_batch_2000/images/train
+  - E:/具身智能项目、/matrix_pharmacy/datasets/yolo_4class_batch_2000/images/train
   - datasets/real_full_newclass/images/train
 val:
-  - <PROJECT_ROOT>/03_matrix_pharmacy/datasets/yolo_4class_batch_2000/images/val
+  - E:/具身智能项目、/matrix_pharmacy/datasets/yolo_4class_batch_2000/images/val
   - datasets/real_full_newclass/images/val
 test:
-  - <PROJECT_ROOT>/03_matrix_pharmacy/datasets/yolo_4class_batch_2000/images/test
+  - E:/具身智能项目、/matrix_pharmacy/datasets/yolo_4class_batch_2000/images/test
   - datasets/real_full_newclass/images/test
 
 nc: 4

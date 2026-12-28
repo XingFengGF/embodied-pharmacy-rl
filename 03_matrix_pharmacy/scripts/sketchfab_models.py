@@ -28,7 +28,7 @@ def main():
     out = {}
     for key, uid in UIDS.items():
         try:
-            d = get('http<LOCAL_PATH>' + uid, token)
+            d = get('https://api.sketchfab.com/v3/models/' + uid, token)
             lic = d.get('license') or {}
             info = {
                 'uid': uid, 'name': d.get('name'), 'user': (d.get('user') or {}).get('username'),
@@ -40,7 +40,7 @@ def main():
             }
             if token:
                 try:
-                    dl = get('http<LOCAL_PATH>' % uid, token)
+                    dl = get('https://api.sketchfab.com/v3/models/%s/download' % uid, token)
                     info['download'] = dl
                 except urllib.error.HTTPError as e:
                     info['download_error'] = '%s %s' % (e.code, e.reason)

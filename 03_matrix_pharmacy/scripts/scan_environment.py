@@ -2,7 +2,7 @@
 """Drive Galbot G1 around the pharmacy and build a 2D occupancy map from the Mid-360 lidar.
 
 Run with the MotrixSim venv:
-  & '<MOTRIXSIM_ROOT>\\.venv\\Scripts\\python.exe' scripts\\scan_environment.py
+  & 'D:\\matrix sim\\motrixsim\\.venv\\Scripts\\python.exe' scripts\\scan_environment.py
 Outputs: logs/scan_map/{occupancy.png,map_preview.png,map.npz,summary.json,semantic_map.json}
 """
 from __future__ import annotations

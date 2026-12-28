@@ -1,0 +1,86 @@
+{
+  "seed": 42,
+  "ratios": {
+    "train": 0.7,
+    "val": 0.2,
+    "test": 0.1
+  },
+  "stratified_by_class": true,
+  "assign": {
+    "train": [
+      "medbox_public_20261222__G017",
+      "medbox_public_20261222__G016",
+      "medbox_public_20261222__G003",
+      "medbox_public_20261222__G015",
+      "medbox_public_20261222__G006",
+      "medbox_public_20261222__G014",
+      "medbox_public_20261222__G018",
+      "medbox_public_20261222__G013",
+      "medbox_public_20261222__G023",
+      "medbox_public_20261222__G007",
+      "medbox_public_20261222__G010",
+      "medbox_public_20261222__G002",
+      "medbox_public_20261222__G020",
+      "medbox_public_20261222__G012",
+      "medbox_public_20261222__G011",
+      "medbox_public_20261222__G022",
+      "bottle_wiki_20261222__G110",
+      "bottle_wiki_20261222__G113",
+      "bottle_wiki_20261222__G106",
+      "bottle_wiki_20261222__G102",
+      "bottle_wiki_20261222__G101",
+      "bottle_wiki_20261222__G103",
+      "bottle_wiki_20261222__G105",
+      "bottle_wiki_20261222__G108",
+      "bottle_wiki_20261222__G104",
+      "barcode_unidata_20261222__G210",
+      "barcode_unidata_20261222__G204",
+      "barcode_unidata_20261222__G207",
+      "barcode_unidata_20261222__G209",
+      "barcode_unidata_20261222__G201",
+      "barcode_unidata_20261222__G208",
+      "barcode_unidata_20261222__G202"
+    ],
+    "val": [
+      "medbox_public_20261222__G005",
+      "medbox_public_20261222__G019",
+      "medbox_public_20261222__G008",
+      "medbox_public_20261222__G009",
+      "medbox_public_20261222__G001",
+      "bottle_wiki_20261222__G107",
+      "bottle_wiki_20261222__G109",
+      "bottle_wiki_20261222__G111",
+      "barcode_unidata_20261222__G203",
+      "barcode_unidata_20261222__G205"
+    ],
+    "test": [
+      "medbox_public_20261222__G004",
+      "medbox_public_20261222__G021",
+      "bottle_wiki_20261222__G112",
+      "barcode_unidata_20261222__G206"
+    ]
+  },
+  "stats": {
+    "train": {
+      "0": 180,
+      "2": 8,
+      "1": 29
+    },
+    "val": {
+      "0": 51,
+      "1": 11,
+      "2": 2
+    },
+    "test": {
+      "0": 34,
+      "1": 4,
+      "2": 1
+    }
+  },
+  "image_counts": {
+    "train": 184,
+    "val": 61,
+    "test": 24
+  },
+  "total_images": 269
+}

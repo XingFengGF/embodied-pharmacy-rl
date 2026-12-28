@@ -1,34 +1,53 @@
-# Data, weights, logs and local environments are intentionally excluded
+# ============================================================
+# 具身智能项目 · git 忽略规则（只把可协作修改的代码/配置/文档纳入版本管理）
+# 大体积数据、权重、日志、环境、归档仍保留在网盘目录中，只是不进 git。
+# ============================================================
+
+# ---- 环境与缓存 ----
+.venv/
+wheels/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.mypy_cache/
+
+# ---- 大体积数据集 / 训练产物（留在网盘，不进 git）----
+datasets/
+medicine_merged/
+medicine_merged_v2/
+models/
+logs/
+results/
+runs/
+intermediate/
+renders/
+validation/
+04_medicine_yolo/runtime/python312/
+*.zip
+*.7z
+*.tar
+*.gz
 *.pt
+*.pth
 *.onnx
 *.torchscript
 *.npz
-*.npy
-*.pkl
 *.ckpt
-*.safetensors
-*.mp4
-*.avi
-*.zip
-*.tar.gz
-.venv/
-venv/
-__pycache__/
-*.pyc
-logs/
-runs/
-datasets/*/images/
-datasets/*/labels/
-03_matrix_pharmacy/assets/
-03_matrix_pharmacy/sim_dataset/
-03_matrix_pharmacy/raw/
-.switchboard/
-.claude/
-.codex/
-.cursor/
-.gemini/
-.opencode/
-.mcp.json
-local.json
-cache.json
-*.pid
+
+# ---- 不纳入协作仓库的顶层目录 ----
+02_仿真平台/
+05_旧版medicine_yolo日志/
+06_归档/
+07_switchboard/
+
+# ---- 系统/编辑器 ----
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.switchboard/local.json
+.switchboard/*.pid
+.switchboard/cache.json
+.switchboard/transcript.lock
+.claude/settings.local.json

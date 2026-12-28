@@ -1,0 +1,8 @@
+{
+  "hubUrl": "http://10.161.228.7:7420",
+  "repoKey": "pharmacy",
+  "baseBranch": "main",
+  "liveBranch": "switchboard/live",
+  "buildCmd": "",
+  "testCmd": "C:\\Users\\Lenovo\\AppData\\Local\\Programs\\Python\\Python313\\python.exe -m compileall -q 03_matrix_pharmacy/scripts 04_medicine_yolo/scripts 04_medicine_yolo/inference"
+}

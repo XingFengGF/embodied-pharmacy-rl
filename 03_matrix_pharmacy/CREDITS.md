@@ -3,8 +3,8 @@
 ## 1. 已下载并实际使用
 
 ### Grab3D — Pharmacy Shelf (`pharmacy-shelf-boxes`)
-- 来源页：http<LOCAL_PATH>
-- 作者：Grab3D（http<LOCAL_PATH>
+- 来源页：https://grab3d.com/models/furniture/pharmacy-shelf-boxes/
+- 作者：Grab3D（https://grab3d.com/）
 - 许可证：**CC0-1.0**（公有领域，无需署名；保留本记录以示来源）
 - 许可证文件：`raw\grab3d_pharmacy_shelf_boxes\LICENSE.txt`
 - 原始规格：1.512 × 0.458 × 2.27 m，17,496 三角面，2K PBR（baseColor / roughness / metallic / normal），风格化药盒/药瓶
@@ -13,21 +13,21 @@
 
 ## 2. 待手动下载（Sketchfab，本机无 API token）
 
-以下模型在 Sketchfab 公共 API 中已核实：`isDownloadable=true`，许可证均为 **CC Attribution 4.0 (CC-BY 4.0)**（http<LOCAL_PATH>
+以下模型在 Sketchfab 公共 API 中已核实：`isDownloadable=true`，许可证均为 **CC Attribution 4.0 (CC-BY 4.0)**（https://creativecommons.org/licenses/by/4.0/）。
 **如果后续把这些模型或其派生物（减面/烘焙贴图）加入交付物，必须保留以下署名：**
 
 | 模型 | 作者 | uid | 面数 | 页面 URL | 期望文件名（放到 `raw\sketchfab\`） |
 | --- | --- | --- | --- | --- | --- |
-| Metaretail: Farmacia Layout | vmmaniac | d1159fb3d6844edb9a87db02a22bfafa | 373,661 | http<LOCAL_PATH> | `farmacia_layout.zip` |
-| Metaretail: Farmacia - Visual Merchandising | vmmaniac | ebf2eb9decc7460e9b04ff8aee6ddbc0 | 193,274 | http<LOCAL_PATH> | `visual_merchandising.zip` |
-| Metaretail: Mueble Farmacia Linden PRODUCTO | vmmaniac | 58b545ded60f40af91918e323ead239c | 26,875 | http<LOCAL_PATH> | `linden_producto.zip` |
-| Metaretail: Farmacia mobiliario（可选） | vmmaniac | 5e2e0fbbb3ee4795b8d310b618380ce3 | 187,934 | http<LOCAL_PATH> | `farmacia_mobiliario.zip` |
-| 3D MIRIA FARMA SHOPPING（可选） | ricfoz | 2a0f4b0f6e144ad89fd021a1a339fa86 | 1,117,580 | http<LOCAL_PATH> | `miria_farma.zip` |
-| Metaretail: Farmacia Frenadol Plv（仅参考，含真实商标，不入场景） | vmmaniac | c186caee3b144e0ca8c0c75548657ae0 | 130,798 | http<LOCAL_PATH> | — |
-| Metaretail: Expositor Farmacia guía con Vicks（仅参考，含真实商标，不入场景） | vmmaniac | 449dde83938b41a48183db220855bc04 | 29,996 | http<LOCAL_PATH> | — |
+| Metaretail: Farmacia Layout | vmmaniac | d1159fb3d6844edb9a87db02a22bfafa | 373,661 | https://sketchfab.com/3d-models/none-d1159fb3d6844edb9a87db02a22bfafa | `farmacia_layout.zip` |
+| Metaretail: Farmacia - Visual Merchandising | vmmaniac | ebf2eb9decc7460e9b04ff8aee6ddbc0 | 193,274 | https://sketchfab.com/3d-models/none-ebf2eb9decc7460e9b04ff8aee6ddbc0 | `visual_merchandising.zip` |
+| Metaretail: Mueble Farmacia Linden PRODUCTO | vmmaniac | 58b545ded60f40af91918e323ead239c | 26,875 | https://sketchfab.com/3d-models/none-58b545ded60f40af91918e323ead239c | `linden_producto.zip` |
+| Metaretail: Farmacia mobiliario（可选） | vmmaniac | 5e2e0fbbb3ee4795b8d310b618380ce3 | 187,934 | https://sketchfab.com/3d-models/none-5e2e0fbbb3ee4795b8d310b618380ce3 | `farmacia_mobiliario.zip` |
+| 3D MIRIA FARMA SHOPPING（可选） | ricfoz | 2a0f4b0f6e144ad89fd021a1a339fa86 | 1,117,580 | https://sketchfab.com/3d-models/none-2a0f4b0f6e144ad89fd021a1a339fa86 | `miria_farma.zip` |
+| Metaretail: Farmacia Frenadol Plv（仅参考，含真实商标，不入场景） | vmmaniac | c186caee3b144e0ca8c0c75548657ae0 | 130,798 | https://sketchfab.com/3d-models/none-c186caee3b144e0ca8c0c75548657ae0 | — |
+| Metaretail: Expositor Farmacia guía con Vicks（仅参考，含真实商标，不入场景） | vmmaniac | 449dde83938b41a48183db220855bc04 | 29,996 | https://sketchfab.com/3d-models/none-449dde83938b41a48183db220855bc04 | — |
 
 - 下载方式：登录 Sketchfab → 打开上表 URL → Download 3D Model → 选 **glTF**（或 Original）→ 重命名为“期望文件名”放入 `raw\sketchfab\`。
-- 也可用脚本：`python scripts\sketchfab_download.py <token>`（token 来自 http<LOCAL_PATH>
+- 也可用脚本：`python scripts\sketchfab_download.py <token>`（token 来自 https://sketchfab.com/settings/password）。
 - 禁用素材：Farmácia Convencional 100m²（CC-BY-NC，非商用）——未下载、未使用。
 - 注意：Frenadol / Vicks 含真实药品商标，本项目只做参考，不把其贴图用到生成的药盒上。
 

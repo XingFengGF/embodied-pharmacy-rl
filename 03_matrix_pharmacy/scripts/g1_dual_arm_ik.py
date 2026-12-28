@@ -8,7 +8,7 @@ from `<side>_gripper_base_link`.  Desired world orientation is described by
 which is exactly the orientation convention used by the verified single-arm grasp baseline.
 
 Run standalone smoke check:
-    & '<MOTRIXSIM_ROOT>\\.venv\\Scripts\\python.exe' scripts/g1_dual_arm_ik.py
+    & 'D:\\matrix sim\\motrixsim\\.venv\\Scripts\\python.exe' scripts/g1_dual_arm_ik.py
 """
 from __future__ import annotations
 

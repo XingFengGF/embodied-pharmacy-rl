@@ -2,7 +2,7 @@
 """Behavior-cloning trainer for the G1 grasp skill (PyTorch).
 
 Run with the medicine venv (has torch):
-  & '<LOCAL_PATH>' scripts\\train_grasp_bc.py
+  & 'D:\\具身智能项目、\\medicine_yolo\\.venv\\Scripts\\python.exe' scripts\\train_grasp_bc.py
 Outputs: logs/grasp_demos/bc_policy.npz (NumPy weights for MotrixSim venv eval)
 """
 from __future__ import annotations

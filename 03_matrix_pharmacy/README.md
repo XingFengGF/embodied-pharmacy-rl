@@ -1,6 +1,6 @@
 # matrix_pharmacy — 药店仿真场景（MJCF）
 
-> 产物根目录：`<PROJECT_ROOT>/03_matrix_pharmacy\`
+> 产物根目录：`E:\具身智能项目、\matrix_pharmacy\`
 > 当前进度：**阶段 0–3 已完成**；阶段 4（MATRiX `CustomWorld -CustomScene` 小样验证）、阶段 5（全量启动/.bat）、阶段 6（3DGS）**未做** —— 本机未安装 MATRiX 2.0 主程序（详见 `NOTES.md`），按用户决定先做到阶段 3。
 
 ## 1. 目录结构
@@ -100,19 +100,19 @@ matrix_pharmacy/
 - 注意：本机 MotrixSim 的 headless `RenderApp` 出图只显示天空盒（用 SDK 自带 trivial 示例复现同样现象），属 headless 模式自身问题。
 - **窗口查看器实机验证（2026-12-23）**：`mxview.exe mjcf\pharmacy_scene.xml --play` 打开 MotrixSim Editor 1.0.0，日志 `total 47 materials loaded` / `WorldModel and 1 instances spawned`、无资产报错；截图 `renders\motrixsim_viewer_shelves.png` 可见货架、层板、药盒/药瓶、柜台、招牌贴图全部正常渲染 → textured OBJ + PNG 在 MotrixSim 1.0.0 中可用。
 - 窗口模式（CPU，同 `galbot_g1\launch_g1_gpu.py` 路径）冒烟：`scripts\preview_motrixsim_gui.py` 加载 `pharmacy_scene.xml`，30 帧正常退出（加载 0.49 s，30 帧 3.15 s）；`system_camera.capture()` 在窗口模式下返回 None，未拿到 GUI 截图。
-- 本机实际环境：`<PROJECT_ROOT>/03_matrix_pharmacy sim` 下是 **MotrixSim + Galbot G1**（`galbot_g1\original|simulation`、`run_g1_cpu.bat`、`run_hello.bat`），**没有 zsibot MATRiX**（详见 `NOTES.md §3`）。
+- 本机实际环境：`D:\matrix sim` 下是 **MotrixSim + Galbot G1**（`galbot_g1\original|simulation`、`run_g1_cpu.bat`、`run_hello.bat`），**没有 zsibot MATRiX**（详见 `NOTES.md §3`）。
 
 ## 7. 复现步骤（脚本可重跑）
 
 ```powershell
 # 1) 生成程序化贴图（系统 Python + Pillow）
-python <PROJECT_ROOT>/03_matrix_pharmacy\scripts\gen_textures.py
+python E:\具身智能项目、\matrix_pharmacy\scripts\gen_textures.py
 # 2) Blender headless：烘焙 Grab3D 货架贴图、导出全部 visual/collision OBJ、渲染预览
-& '<BLENDER_EXE>' --background --python '<PROJECT_ROOT>/03_matrix_pharmacy\scripts\build_assets.py'
+& 'D:\Apps\Blender\blender.exe' --background --python 'E:\具身智能项目、\matrix_pharmacy\scripts\build_assets.py'
 # 3) 生成 MJCF + scene_meta.json
-python <PROJECT_ROOT>/03_matrix_pharmacy\scripts\build_mjcf.py
+python E:\具身智能项目、\matrix_pharmacy\scripts\build_mjcf.py
 # 4) （可选）用本机 MotrixSim 做加载+500 步稳定性自检
-& '<MOTRIXSIM_ROOT>\.venv\Scripts\python.exe' '<PROJECT_ROOT>/03_matrix_pharmacy\scripts\check_scene_motrixsim.py'
+& 'D:\matrix sim\motrixsim\.venv\Scripts\python.exe' 'E:\具身智能项目、\matrix_pharmacy\scripts\check_scene_motrixsim.py'
 ```
 
 布局参数唯一来源：`scripts/layout.py`（改尺寸/层高/药品分布后重跑 2–4 即可）。
@@ -120,7 +120,7 @@ python <PROJECT_ROOT>/03_matrix_pharmacy\scripts\build_mjcf.py
 ### 本机查看（MotrixSim 查看器，已验证可加载）
 
 ```powershell
-& '<MOTRIXSIM_ROOT>\.venv\Scripts\mxview.exe' '<PROJECT_ROOT>/03_matrix_pharmacy\mjcf\pharmacy_scene.xml' --play
+& 'D:\matrix sim\motrixsim\.venv\Scripts\mxview.exe' 'E:\具身智能项目、\matrix_pharmacy\mjcf\pharmacy_scene.xml' --play
 ```
 
 ## 8. 阶段 4/5 待办
@@ -133,13 +133,13 @@ python <PROJECT_ROOT>/03_matrix_pharmacy\scripts\build_mjcf.py
 
 ```bat
 :: 在 MATRiX 安装根目录下（CustomWorld 启动配置）
-UeSim.exe -UserDir="<MATRiX>\UeSim" -UeSimConfig="<MATRiX>\launch-CustomWorld.json" -CustomScene="<PROJECT_ROOT>/03_matrix_pharmacy\mjcf\minimal_sample.xml"
+UeSim.exe -UserDir="<MATRiX>\UeSim" -UeSimConfig="<MATRiX>\launch-CustomWorld.json" -CustomScene="E:\具身智能项目、\matrix_pharmacy\mjcf\minimal_sample.xml"
 ```
 
 ## 8.1 机器人交互（Galbot G1）
 
 - 生成：`python scripts\build_scene_with_robot.py [robot_x robot_y]` → `mjcf/pharmacy_with_g1.xml`（默认机器人 (0.90, 1.78)，面向后墙货架 03；G1 网格已复制到 `assets\robots\galbot_g1\`）。
-- 稳定性：`& '<MOTRIXSIM_ROOT>\.venv\Scripts\python.exe' scripts\test_robot_interaction.py settle` → 500 步稳定，60 个药品零位移。
+- 稳定性：`& 'D:\matrix sim\motrixsim\.venv\Scripts\python.exe' scripts\test_robot_interaction.py settle` → 500 步稳定，60 个药品零位移。
 - 交互：`... scripts\test_robot_grasp.py` → 右臂 IK 到达 `medicine_box_022`，夹爪接触并推动药盒约 1.4 cm（x 0.900→0.886），尚未稳定提起（dz=0）→ 药品物理可交互，抓取控制待调。
 - 查看：`mxview.exe mjcf\pharmacy_with_g1.xml --play`。
 - 传感器（`build_scene_with_robot.py` 生成，44 个 sensor + 3 个场景相机；验证脚本 `scripts\test_robot_sensors.py` → `logs\robot_sensors_test.json`，`ALL_OK=true`）：
@@ -159,7 +159,7 @@ UeSim.exe -UserDir="<MATRiX>\UeSim" -UeSimConfig="<MATRiX>\launch-CustomWorld.js
 
 ## 8.2 YOLO 合成数据管线
 
-- 采集：`& '<MOTRIXSIM_ROOT>\.venv\Scripts\python.exe' scripts\collect_sim_dataset.py --samples 2` → `sim_dataset/`（24 个机位 = 12 槽位 × 前视/俯视；每个 sample 前随机打乱 60 个药品在层板上的位置/朝向；RGB 相机 + id 分割相机自动出 bbox，按货架 4 划 val）。约 58 s 出 48 张。
+- 采集：`& 'D:\matrix sim\motrixsim\.venv\Scripts\python.exe' scripts\collect_sim_dataset.py --samples 2` → `sim_dataset/`（24 个机位 = 12 槽位 × 前视/俯视；每个 sample 前随机打乱 60 个药品在层板上的位置/朝向；RGB 相机 + id 分割相机自动出 bbox，按货架 4 划 val）。约 58 s 出 48 张。
 - 增强：`python scripts\augment_yolo_dataset.py --copies 2`（亮度/对比度/色温/模糊/噪声/JPEG 重压缩，标签沿用；当前 train 108 / val 36 张，含 `aug*`）。
 - 输出：`sim_dataset/data.yaml`（nc=2：`medicine_box` / `medicine_bottle`）、`collect_stats.json`、`_preview/`（带框预览）。
 - 真照片替换入口：把真实包装照片放进 `raw\real_packaging\`，命名为 `box_01.jpg..box_18.jpg` / `bottle_01.jpg..bottle_10.jpg`（或任意 `box_*` / `bottle_*`），运行 `python scripts\apply_real_textures.py` 即可把照片合成进 6 面/标签贴图（同名覆盖，无需重建）；真实照片仍需用户自行提供（合法来源）。
@@ -177,7 +177,7 @@ UeSim.exe -UserDir="<MATRiX>\UeSim" -UeSimConfig="<MATRiX>\launch-CustomWorld.js
 
 ## 9. 已知问题 / 限制
 
-1. **本机没有 MATRiX 2.0 主程序**：`<PROJECT_ROOT>/03_matrix_pharmacy sim` 实际是 MotrixSim（SDK 1.0.0 + `.venv`）+ `galbot_g1`（G1 机器人模型与启动脚本）+ `run_hello.bat` + `.caches` + `.workbuddy`；无 `UeSim.exe` / `-CustomScene` 入口（`.workbuddy` 日志明确记录“项目真身是 MotrixSim，不是 zsibot MATRiX，误下载已清理”）。本机 GPU 模式因显存不足不可用，CPU 模式正常。
+1. **本机没有 MATRiX 2.0 主程序**：`D:\matrix sim` 实际是 MotrixSim（SDK 1.0.0 + `.venv`）+ `galbot_g1`（G1 机器人模型与启动脚本）+ `run_hello.bat` + `.caches` + `.workbuddy`；无 `UeSim.exe` / `-CustomScene` 入口（`.workbuddy` 日志明确记录“项目真身是 MotrixSim，不是 zsibot MATRiX，误下载已清理”）。本机 GPU 模式因显存不足不可用，CPU 模式正常。
 2. **Sketchfab 模型未下载**（需登录/无 API token）：当前场景为「Grab3D 装饰货架 + 程序化交互货架/柜台/药柜/药品」；下载清单与期望文件名见 `NOTES.md §4.2`、`CREDITS.md §2`。拿到模型后可扩展 `build_assets.py` 处理（含 decimate 到 5 万面/件、烘焙单张 2K 贴图）。
 3. 装饰货架（Grab3D）内部药品是模型自带装饰，不可交互；交互药品全部来自 60 个独立 free body。
 4. 药盒/药瓶贴图为自绘通用标签（英文品类词 + 条码条纹），无任何真实药品品牌商标；`barcode_region` 仅作为 meta 中的几何区域，不含真实条码。

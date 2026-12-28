@@ -1,0 +1,47 @@
+{
+ "slug": "pharmacy-shelf-boxes",
+ "triangles": 17496,
+ "texture_px": 2048,
+ "triangles_light": null,
+ "texture_px_light": null,
+ "files": {
+  "glb": {
+   "name": "pharmacy-shelf-boxes.glb",
+   "bytes": 1404952
+  },
+  "blend": {
+   "name": "pharmacy-shelf-boxes.blend",
+   "bytes": 1087041
+  },
+  "fbx": {
+   "name": "pharmacy-shelf-boxes.fbx",
+   "bytes": 2216636
+  },
+  "obj": {
+   "name": "pharmacy-shelf-boxes-obj.zip",
+   "bytes": 1131702
+  },
+  "usdz": {
+   "name": "pharmacy-shelf-boxes.usdz",
+   "bytes": 2054331
+  }
+ },
+ "extras": {
+  "license": "CC0-1.0",
+  "source": "grab3d.com",
+  "dimensions_m": "1.512 x 0.458 x 2.270",
+  "triangles": 17496,
+  "textures": "PBR 2048px: base color, roughness, metallic, normal (baked)",
+  "generator": "Created by grab3d",
+  "created": "2026-09-26",
+  "real_size": "pharmacy wall shelf with medicine boxes, 1.5 x 0.44 x 2.27 m",
+  "notes": "original cozy pharmacy shelf: mint end panels with rounded tops, sunset stripes and Memphis dots outside, cream back wall and shelves with lavender lips, dark plinth; wooden drawer block with chrome knobs and blank label frames, two movable drawers 'pharmacy-shelf-boxes_drawer_l' and '_drawer_r' (slide out along -Y, small boxes inside); shelves with large medicine bottles, pill jars, rows of pastel medicine boxes with colour bands only, dropper bottles, apothecary jars, a mortar and pestle and a herb pot; dark light box on top with a tilted two tone capsule, glowing herb leaves and mint neon tubes; no cross, no text, no numbers, no brand",
+  "set": "Cozy Retro Shops Kit"
+ },
+ "origin": {
+  "method": "procedural",
+  "detail": "Built procedurally with Blender scripts. The scripts were written with the help of an AI coding assistant. No generative AI model produced the geometry or textures directly.",
+  "ai_content": false,
+  "ai_assisted_code": true
+ }
+}

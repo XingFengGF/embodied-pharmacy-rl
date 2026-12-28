@@ -1,0 +1,50 @@
+{
+  "images": {
+    "train": 36,
+    "val": 12
+  },
+  "boxes": {
+    "train": {
+      "0": 242,
+      "1": 129
+    },
+    "val": {
+      "0": 77,
+      "1": 45
+    }
+  },
+  "empty_images": 0,
+  "views": [
+    "shelf_01_layer_01_overhead",
+    "shelf_01_layer_01_front",
+    "shelf_01_layer_02_overhead",
+    "shelf_01_layer_02_front",
+    "shelf_01_layer_03_overhead",
+    "shelf_01_layer_03_front",
+    "shelf_02_layer_01_overhead",
+    "shelf_02_layer_01_front",
+    "shelf_02_layer_02_overhead",
+    "shelf_02_layer_02_front",
+    "shelf_02_layer_03_overhead",
+    "shelf_02_layer_03_front",
+    "shelf_03_layer_01_overhead",
+    "shelf_03_layer_01_front",
+    "shelf_03_layer_02_overhead",
+    "shelf_03_layer_02_front",
+    "shelf_03_layer_03_overhead",
+    "shelf_03_layer_03_front",
+    "shelf_04_layer_01_overhead",
+    "shelf_04_layer_01_front",
+    "shelf_04_layer_02_overhead",
+    "shelf_04_layer_02_front",
+    "shelf_04_layer_03_overhead",
+    "shelf_04_layer_03_front"
+  ],
+  "res": [
+    640,
+    480
+  ],
+  "samples": 2,
+  "seed": 42,
+  "elapsed_s": 58.1
+}

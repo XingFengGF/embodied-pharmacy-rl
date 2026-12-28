@@ -41,8 +41,8 @@ def main():
     sess.trust_env = False  # bypass proxy (single connection was throttled)
     adapters = {}
     from requests.adapters import HTTPAdapter
-    sess.mount("http<LOCAL_PATH>", HTTPAdapter(pool_connections=args.threads, pool_maxsize=args.threads))
-    sess.mount("htt<LOCAL_PATH>", HTTPAdapter(pool_connections=args.threads, pool_maxsize=args.threads))
+    sess.mount("https://", HTTPAdapter(pool_connections=args.threads, pool_maxsize=args.threads))
+    sess.mount("http://", HTTPAdapter(pool_connections=args.threads, pool_maxsize=args.threads))
 
     def fetch(i):
         part = out.parent / f"{out.name}.part{i:04d}"

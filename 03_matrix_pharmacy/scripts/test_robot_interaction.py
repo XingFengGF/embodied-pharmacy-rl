@@ -2,7 +2,7 @@
 r"""Test Galbot G1 + pharmacy scene interaction in MotrixSim CPU mode.
 
 Run:
-    & '<MOTRIXSIM_ROOT>\.venv\Scripts\python.exe' scripts/test_robot_interaction.py [mode]
+    & 'D:\matrix sim\motrixsim\.venv\Scripts\python.exe' scripts/test_robot_interaction.py [mode]
 mode: settle (default) | reach
 """
 import os, sys, time, math, json

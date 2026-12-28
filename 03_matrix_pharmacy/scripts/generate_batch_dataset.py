@@ -18,9 +18,9 @@ Outputs (per --out-dir):
   manifest.csv, dataset_summary.json, data.yaml
 
 Run (MotrixSim venv):
-  & '<MOTRIXSIM_ROOT>\\.venv\\Scripts\\python.exe' scripts\\generate_batch_dataset.py
+  & 'D:\\matrix sim\\motrixsim\\.venv\\Scripts\\python.exe' scripts\\generate_batch_dataset.py
 Draft smoke test:
-  & '<MOTRIXSIM_ROOT>\\.venv\\Scripts\\python.exe' scripts\\generate_batch_dataset.py --draft
+  & 'D:\\matrix sim\\motrixsim\\.venv\\Scripts\\python.exe' scripts\\generate_batch_dataset.py --draft
 """
 import argparse
 import copy

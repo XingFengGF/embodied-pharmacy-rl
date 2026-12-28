@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Load pharmacy_with_g1.xml in motrixsim, step it, read every G1 sensor and verify outputs.
 
-Run:  & '<MOTRIXSIM_ROOT>\\.venv\\Scripts\\python.exe' scripts\\test_robot_sensors.py
+Run:  & 'D:\\matrix sim\\motrixsim\\.venv\\Scripts\\python.exe' scripts\\test_robot_sensors.py
 Out:  logs/robot_sensors_test.json
 """
 import os, json

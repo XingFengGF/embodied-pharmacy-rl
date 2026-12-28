@@ -2,7 +2,7 @@
 """Scripted grasp baseline + reusable grasp task wrapper for G1 right arm.
 
 Uses MuJoCo compat only for IK planning; execution is in MotrixSim.
-Run with: & '<MOTRIXSIM_ROOT>\\.venv\\Scripts\\python.exe'
+Run with: & 'D:\\matrix sim\\motrixsim\\.venv\\Scripts\\python.exe'
 """
 from __future__ import annotations
 

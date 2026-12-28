@@ -1,0 +1,32 @@
+{
+  "checked_at": "2026-12-22T13:55:55",
+  "api_key_present": false,
+  "status": "blocked",
+  "reason": "ROBOFLOW_API_KEY environment variable is not set.",
+  "datasets": [
+    {
+      "key": "A",
+      "name": "Medicine Packages 2",
+      "url": "https://universe.roboflow.com/medicine-packages-ocr/medicine-packages-2-zoyqb",
+      "purpose": "药盒检测 (medicine_box)"
+    },
+    {
+      "key": "B",
+      "name": "Medicine Bottle Dataset",
+      "url": "https://universe.roboflow.com/yeah-l76mr/medicine_bottle_dataset/dataset/9",
+      "purpose": "药瓶检测 (medicine_bottle)"
+    },
+    {
+      "key": "C",
+      "name": "Medicine Packaging",
+      "url": "https://universe.roboflow.com/fyp-hdzz0/medicine-packaging",
+      "purpose": "补充药品包装"
+    },
+    {
+      "key": "D",
+      "name": "Medicine Bottle",
+      "url": "https://universe.roboflow.com/littlefish-qbbgg/medicine-bottle-bdfhz",
+      "purpose": "补充药瓶"
+    }
+  ]
+}

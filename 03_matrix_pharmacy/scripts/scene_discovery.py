@@ -10,7 +10,7 @@ Returns a plain-dict scene description used by clutter_env / expert / eval:
   force      : grip force thresholds (F_target, per-kind F_safe / F_crush)
 
 Run standalone:
-  & '<MOTRIXSIM_ROOT>\\.venv\\Scripts\\python.exe' scripts/scene_discovery.py
+  & 'D:\\matrix sim\\motrixsim\\.venv\\Scripts\\python.exe' scripts/scene_discovery.py
 """
 from __future__ import annotations
 

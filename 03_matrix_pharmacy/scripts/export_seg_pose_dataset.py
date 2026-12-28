@@ -11,10 +11,10 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-V1 = Path(r"<PROJECT_ROOT>/03_matrix_pharmacy\datasets\yolo_4class_batch_2000")
-V2 = Path(r"<PROJECT_ROOT>/03_matrix_pharmacy\datasets\yolo_4class_batch_2000_v2")
-SEG_OUT = Path(r"<PROJECT_ROOT>/03_matrix_pharmacy\datasets\seg_4class_v2")
-POSE_OUT = Path(r"<PROJECT_ROOT>/03_matrix_pharmacy\datasets\pose_gripper_v2")
+V1 = Path(r"E:\具身智能项目、\matrix_pharmacy\datasets\yolo_4class_batch_2000")
+V2 = Path(r"E:\具身智能项目、\matrix_pharmacy\datasets\yolo_4class_batch_2000_v2")
+SEG_OUT = Path(r"E:\具身智能项目、\matrix_pharmacy\datasets\seg_4class_v2")
+POSE_OUT = Path(r"E:\具身智能项目、\matrix_pharmacy\datasets\pose_gripper_v2")
 
 KPT_NAMES = ["base", "r_knuckle", "r_inner_knuckle", "r_finger", "r_tip",
              "l_knuckle", "l_inner_knuckle", "l_finger", "l_tip", "tcp"]

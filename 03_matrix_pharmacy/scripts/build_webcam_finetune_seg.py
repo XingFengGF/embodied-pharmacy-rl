@@ -12,10 +12,10 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-E_ROOT = Path(r"<PROJECT_ROOT>/03_matrix_pharmacy\datasets")
+E_ROOT = Path(r"E:\具身智能项目、\matrix_pharmacy\datasets")
 SRC = E_ROOT / "seg_4class_v3"
 DST = E_ROOT / "seg_4class_v3b"
-FRAME_A = Path(r"<PROJECT_ROOT>/04_medicine_yolo\results\predictions\live_seg_pose_real\frame_20261224_191557_324563.png")
+FRAME_A = Path(r"D:\具身智能项目、\medicine_yolo\results\predictions\live_seg_pose_real\frame_20261224_191557_324563.png")
 CROP_TOP = 36
 N_AUG = 40
 

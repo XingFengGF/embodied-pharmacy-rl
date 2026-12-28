@@ -2,7 +2,7 @@
 """Reusable MotrixSim wrapper + Gym-style navigation env for Galbot G1 in the pharmacy.
 
 Run with the MotrixSim venv:
-  & '<MOTRIXSIM_ROOT>\\.venv\\Scripts\\python.exe'
+  & 'D:\\matrix sim\\motrixsim\\.venv\\Scripts\\python.exe'
 
 `PharmacyRobotSim` exposes base twist control (omni wheels), sensors and arm targets.
 `PharmacyNavEnv` exposes reset()/step(action) for RL (action = body vx, vy, yaw-rate).

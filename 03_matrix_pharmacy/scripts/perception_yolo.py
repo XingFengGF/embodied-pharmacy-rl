@@ -18,7 +18,7 @@ Pipeline per frame:
   5. temporal filter (PerceptionTracker): EMA on matched tracks + short occlusion memory
 
 Run self-test (pick scene, compares against ground truth for diagnostics only):
-  & '<MOTRIXSIM_ROOT>\\.venv\\Scripts\\python.exe' scripts/perception_yolo.py
+  & 'D:\\matrix sim\\motrixsim\\.venv\\Scripts\\python.exe' scripts/perception_yolo.py
 """
 from __future__ import annotations
 

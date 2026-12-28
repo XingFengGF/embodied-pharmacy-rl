@@ -34,7 +34,7 @@
 在现有项目下新增平台目录（与 `mjcf/`、`assets/` 等并列）：
 
 ```text
-<PROJECT_ROOT>/03_matrix_pharmacy\
+E:\具身智能项目、\matrix_pharmacy\
 ├─ mjcf/                                 # 现有场景（只通过生成脚本/临时 XML 修改，不手改原文件）
 ├─ vision_dataset_factory/               # 新平台（阶段 1 开始实现）
 │  ├─ configs/
@@ -80,7 +80,7 @@
 原则：
 - 先完成 Python 核心链路（阶段 1–5），阶段 6 Web 界面为可选项。
 - 所有新增脚本/模块可复跑；不改写 `pharmacy_with_g1.xml` 原件，GT 相机与配置变体一律通过临时 XML 副本生成并清理。
-- 仿真进程与外部工具/Python 环境隔离：平台入口使用 MotrixSim venv（`<MOTRIXSIM_ROOT>\.venv\Scripts\python.exe`）；不安装 Torch。
+- 仿真进程与外部工具/Python 环境隔离：平台入口使用 MotrixSim venv（`D:\matrix sim\motrixsim\.venv\Scripts\python.exe`）；不安装 Torch。
 
 ---
 
@@ -361,11 +361,11 @@ datasets/batch_0001/sample_000001/
 所有阶段交付都应提供可复跑脚本和机器可读日志，放在 `scripts/`（或 `vision_dataset_factory/cli.py`）与 `logs/`/`datasets/`：
 
 ```powershell
-$py = '<MOTRIXSIM_ROOT>\.venv\Scripts\python.exe'
+$py = 'D:\matrix sim\motrixsim\.venv\Scripts\python.exe'
 # 阶段 0 审计（已完成）
-& $py '<PROJECT_ROOT>/03_matrix_pharmacy\scripts\phase0_audit_probe.py'
-& $py '<PROJECT_ROOT>/03_matrix_pharmacy\scripts\phase0_seg_id_check.py'
-& $py '<PROJECT_ROOT>/03_matrix_pharmacy\scripts\verify_phase0_minimal_capture.py'
+& $py 'E:\具身智能项目、\matrix_pharmacy\scripts\phase0_audit_probe.py'
+& $py 'E:\具身智能项目、\matrix_pharmacy\scripts\phase0_seg_id_check.py'
+& $py 'E:\具身智能项目、\matrix_pharmacy\scripts\verify_phase0_minimal_capture.py'
 # 阶段 1–5（待实现）应分别提供：
 #   scripts/run_phase1_actions_demo.py
 #   scripts/run_phase2_capture_demo.py

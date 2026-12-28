@@ -2,7 +2,7 @@
 """Synthetic check of MotrixSim R8 segmentation id clamping (ids >= 255 -> 255).
 
 Run (MotrixSim venv):
-  & '<MOTRIXSIM_ROOT>\\.venv\\Scripts\\python.exe' scripts\\phase0_seg_id_check.py
+  & 'D:\\matrix sim\\motrixsim\\.venv\\Scripts\\python.exe' scripts\\phase0_seg_id_check.py
 Out: logs/phase0_seg_id_check.json
 """
 import json

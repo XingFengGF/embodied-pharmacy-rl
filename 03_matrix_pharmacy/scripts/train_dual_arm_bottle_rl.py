@@ -19,9 +19,9 @@ Parallel rollouts: N worker processes collect episodes with the current policy w
 main process renders one live episode per update (same policy), then PPO updates.
 
 Run (opens live windows):
-  & '<MOTRIXSIM_ROOT>\\.venv\\Scripts\\python.exe' scripts/train_dual_arm_bottle_rl.py
+  & 'D:\\matrix sim\\motrixsim\\.venv\\Scripts\\python.exe' scripts/train_dual_arm_bottle_rl.py
 Headless smoke test:
-  & '<MOTRIXSIM_ROOT>\\.venv\\Scripts\\python.exe' scripts/train_dual_arm_bottle_rl.py --no-gui --workers 0 --updates 2 --episodes-per-update 3
+  & 'D:\\matrix sim\\motrixsim\\.venv\\Scripts\\python.exe' scripts/train_dual_arm_bottle_rl.py --no-gui --workers 0 --updates 2 --episodes-per-update 3
 """
 from __future__ import annotations
 

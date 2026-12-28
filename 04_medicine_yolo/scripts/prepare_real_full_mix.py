@@ -6,7 +6,7 @@ import os
 import shutil
 from pathlib import Path
 
-ROOT = Path(r"<PROJECT_ROOT>/04_medicine_yolo")
+ROOT = Path(r"D:\具身智能项目、\medicine_yolo")
 SRC = ROOT / "medicine_merged_v2"
 DST = ROOT / "datasets" / "real_full_newclass"
 REMAP = {"0": "1", "1": "0"}  # old 0 box -> new 1, old 1 bottle -> new 0

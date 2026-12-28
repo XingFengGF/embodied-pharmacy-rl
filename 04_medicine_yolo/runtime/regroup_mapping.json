@@ -1,0 +1,237 @@
+[
+  {
+    "batch": "bottle_wiki_20261222",
+    "old": "G001__0001",
+    "new": "G101__0001"
+  },
+  {
+    "batch": "bottle_wiki_20261222",
+    "old": "G001__0002",
+    "new": "G101__0002"
+  },
+  {
+    "batch": "bottle_wiki_20261222",
+    "old": "G001__0003",
+    "new": "G101__0003"
+  },
+  {
+    "batch": "bottle_wiki_20261222",
+    "old": "G001__0004",
+    "new": "G102__0004"
+  },
+  {
+    "batch": "bottle_wiki_20261222",
+    "old": "G001__0005",
+    "new": "G102__0005"
+  },
+  {
+    "batch": "bottle_wiki_20261222",
+    "old": "G001__0006",
+    "new": "G102__0006"
+  },
+  {
+    "batch": "bottle_wiki_20261222",
+    "old": "G001__0007",
+    "new": "G103__0007"
+  },
+  {
+    "batch": "bottle_wiki_20261222",
+    "old": "G001__0008",
+    "new": "G103__0008"
+  },
+  {
+    "batch": "bottle_wiki_20261222",
+    "old": "G001__0010",
+    "new": "G103__0010"
+  },
+  {
+    "batch": "bottle_wiki_20261222",
+    "old": "G001__0012",
+    "new": "G104__0012"
+  },
+  {
+    "batch": "bottle_wiki_20261222",
+    "old": "G001__0014",
+    "new": "G104__0014"
+  },
+  {
+    "batch": "bottle_wiki_20261222",
+    "old": "G001__0015",
+    "new": "G104__0015"
+  },
+  {
+    "batch": "bottle_wiki_20261222",
+    "old": "G001__0016",
+    "new": "G105__0016"
+  },
+  {
+    "batch": "bottle_wiki_20261222",
+    "old": "G001__0017",
+    "new": "G105__0017"
+  },
+  {
+    "batch": "bottle_wiki_20261222",
+    "old": "G001__0018",
+    "new": "G105__0018"
+  },
+  {
+    "batch": "bottle_wiki_20261222",
+    "old": "G001__0019",
+    "new": "G106__0019"
+  },
+  {
+    "batch": "bottle_wiki_20261222",
+    "old": "G001__0020",
+    "new": "G106__0020"
+  },
+  {
+    "batch": "bottle_wiki_20261222",
+    "old": "G001__0021",
+    "new": "G106__0021"
+  },
+  {
+    "batch": "bottle_wiki_20261222",
+    "old": "G001__0022",
+    "new": "G107__0022"
+  },
+  {
+    "batch": "bottle_wiki_20261222",
+    "old": "G001__0023",
+    "new": "G107__0023"
+  },
+  {
+    "batch": "bottle_wiki_20261222",
+    "old": "G001__0024",
+    "new": "G107__0024"
+  },
+  {
+    "batch": "bottle_wiki_20261222",
+    "old": "G001__0025",
+    "new": "G108__0025"
+  },
+  {
+    "batch": "bottle_wiki_20261222",
+    "old": "G001__0026",
+    "new": "G108__0026"
+  },
+  {
+    "batch": "bottle_wiki_20261222",
+    "old": "G001__0027",
+    "new": "G108__0027"
+  },
+  {
+    "batch": "bottle_wiki_20261222",
+    "old": "G001__0028",
+    "new": "G109__0028"
+  },
+  {
+    "batch": "bottle_wiki_20261222",
+    "old": "G001__0029",
+    "new": "G109__0029"
+  },
+  {
+    "batch": "bottle_wiki_20261222",
+    "old": "G001__0032",
+    "new": "G109__0032"
+  },
+  {
+    "batch": "bottle_wiki_20261222",
+    "old": "G001__0034",
+    "new": "G110__0034"
+  },
+  {
+    "batch": "bottle_wiki_20261222",
+    "old": "G001__0035",
+    "new": "G110__0035"
+  },
+  {
+    "batch": "bottle_wiki_20261222",
+    "old": "G001__0036",
+    "new": "G110__0036"
+  },
+  {
+    "batch": "bottle_wiki_20261222",
+    "old": "G001__0037",
+    "new": "G111__0037"
+  },
+  {
+    "batch": "bottle_wiki_20261222",
+    "old": "G001__0038",
+    "new": "G111__0038"
+  },
+  {
+    "batch": "bottle_wiki_20261222",
+    "old": "G001__0039",
+    "new": "G111__0039"
+  },
+  {
+    "batch": "bottle_wiki_20261222",
+    "old": "G001__0040",
+    "new": "G112__0040"
+  },
+  {
+    "batch": "bottle_wiki_20261222",
+    "old": "G001__0041",
+    "new": "G112__0041"
+  },
+  {
+    "batch": "bottle_wiki_20261222",
+    "old": "G001__0042",
+    "new": "G112__0042"
+  },
+  {
+    "batch": "bottle_wiki_20261222",
+    "old": "G001__0043",
+    "new": "G113__0043"
+  },
+  {
+    "batch": "barcode_unidata_20261222",
+    "old": "G001__0001",
+    "new": "G201__0001"
+  },
+  {
+    "batch": "barcode_unidata_20261222",
+    "old": "G001__0002",
+    "new": "G202__0002"
+  },
+  {
+    "batch": "barcode_unidata_20261222",
+    "old": "G001__0003",
+    "new": "G203__0003"
+  },
+  {
+    "batch": "barcode_unidata_20261222",
+    "old": "G001__0004",
+    "new": "G204__0004"
+  },
+  {
+    "batch": "barcode_unidata_20261222",
+    "old": "G001__0005",
+    "new": "G205__0005"
+  },
+  {
+    "batch": "barcode_unidata_20261222",
+    "old": "G001__0006",
+    "new": "G206__0006"
+  },
+  {
+    "batch": "barcode_unidata_20261222",
+    "old": "G001__0007",
+    "new": "G207__0007"
+  },
+  {
+    "batch": "barcode_unidata_20261222",
+    "old": "G001__0008",
+    "new": "G208__0008"
+  },
+  {
+    "batch": "barcode_unidata_20261222",
+    "old": "G001__0009",
+    "new": "G209__0009"
+  },
+  {
+    "batch": "barcode_unidata_20261222",
+    "old": "G001__0010",
+    "new": "G210__0010"
+  }
+]

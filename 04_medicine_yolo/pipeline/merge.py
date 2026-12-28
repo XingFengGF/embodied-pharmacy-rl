@@ -293,7 +293,7 @@ def main():
     # data.yaml
     (OUT / "data.yaml").write_text(
         "path: .\ntrain: images/train\nval: images/val\ntest: images/test\n\n"
-        "nc: 2\nname<LOCAL_PATH>  0: medicine_box\n  1: medicine_bottle\n",
+        "nc: 2\nnames:\n  0: medicine_box\n  1: medicine_bottle\n",
         encoding="utf-8")
 
     meta = {

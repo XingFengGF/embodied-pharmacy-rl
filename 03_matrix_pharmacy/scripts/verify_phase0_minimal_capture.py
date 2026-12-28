@@ -10,7 +10,7 @@ the same link/pose as the robot camera in a temporary XML copy); it is never
 listed in metadata.sensors[] as a robot sensor.
 
 Run (MotrixSim venv):
-  & '<MOTRIXSIM_ROOT>\\.venv\\Scripts\\python.exe' scripts\\verify_phase0_minimal_capture.py
+  & 'D:\\matrix sim\\motrixsim\\.venv\\Scripts\\python.exe' scripts\\verify_phase0_minimal_capture.py
 Outputs:
   datasets/phase0_smoke/sample_000001 .. sample_000002
   logs/phase0_minimal_verify.json

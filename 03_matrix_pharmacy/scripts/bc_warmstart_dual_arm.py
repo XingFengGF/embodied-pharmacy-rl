@@ -8,7 +8,7 @@ supervised regression and the critic by Monte-Carlo return regression, then save
 checkpoint compatible with train_dual_arm_bottle_rl.py --resume.
 
 Run:
-  & '<MOTRIXSIM_ROOT>\\.venv\\Scripts\\python.exe' scripts\\bc_warmstart_dual_arm.py --episodes 40
+  & 'D:\\matrix sim\\motrixsim\\.venv\\Scripts\\python.exe' scripts\\bc_warmstart_dual_arm.py --episodes 40
 """
 from __future__ import annotations
 

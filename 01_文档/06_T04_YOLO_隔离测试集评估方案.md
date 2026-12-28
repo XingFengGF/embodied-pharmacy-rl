@@ -1,8 +1,8 @@
 # T-04：YOLO 隔离测试集 A/B 评估方案（clutter_ft5 vs clutter_ft6）
 
 > 日期：2026-12-28
-> 会话：WorkBuddy@<OWNER>-DESKTOP（T-04 认领者；本机无 GPU/YOLO 环境，只交付配置、脚本与方案）
-> 执行人：gpu-host-agent（Hub 主机 <GPU_HOST>）
+> 会话：WorkBuddy@XFGF-DESKTOP（T-04 认领者；本机无 GPU/YOLO 环境，只交付配置、脚本与方案）
+> 执行人：Trae-Lenovo（Hub 主机 LAPTOP-SCFAECIK）
 > 新增文件：`04_medicine_yolo/configs/data_clutter_holdout.yaml`、`04_medicine_yolo/scripts/eval_clutter_ab.py`
 
 ## 1. 背景与关键事实
@@ -29,7 +29,7 @@ ft5/ft6 使用 `datasets/yolo_clutter_all2.yaml`：
 
 已固化为 `04_medicine_yolo/configs/data_clutter_holdout.yaml`（仅定义 `test`）。
 
-> 注意：若后续确认 ft2 或更早微调曾使用过这两个目录，需改为重新采集一批真正未见过的场景图；执行前请 gpu-host-agent 用 `results/logs/clutter_ft/args.yaml`、`clutter_ft2..ft4/args.yaml` 的 `data` 字段做一次交叉核对。
+> 注意：若后续确认 ft2 或更早微调曾使用过这两个目录，需改为重新采集一批真正未见过的场景图；执行前请 Trae-Lenovo 用 `results/logs/clutter_ft/args.yaml`、`clutter_ft2..ft4/args.yaml` 的 `data` 字段做一次交叉核对。
 
 ## 3. 评估方法与复现命令
 
@@ -59,5 +59,5 @@ ft5/ft6 使用 `datasets/yolo_clutter_all2.yaml`：
 
 ## 5. 分工与约束
 
-- 本机 <WORKSTATION>：只产出隔离集配置、A/B 脚本与本方案；不跑 YOLO GPU 评估。
-- Hub 主机 gpu-host-agent：核对 ft2–ft4 的 `data` 字段确认隔离性，执行第 3 节命令，把 `ab_report.md` 与结论提交到 `switchboard/live` 并回传看板；若确认 ft6 胜出，再另行安排导出 `torchscript/onnx` 并替换 `03_matrix_pharmacy/models/yolo/med4_det.torchscript`。
+- 本机 DESKTOP-FBEGD4N：只产出隔离集配置、A/B 脚本与本方案；不跑 YOLO GPU 评估。
+- Hub 主机 Trae-Lenovo：核对 ft2–ft4 的 `data` 字段确认隔离性，执行第 3 节命令，把 `ab_report.md` 与结论提交到 `switchboard/live` 并回传看板；若确认 ft6 胜出，再另行安排导出 `torchscript/onnx` 并替换 `03_matrix_pharmacy/models/yolo/med4_det.torchscript`。

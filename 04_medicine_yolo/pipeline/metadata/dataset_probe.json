@@ -2,7 +2,7 @@
   {
     "key": "A",
     "name": "Medicine Packages 2",
-    "url": "http<LOCAL_PATH>",
+    "url": "https://universe.roboflow.com/medicine-packages-ocr/medicine-packages-2-zoyqb",
     "workspace": "medicine-packages-ocr",
     "project": "medicine-packages-2-zoyqb",
     "requested_version": null,
@@ -30,12 +30,12 @@
     },
     "num_classes": 1,
     "license": "NOT_RETURNED_BY_API (confirm on Roboflow Universe page)",
-    "license_url": "http<LOCAL_PATH>"
+    "license_url": "https://universe.roboflow.com/medicine-packages-ocr/medicine-packages-2-zoyqb"
   },
   {
     "key": "B",
     "name": "Medicine Bottle Dataset",
-    "url": "http<LOCAL_PATH>",
+    "url": "https://universe.roboflow.com/yeah-l76mr/medicine_bottle_dataset/dataset/9",
     "workspace": "yeah-l76mr",
     "project": "medicine_bottle_dataset",
     "requested_version": 9,
@@ -78,12 +78,12 @@
     },
     "num_classes": 3,
     "license": "NOT_RETURNED_BY_API (confirm on Roboflow Universe page)",
-    "license_url": "http<LOCAL_PATH>"
+    "license_url": "https://universe.roboflow.com/yeah-l76mr/medicine_bottle_dataset/dataset/9"
   },
   {
     "key": "C",
     "name": "Medicine Packaging",
-    "url": "http<LOCAL_PATH>",
+    "url": "https://universe.roboflow.com/fyp-hdzz0/medicine-packaging",
     "workspace": "fyp-hdzz0",
     "project": "medicine-packaging",
     "requested_version": null,
@@ -123,12 +123,12 @@
     },
     "num_classes": 5,
     "license": "NOT_RETURNED_BY_API (confirm on Roboflow Universe page)",
-    "license_url": "http<LOCAL_PATH>"
+    "license_url": "https://universe.roboflow.com/fyp-hdzz0/medicine-packaging"
   },
   {
     "key": "D",
     "name": "Medicine Bottle",
-    "url": "http<LOCAL_PATH>",
+    "url": "https://universe.roboflow.com/littlefish-qbbgg/medicine-bottle-bdfhz",
     "workspace": "littlefish-qbbgg",
     "project": "medicine-bottle-bdfhz",
     "requested_version": null,
@@ -156,6 +156,6 @@
     },
     "num_classes": 1,
     "license": "NOT_RETURNED_BY_API (confirm on Roboflow Universe page)",
-    "license_url": "http<LOCAL_PATH>"
+    "license_url": "https://universe.roboflow.com/littlefish-qbbgg/medicine-bottle-bdfhz"
   }
 ]

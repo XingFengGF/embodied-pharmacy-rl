@@ -105,7 +105,7 @@ def start_yolo_gpu(model_path, port=47811, yolo_py=None):
     """
     worker = os.path.join(SCRIPTS, 'yolo_gpu_worker.py')
     if yolo_py is None:
-        yolo_py = os.environ.get('YOLO_PY') or r'<PROJECT_ROOT>/04_medicine_yolo\.venv\Scripts\python.exe'
+        yolo_py = os.environ.get('YOLO_PY') or r'D:\具身智能项目、\medicine_yolo\.venv\Scripts\python.exe'
     if not (os.path.isfile(yolo_py) and os.path.isfile(worker) and os.path.isfile(model_path)):
         print('[yolo-gpu] yolo venv / worker / model missing -> CPU onnxruntime', flush=True)
         return None

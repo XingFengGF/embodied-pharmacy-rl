@@ -13,7 +13,7 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
-ROOT = Path(r"<PROJECT_ROOT>/04_medicine_yolo")
+ROOT = Path(r"D:\具身智能项目、\medicine_yolo")
 SRC_IMG = ROOT / "datasets" / "images"
 SRC_LBL = ROOT / "datasets" / "labels"
 DST = ROOT / "datasets" / "real_newclass"

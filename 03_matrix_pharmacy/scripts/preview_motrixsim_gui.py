@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 r"""Smoke-test / screenshot of the pharmacy MJCF in the local MotrixSim viewer (CPU mode).
 
-Follows the same pattern as <PROJECT_ROOT>/03_matrix_pharmacy sim\galbot_g1\launch_g1_gpu.py (CPU path).
+Follows the same pattern as D:\matrix sim\galbot_g1\launch_g1_gpu.py (CPU path).
 Run with the motrixsim venv python:
-    & '<MOTRIXSIM_ROOT>\.venv\Scripts\python.exe' scripts/preview_motrixsim_gui.py <xml> <out_png> [frames] [azimuth] [elevation] [distance] [lx ly lz]
+    & 'D:\matrix sim\motrixsim\.venv\Scripts\python.exe' scripts/preview_motrixsim_gui.py <xml> <out_png> [frames] [azimuth] [elevation] [distance] [lx ly lz]
 """
 import os, sys, time
 import numpy as np

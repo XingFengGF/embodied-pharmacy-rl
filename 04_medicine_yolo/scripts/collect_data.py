@@ -22,11 +22,11 @@
 - 图片按原始字节 SHA256 去重，扫描 <out> 下已有图片，避免跨批次重复入库。
 
 运行示例（路径含中文逗号时必须加双引号）：
-    python "<PROJECT_ROOT>/04_medicine_yolo/scripts/collect_data.py" \
-        --src "<LOCAL_PATH>" --batch real_20261222 --group 1 \
-        --xml-dir "<LOCAL_PATH>" --out "<PROJECT_ROOT>/04_medicine_yolo/datasets/raw"
-    python "<PROJECT_ROOT>/04_medicine_yolo/scripts/collect_data.py" \
-        --manifest "<LOCAL_PATH>" --batch real_20261222
+    python "E:/具身智能项目、/medicine_yolo/scripts/collect_data.py" \
+        --src "D:/采集/hospital_A" --batch real_20261222 --group 1 \
+        --xml-dir "D:/采集/hospital_A/voc" --out "E:/具身智能项目、/medicine_yolo/datasets/raw"
+    python "E:/具身智能项目、/medicine_yolo/scripts/collect_data.py" \
+        --manifest "D:/采集/manifest.csv" --batch real_20261222
 """
 
 from __future__ import annotations

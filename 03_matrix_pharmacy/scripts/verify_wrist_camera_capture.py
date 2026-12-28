@@ -4,7 +4,7 @@ in front of shelf_03, then capture the robot's right wrist RGB + raycast depth +
 GT segmentation and build medicine bboxes / preview.
 
 Run (MotrixSim venv):
-  & '<MOTRIXSIM_ROOT>\\.venv\\Scripts\\python.exe' scripts\\verify_wrist_camera_capture.py
+  & 'D:\\matrix sim\\motrixsim\\.venv\\Scripts\\python.exe' scripts\\verify_wrist_camera_capture.py
 Outputs: datasets/phase0_wrist_smoke/  logs/phase0_wrist_verify.json
 """
 import json

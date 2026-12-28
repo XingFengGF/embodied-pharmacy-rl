@@ -10,9 +10,9 @@
 
 | 项 | 现状 | 证据 |
 |---|---|---|
-| 主工程 | `<PROJECT_ROOT>/03_matrix_pharmacy` | 目录结构 |
-| 仿真环境 Python | `<MOTRIXSIM_ROOT>\.venv\Scripts\python.exe`（numpy / mujoco / motrixsim 1.0.0 / onnxruntime CPU / scipy / PIL / matplotlib） | README §7、脚本注释 [证实] |
-| YOLO 环境 Python | `<PROJECT_ROOT>/04_medicine_yolo\.venv\Scripts\python.exe`（torch 2.7.1+cu128、ultralytics 8.3.253、onnxruntime-gpu） | `scripts/train_clutter_rl.py:369` [证实] |
+| 主工程 | `E:\具身智能项目、\matrix_pharmacy` | 目录结构 |
+| 仿真环境 Python | `D:\matrix sim\motrixsim\.venv\Scripts\python.exe`（numpy / mujoco / motrixsim 1.0.0 / onnxruntime CPU / scipy / PIL / matplotlib） | README §7、脚本注释 [证实] |
+| YOLO 环境 Python | `D:\具身智能项目、\medicine_yolo\.venv\Scripts\python.exe`（torch 2.7.1+cu128、ultralytics 8.3.253、onnxruntime-gpu） | `scripts/train_clutter_rl.py:369` [证实] |
 | 机器人 | 仅 **Galbot G1**（双臂 + 固定轮式底盘）；仓库中未发现 Fourier GR-3 相关内容 | 全脚本 grep 无匹配 [证实] |
 | 版本控制 | 工程目录 **无 `.git`**，且本机 `git` 命令不可用；版本基线靠独立目录 + `models_yolo_motrix_datasets_20261226.zip`（1.58 GB）快照 | [证实] |
 | 当前是否有训练在跑 | 无（`Get-Process python` 为空；run23 控制台以窗口关闭结束） | [证实] |
@@ -137,12 +137,12 @@ Critic 额外 34 维（每臂 17）：GT 相对位置/up/front/up_z/cos_front/�
 
 ### 4.2 YOLO 训练与数据（clutter 模型）
 
-- 训练工程：`<PROJECT_ROOT>/04_medicine_yolo`（`scripts/train.py`、`configs/`）；clutter 微调链 `clutter_ft → ft2 → … → ft6`，日志在 `matrix_pharmacy/intermediate/_yolo_ft*_log.txt` 与 `<LOCAL_PATH>`。**[证实]**
+- 训练工程：`D:\具身智能项目、\medicine_yolo`（`scripts/train.py`、`configs/`）；clutter 微调链 `clutter_ft → ft2 → … → ft6`，日志在 `matrix_pharmacy/intermediate/_yolo_ft*_log.txt` 与 `D:\...\medicine_yolo\results\logs\clutter_ft*`。**[证实]**
 - `clutter_ft6` 配置（日志 args）：YOLO11s，`model=checkpoints_clutter_ft2/best.pt`，`data=yolo_clutter_all2.yaml`，epochs=10，batch=8，imgsz=640，lr0=0.001，cos_lr，close_mosaic=5，seed=42，augment 默认（fliplr=0.5, mosaic=1.0 等）。**[证实]**
 - 数据：`datasets/yolo_clutter` 700 train / 120 val；`yolo_clutter_obs` 477/80；`yolo_clutter_sparse` 236/40；`yolo_clutter_all2.yaml` 合并 train=1413 张，**val 仅用 `yolo_clutter_obs/val` 80 张（491 实例）**。**[证实]**
 - 指标（`clutter_ft6` val）：all P=0.991 R=0.981 mAP50=0.994 mAP50-95=0.954；bottle 0.995/0.949；box 0.992/0.922；gripper 0.995/0.990。`clutter_ft5`：P=0.995 R=0.977 mAP50=0.993 mAP50-95=0.948。**[证实]**
 - 风险：val 来自同一仿真采集批次，**未见按场景/轨迹隔离的独立测试集指标**；真实相机域（此前记忆中的域差距问题）对 clutter 模型**无评估记录**。**[未知/缺口]**
-- 其他数据集：`yolo_4class_batch_2000_v2`（1398/404/195）、`seg_4class_v3b`（2501/463/218）、`pose_gripper_v3`（1731 张）；真实数据 `medicine_merged_v2` 在 `<LOCAL_PATH>`。**[证实]**
+- 其他数据集：`yolo_4class_batch_2000_v2`（1398/404/195）、`seg_4class_v3b`（2501/463/218）、`pose_gripper_v3`（1731 张）；真实数据 `medicine_merged_v2` 在 `D:\...\medicine_yolo`。**[证实]**
 
 ### 4.3 三维定位与场景
 
@@ -190,7 +190,7 @@ Critic 额外 34 维（每臂 17）：GT 相对位置/up/front/up_z/cos_front/�
 | 资产 | 位置 | 状态 |
 |---|---|---|
 | YOLO 运行时权重 | `models/yolo/med4_det.torchscript`（=ft5）、`med4_det.onnx`（=ft5）、`gripper_pose.onnx`（未用） | 可追溯；ft6 未部署 |
-| YOLO 训练权重 | `<PROJECT_ROOT>/04_medicine_yolo\models\checkpoints_clutter_ft{1..6}\best.pt` | 存在 |
+| YOLO 训练权重 | `D:\具身智能项目、\medicine_yolo\models\checkpoints_clutter_ft{1..6}\best.pt` | 存在 |
 | PPO checkpoint | `logs/clutter_rl_run23/ckpt_ppo_latest.npz`（840 KB，含 actor/critic/log_std，无 Adam 状态）；run23 无 best | 存在；run22 有 best |
 | 训练配置 | 各 run 目录 `config.json` | 完整 |
 | 场景/manifest | `mjcf/pharmacy_clutter.xml`、`pharmacy_clutter.json`（含 `_pre_*`、`_bak` 旧版） | 完整 |
@@ -254,7 +254,7 @@ Critic 额外 34 维（每臂 17）：GT 相对位置/up/front/up_z/cos_front/�
 > 复现命令（现有基线，勿覆盖旧目录）：
 > ```powershell
 > # 专家/环境冒烟（motrixsim venv）
-> & '<MOTRIXSIM_ROOT>\.venv\Scripts\python.exe' '<PROJECT_ROOT>/03_matrix_pharmacy\scripts\clutter_env.py' --episodes 2 --curriculum 2
+> & 'D:\matrix sim\motrixsim\.venv\Scripts\python.exe' 'E:\具身智能项目、\matrix_pharmacy\scripts\clutter_env.py' --episodes 2 --curriculum 2
 > # 训练入口（示例，输出目录必须新建）
-> & '<MOTRIXSIM_ROOT>\.venv\Scripts\python.exe' '<PROJECT_ROOT>/03_matrix_pharmacy\scripts\train_clutter_rl.py' --out-dir '<PROJECT_ROOT>/03_matrix_pharmacy\logs\clutter_rl_run24' --curriculum 0 --pure-rl --updates 400 --episodes-per-update 6 --max-steps 240 --perception-every 8 --workers 6
+> & 'D:\matrix sim\motrixsim\.venv\Scripts\python.exe' 'E:\具身智能项目、\matrix_pharmacy\scripts\train_clutter_rl.py' --out-dir 'E:\具身智能项目、\matrix_pharmacy\logs\clutter_rl_run24' --curriculum 0 --pure-rl --updates 400 --episodes-per-update 6 --max-steps 240 --perception-every 8 --workers 6
 > ```

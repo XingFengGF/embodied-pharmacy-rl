@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "hooks": {
+    "sessionStart": [
+      {
+        "command": "node .switchboard/hook.mjs cursor-session-start",
+        "timeout": 10
+      }
+    ],
+    "beforeShellExecution": [
+      {
+        "command": "node .switchboard/hook.mjs cursor-shell",
+        "timeout": 5
+      }
+    ],
+    "afterFileEdit": [
+      {
+        "command": "node .switchboard/hook.mjs cursor-edit",
+        "timeout": 8
+      }
+    ],
+    "postToolUse": [
+      {
+        "command": "node .switchboard/hook.mjs cursor-post",
+        "timeout": 8
+      }
+    ],
+    "beforeSubmitPrompt": [
+      {
+        "command": "node .switchboard/hook.mjs cursor-prompt",
+        "timeout": 5
+      }
+    ],
+    "stop": [
+      {
+        "command": "node .switchboard/hook.mjs cursor-stop",
+        "timeout": 8
+      }
+    ],
+    "sessionEnd": [
+      {
+        "command": "node .switchboard/hook.mjs cursor-session-end",
+        "timeout": 8
+      }
+    ]
+  }
+}

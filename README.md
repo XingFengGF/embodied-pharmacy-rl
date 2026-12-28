@@ -1,7 +1,8 @@
-# Embodied Pharmacy — 双臂药房药品取放与收纳（公开代码与研究记录）
+# Embodied Pharmacy — 双臂药房药品取放与收纳（项目原样公开版）
 
-> 本仓库是项目的**脱敏公开版**：包含核心仿真环境、感知/训练/评估脚本、场景与数据配置，以及设计、审计和瓶颈分析文档。
-> 模型权重、数据集、3D 资产、训练日志、本机环境配置与多机协作凭据**均未包含**，详见文末「隐私与脱敏说明」。
+> 本仓库是项目的**原样公开版**：代码、文档、配置、协作脚本与数据采集脚本均按项目现状直接发布，未对路径、内网地址、机器名或机器用户名做逐字替换。
+> 仅剔除了两个含真实访问令牌的本地凭据文件（`.switchboard/local.json`、`.claude/settings.local.json`），详见文末说明。
+> 模型权重、采集数据集、3D 资产与训练日志未包含在仓库中（体积原因），但相关脚本与配置全量保留。
 
 ---
 
@@ -72,11 +73,13 @@ T-02 独立评估（run23 PPO checkpoint，报告见 `01_文档/03_评估报告_
 
 ---
 
-## 4. 仓库内容
+## 4. 仓库内容（原样目录结构）
 
 ```
-README.md                              本文件（背景 / 目标 / 问题 / 脱敏说明）
-01_文档/                                设计、Sprint 0 审计、T-02/T-03/T-04/T-06/T-12 报告与方案
+README.md                              本文件（背景 / 目标 / 问题 / 说明）
+00_README_迁移说明.md                   迁移与目录说明
+AGENTS.md, CLAUDE.md                    协作 agent 说明
+01_文档/                                设计、Sprint 0 审计、环境配置、接入指南、T-02/T-03/T-04/T-06/T-12 报告与方案
 03_matrix_pharmacy/
   README.md, CREDITS.md                 场景说明与素材来源
   mjcf/                                 MJCF/XML 场景定义（含 pharmacy_clutter、G1 场景）
@@ -94,9 +97,11 @@ README.md                              本文件（背景 / 目标 / 问题 / �
   configs/                              数据与训练配置（含 160 张隔离集 data_clutter_holdout.yaml）
   scripts/                              train / evaluate / eval_clutter_ab / 数据准备脚本
   inference/, pipeline/, docs/          推理、数据处理与视觉文档
+.switchboard/, .claude/, .codex/, .cursor/, .gemini/, .opencode/, .mcp.json, opencode.json
+                                        多机协作 hook / MCP 与 IDE 配置（不含真实访问令牌）
 ```
 
-所有文档中的 `<PROJECT_ROOT>`、`<MOTRIXSIM_ROOT>`、`<LOCAL_CLONE>` 等均为脱敏占位符，使用时替换为本机的对应目录。
+代码与文档中的盘符路径、内网 IP、机器名与用户名均按项目原始状态保留，未做替换。使用时请按 `01_文档/00_环境配置说明.md` 与 `01_文档/02_其他电脑接入指南.md` 替换为你自己的环境，并重新执行 `switchboard join` 生成本机凭据。
 
 ---
 
@@ -105,17 +110,17 @@ README.md                              本文件（背景 / 目标 / 问题 / �
 - 仿真环境：Python + `numpy / scipy / mujoco / motrixsim 1.0.0 / onnxruntime (CPU) / PIL / matplotlib`
 - YOLO 环境：Python + `torch (CUDA) / ultralytics / onnxruntime-gpu`（见 `04_medicine_yolo/requirements.txt`）
 - 物理后端固定 CPU；GPU 只承担 YOLO 推理与渲染。为避免显存争抢，YOLO GPU worker 通常与训练进程分离启动（见 `train_clutter_rl.py` 的 `--yolo-py` / `YOLO_PY` / `YOLO_VENV` 配置）。
-- 本仓库**不含**预训练权重、采集数据集与 3D 模型资产，无法直接开箱训练；可按场景/配置说明自行准备数据与资产，或直接阅读代码与评估报告了解实现与问题定位（部分子文档中引用的 `NOTES.md`、`assets/`、`sim_dataset/` 等本地私有内容未随仓库公开）。
+- 本仓库**不含**预训练权重、采集数据集与 3D 模型资产，无法直接开箱训练；可按场景/配置说明自行准备数据与资产，或直接阅读代码与评估报告了解实现与问题定位。
 
 ---
 
-## 6. 隐私与脱敏说明
+## 6. 剔除内容说明
 
-为便于对外交流，公开版做了以下处理：
+为保证协作凭据不泄露，仅剔除了两个含真实令牌的本地凭据文件：
 
-- **完全移除**：多机协作目录与配置（含内网 Hub 地址、端口、加入密钥、clone token、会话密钥、裸仓库路径）、本地 IDE/Agent 配置、环境配置与接入指南、私有笔记、训练日志与评估结果原始数据、模型权重（`.pt/.onnx/.torchscript/.npz`）、数据集与 3D 模型资产、本地 `.venv` 与批处理启动脚本、含第三方 API 凭据逻辑的下载脚本。
-- **文本替换**：所有本机盘符绝对路径替换为 `<PROJECT_ROOT>` 等占位符；内网 IP、机器名、用户名、邮箱、会话 ID、协作 agent 标识均已脱敏。
-- **保留内容**：与技术实现和科学结论直接相关的核心代码、场景/数据配置、设计文档与实验报告（其中的数值结论均为脱敏后的技术指标，不含个人信息或私有基础设施信息）。
-- 已对全部公开文本做正则复核：无盘符路径、内网 IP、机器名、邮箱或凭据残留（仅保留 `127.0.0.1` 回环地址）。
+- `.switchboard/local.json`（含 `cloneToken` / `machineToken`）
+- `.claude/settings.local.json`（含 `SWITCHBOARD_CLONE_TOKEN`）
+
+其余所有文件（含 `.switchboard/config.json`、`hook.mjs`、IDE 与 MCP 配置、环境配置与接入指南、协作说明）均按原样保留；这些配置中的鉴权字段均使用环境变量占位符，不含真实密钥。
 
 > 本仓库用于技术交流与问题讨论，未附加开源许可证；未经作者许可请勿商用或再分发。若你希望复现实验或讨论上述瓶颈，欢迎通过 GitHub Issue 交流。
