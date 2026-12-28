@@ -59,7 +59,12 @@ ACT_POS = 0.015          # m per control step
 ACT_ROT = 0.06           # rad per control step
 GRIPPER_CMD_MAX = 1.703  # actuator ctrl at command 1.0
 CTRL_SUBSTEPS = 5        # physics steps (0.004 s) per control step -> 50 Hz
-K_PHI = 20.0             # potential shaping weight (phi in [0, 1])
+try:
+    from anti_collapse_cfg import K_PHI as _AC_K_PHI, R_PLACE as _AC_R_PLACE, \
+        R_NO_GRASP as _AC_R_NO_GRASP
+except Exception:  # pragma: no cover
+    _AC_K_PHI, _AC_R_PLACE, _AC_R_NO_GRASP = 5.0, 10.0, 0.03
+K_PHI = float(_AC_K_PHI)  # anti-collapse: 20 -> 5 (phi in [0, 1])
 R_TIME = 0.01            # per-step time cost (T-06: 0.03 -> 0.01; stalling must cost less than exploring)
 R_SMOOTH = 0.002
 R_OVER_FORCE = 0.2       # per-step penalty scale, now proportional to (fmax - f_safe) / f_safe (T-06)
@@ -68,11 +73,11 @@ R_CRUSH = 20.0
 R_FELL = 20.0
 R_LOOKAWAY = 0.03        # empty-handed and the wrist camera is tilted up (optical axis z > LOOKUP_Z)
 LOOKUP_Z = 0.10
-R_NO_GRASP = 0.20        # per-step penalty when empty-handed and nothing grasped for > GRASP_GRACE_STEPS (T-06: 0.05 -> 0.20)
+R_NO_GRASP = float(_AC_R_NO_GRASP)  # per-step penalty when empty-handed and nothing grasped for > GRASP_GRACE_STEPS (anti-collapse: 0.20 -> 0.03)
 GRASP_GRACE_STEPS = 60   # 1.2 s at 50 Hz control rate (T-06: 150 -> 60)
 R_PATH = 0.08            # per meter of TCP travel (both arms) (T-06: 0.6 -> 0.08, no longer punishes reaching)
 R_DISTURB = 5.0          # knocking / tipping an already placed medicine
-M_GRASP, M_LIFT, M_ORIENT, M_PLACE = 5.0, 5.0, 10.0, 120.0
+M_GRASP, M_LIFT, M_ORIENT, M_PLACE = 5.0, 5.0, 10.0, float(_AC_R_PLACE)  # anti-collapse: place 120 -> 10
 UPZ_OK = 0.97
 COSF_OK = 0.94
 HOLD_NEED = 8
@@ -868,12 +873,22 @@ class ClutterEnv:
         held = name in self.held
         # T-06: widen the approach shaping scale (0.25 -> 0.60 m) so phi has gradient from the
         # initial arm pose all the way into the bin, and widen the contact gate (0.07 -> 0.12 m).
-        phi1 = 0.15 * (1.0 if grasped else _clip(1.0 - d_app / 0.60, 0.0, 1.0))
+        # T-06b (diag): add a sharp near-target term inside 6 cm (expert closes at d_app ~ 2 cm);
+        # the far-only 0.60 m scale gave almost no potential gain for the final 3-8 cm approach.
+        if grasped:
+            phi1 = 0.15
+        else:
+            phi1 = 0.15 * (0.5 * _clip(1.0 - d_app / 0.60, 0.0, 1.0) +
+                           0.5 * _clip(1.0 - d_app / 0.06, 0.0, 1.0))
         if grasped:
             phi2 = 0.15
         else:
-            fmin = float(self.forces[s].min()) if (d_app < 0.12 or held) else 0.0
-            phi2 = 0.15 * _clip(fmin / 6.0, 0.0, 1.0)
+            near = d_app < 0.12 or held
+            fmin = float(self.forces[s].min()) if near else 0.0
+            # T-06b (diag): reward closing the gripper near the object, not only contact force
+            # (the policy hovered at d ~ 5-10 cm with cmd=-1.0 / grip_q=0 for the whole episode).
+            close_frac = _clip((self.grip_q[s] - 0.05) / 0.45, 0.0, 1.0) if near else 0.0
+            phi2 = 0.15 * (0.5 * _clip(fmin / 6.0, 0.0, 1.0) + 0.5 * close_frac)
         z_rel = float(p[2] - self.z0[name])
         lift_now = _clip(z_rel / 0.12, 0.0, 1.0) if held else 0.0
         self.lift_prog[name] = max(self.lift_prog.get(name, 0.0), lift_now)

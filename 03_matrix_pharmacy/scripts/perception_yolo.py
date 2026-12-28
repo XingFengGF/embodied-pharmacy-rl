@@ -1015,35 +1015,44 @@ class WristCameraIO:
 
     def capture(self):
         rgb = None
-        prev = None
-        last_good = None
-        for attempt in range(40):
-            for _ in range(2):
-                self.render.sync(self.data, wait=True)
-            task = self.render.get_camera(self.cam_idx).capture()
-            self.render.sync(self.data, wait=True)
-            img = task.take_image()
-            if img is None:
-                time.sleep(0.004)
-                continue
-            px = np.asarray(img.pixels)
-            cand = np.ascontiguousarray(px[..., :3])
-            # a half-rendered frame (e.g. only the bright markers drawn on a dark background, or
-            # the scene before the textures/markers were drawn) still has std > 5; require a
-            # plausible brightness AND two consecutive identical frames before accepting
-            if float(cand.std()) > 20.0 and float(cand.mean()) > 85.0:
-                if prev is not None and float(np.abs(cand.astype(np.int16) - prev.astype(np.int16)).mean()) < 1.0:
-                    rgb = cand
-                    break
-                prev = cand
-                last_good = cand
-                continue
+        for outer in range(4):
             prev = None
-            time.sleep(0.004)
+            last_good = None
+            for attempt in range(40):
+                for _ in range(2):
+                    self.render.sync(self.data, wait=True)
+                task = self.render.get_camera(self.cam_idx).capture()
+                self.render.sync(self.data, wait=True)
+                img = task.take_image()
+                if img is None:
+                    time.sleep(0.004)
+                    continue
+                px = np.asarray(img.pixels)
+                cand = np.ascontiguousarray(px[..., :3])
+                # a half-rendered frame (e.g. only the bright markers drawn on a dark background, or
+                # the scene before the textures/markers were drawn) still has std > 5; require a
+                # plausible brightness AND two consecutive identical frames before accepting
+                if float(cand.std()) > 20.0 and float(cand.mean()) > 85.0:
+                    if prev is not None and float(np.abs(cand.astype(np.int16) - prev.astype(np.int16)).mean()) < 1.0:
+                        rgb = cand
+                        break
+                    prev = cand
+                    last_good = cand
+                    continue
+                prev = None
+                time.sleep(0.004)
+            if rgb is None:
+                rgb = last_good      # validated but not confirmed twice: better than a bad frame
+            if rgb is not None:
+                break
+            # renderer may still be warming up: give it a moment and retry the whole loop
+            time.sleep(0.02 * (outer + 1))
         if rgb is None:
-            rgb = last_good          # validated but not confirmed twice: better than a bad frame
+            # last resort: reuse the most recent valid frame instead of crashing a whole run
+            rgb = getattr(self, '_last_rgb', None)
         if rgb is None:
             raise RuntimeError('wrist camera %s: no valid frame captured' % self.cam_name)
+        self._last_rgb = rgb
         depth = np.asarray(self.model.get_sensor_value(self.depth_name, self.data),
                            dtype=np.float32).reshape(DEPTH_H, DEPTH_W, 4).copy()
         cam_pose = np.asarray(self.model.get_camera_poses(self.data), dtype=float)[self.cam_idx]

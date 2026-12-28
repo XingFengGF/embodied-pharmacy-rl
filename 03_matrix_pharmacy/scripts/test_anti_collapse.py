@@ -1,0 +1,184 @@
+# -*- coding: utf-8 -*-
+"""Synthetic self-test for the anti-collapse patch (no simulator / no YOLO needed).
+
+Run:  python 03_matrix_pharmacy/scripts/test_anti_collapse.py
+Expected output: ALL ANTI-COLLAPSE CHECKS PASSED
+"""
+from __future__ import annotations
+
+import os
+import re
+import sys
+import tempfile
+
+import numpy as np
+
+SCRIPTS = os.path.dirname(os.path.abspath(__file__))
+PROJ = os.path.dirname(SCRIPTS)
+sys.path.insert(0, SCRIPTS)
+
+import anti_collapse_cfg as cfg  # noqa: E402
+from ppo_numpy import PPOAgent  # noqa: E402
+
+CHECKS = []
+
+
+def check(name, cond, detail=''):
+    if not cond:
+        raise AssertionError('%s FAILED %s' % (name, detail))
+    CHECKS.append(name)
+    print('[ok] %s %s' % (name, detail))
+
+
+def read_src(name):
+    with open(os.path.join(SCRIPTS, name), 'r', encoding='utf-8') as f:
+        return f.read()
+
+
+def main():
+    # ---- 1. reward scale ----
+    check('reward_constants', cfg.K_PHI == 5.0 and cfg.R_PLACE == 10.0 and cfg.R_NO_GRASP == 0.03,
+          '(K_PHI=5, place=10, no_grasp=0.03)')
+    env_src = read_src('clutter_env.py')
+    check('env_uses_reward_constants',
+          'K_PHI = float(_AC_K_PHI)' in env_src and 'float(_AC_R_PLACE)' in env_src and
+          'R_NO_GRASP = float(_AC_R_NO_GRASP)' in env_src)
+
+    # ---- 2. exploration noise bounds ----
+    lo, hi = cfg.log_std_bounds(cfg.ACT_DIM)
+    arm_idx = [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12]
+    arm_std_lo, arm_std_hi = np.exp(lo[arm_idx]), np.exp(hi[arm_idx])
+    grip_std = np.exp(np.concatenate([lo[list(cfg.GRIPPER_DIMS)], hi[list(cfg.GRIPPER_DIMS)]]))
+    check('noise_init_std', abs(np.exp(cfg.LOG_STD_INIT) - 0.10) < 1e-6)
+    check('noise_arm_bounds', abs(arm_std_lo.min() - 0.04) < 1e-6 and abs(arm_std_hi.max() - 0.20) < 1e-6,
+          '(0.04..0.20)')
+    check('noise_gripper_lower', grip_std.max() < 0.10 and grip_std.min() < 0.04, '(0.02..0.06)')
+
+    # ---- 3. weighted Huber loss ----
+    check('bc_weights', list(cfg.BC_WEIGHTS) == [2, 2, 2, 1, 1, 1, 4, 2, 2, 2, 1, 1, 1, 4])
+    rng = np.random.default_rng(0)
+    mean = rng.normal(size=(8, cfg.ACT_DIM))
+    target = rng.normal(size=(8, cfg.ACT_DIM))
+    loss0, grad = cfg.weighted_huber_loss_and_grad(mean, target)
+    eps = 1e-6
+    mean2 = mean.copy()
+    mean2[0, 0] += eps
+    loss1, _ = cfg.weighted_huber_loss_and_grad(mean2, target)
+    num = (loss1 - loss0) / eps
+    check('huber_grad_matches_finite_diff', abs(num - grad[0, 0]) < 1e-4,
+          '(%.6f vs %.6f)' % (num, grad[0, 0]))
+    zero_loss, zero_grad = cfg.weighted_huber_loss_and_grad(target, target)
+    check('huber_zero_at_target', zero_loss == 0.0 and float(np.abs(zero_grad).max()) == 0.0)
+
+    # ---- 4. PPO agent: noise bounds, KL gate/rollback, obs norm save/load ----
+    obs_dim, cobs_dim = 12, 16
+    agent = PPOAgent(obs_dim, cfg.ACT_DIM, hidden=16, lr=1e-2, epochs=4, minibatch=8,
+                     critic_obs_dim=cobs_dim, seed=0)
+    arm_dims = [i for i in range(cfg.ACT_DIM) if i not in cfg.GRIPPER_DIMS]
+    init_std = np.exp(agent.log_std)
+    check('agent_init_std', float(np.abs(init_std[arm_dims] - 0.10).max()) < 1e-6 and
+          float(init_std[list(cfg.GRIPPER_DIMS)].max()) <= 0.06 + 1e-9,
+          '(arm=0.10, grip=%.2f)' % float(init_std[list(cfg.GRIPPER_DIMS)].max()))
+    check('agent_kl_gate', agent.kl_gate == 0.02 and agent.kl_rollback == 0.08)
+
+    obs = rng.normal(size=(64, obs_dim)) * 3.0 + 5.0
+    cobs = rng.normal(size=(64, cobs_dim)) * 2.0 - 1.0
+    agent.set_obs_norm(obs, cobs)
+    check('obs_norm_fitted', agent.obs_mean is not None and agent.cobs_mean is not None)
+    # action mean must equal actor forward on normalized obs
+    m_ref = agent.actor.forward((obs - agent.obs_mean) / agent.obs_std)[0][0]
+    m_act = agent.actor_mean(obs[0])
+    check('obs_norm_used_in_forward', float(np.abs(m_ref - m_act).max()) < 1e-9)
+
+    # save/load roundtrip + old-checkpoint compatibility
+    tmp = tempfile.mkdtemp(prefix='anti_collapse_')
+    p_new = os.path.join(tmp, 'new.npz')
+    agent.save(p_new)
+    a2 = PPOAgent(obs_dim, cfg.ACT_DIM, hidden=16, critic_obs_dim=cobs_dim, seed=1)
+    a2.load(p_new)
+    check('norm_save_load', np.allclose(a2.obs_mean, agent.obs_mean) and
+          np.allclose(a2.cobs_std, agent.cobs_std))
+    z = dict(np.load(p_new))
+    for k in ('obs_mean', 'obs_std', 'cobs_mean', 'cobs_std'):
+        z.pop(k, None)
+    p_old = os.path.join(tmp, 'old.npz')
+    np.savez(p_old, **z)
+    a3 = PPOAgent(obs_dim, cfg.ACT_DIM, hidden=16, critic_obs_dim=cobs_dim, seed=2)
+    a3.load(p_old)
+    check('old_ckpt_loads', a3.obs_mean is None and a3.cobs_mean is None)
+
+    # get/set weights carries normalization (worker path)
+    w = agent.get_weights()
+    a4 = PPOAgent(obs_dim, cfg.ACT_DIM, hidden=16, critic_obs_dim=cobs_dim, seed=3)
+    a4.set_weights(w)
+    check('weights_carry_norm', np.allclose(a4.obs_mean, agent.obs_mean))
+
+    # KL rollback: force a huge step with tiny rollback threshold -> params restored
+    actions = np.clip(rng.normal(size=(64, cfg.ACT_DIM)), -1, 1)
+    logp_old = np.full(64, -5.0)
+    adv = rng.normal(size=64)
+    ret = rng.normal(size=64) * 10.0
+    W_before = [w_.copy() for w_ in agent.actor.W]
+    agent.kl_rollback = 1e-12
+    st = agent.update(obs, actions, logp_old, adv, ret, critic_obs=cobs)
+    check('kl_rollback_triggers', st['rollback'] == 1.0, '(kl_after=%.4f)' % st.get('kl_after', -1))
+    check('kl_rollback_restores_params',
+          all(np.array_equal(a, b) for a, b in zip(W_before, agent.actor.W)))
+    # normal run: no rollback, std stays inside bounds (logp from the current policy -> ratio ~1)
+    agent.kl_rollback = 0.08
+    agent.lr = 1e-4
+    agent.lr_critic = 4e-4
+    agent.epochs = 1
+    import math as _math
+    std0 = np.exp(agent.log_std)
+    mean0 = agent.actor_mean(obs)
+    z0 = (actions - mean0) / std0
+    logp_cur = np.sum(-0.5 * z0 * z0 - agent.log_std - 0.5 * _math.log(2.0 * _math.pi), axis=1)
+    st2 = agent.update(obs, actions, logp_cur, adv, ret, critic_obs=cobs)
+    check('no_rollback_normal', st2['rollback'] == 0.0 and 'std' in st2 and 'kl_after' in st2)
+    std = np.exp(agent.log_std)
+    arm = np.array([i for i in range(cfg.ACT_DIM) if i not in cfg.GRIPPER_DIMS])
+    grip = list(cfg.GRIPPER_DIMS)
+    check('std_clamped_after_update',
+          std[arm].min() >= 0.04 - 1e-9 and std[arm].max() <= 0.20 + 1e-9 and
+          std[grip].min() >= 0.02 - 1e-9 and std[grip].max() <= 0.06 + 1e-9,
+          '(arm %.3f..%.3f grip %.3f..%.3f)' % (std[arm].min(), std[arm].max(),
+                                               std[grip].min(), std[grip].max()))
+
+    # ---- 5. DAgger schedule / selection / PPO gate ----
+    probs = [cfg.dagger_policy_prob(i, 8) for i in range(8)]
+    check('dagger_policy_prob_schedule',
+          abs(probs[0] - 0.2) < 1e-9 and abs(probs[-1] - 0.8) < 1e-9 and
+          all(b > a for a, b in zip(probs, probs[1:])), str([round(p, 2) for p in probs]))
+    check('dagger_defaults',
+          cfg.DAGGER_ITERS == 8 and cfg.DAGGER_EPISODES == 12 and cfg.DAGGER_EVAL_EPISODES == 20)
+    k_more_placed = cfg.dagger_score_key(0.0, 1.0, 0.2, 0.3, -50)
+    k_more_succ = cfg.dagger_score_key(0.5, 0.5, 0.2, 0.3, -50)
+    k_more_grasp = cfg.dagger_score_key(0.0, 0.5, 0.8, 0.3, -50)
+    check('dagger_selection_order',
+          k_more_placed > k_more_succ > k_more_grasp, '(placed > success > grasp)')
+    check('ppo_gate_threshold', cfg.should_run_ppo(0.19) is False and cfg.should_run_ppo(0.20) is True)
+    check('train_defaults',
+          cfg.TRAIN_CURRICULUM == 0 and cfg.TRAIN_MAX_STEPS == 400 and
+          cfg.TRAIN_BC_EPISODES == 100 and cfg.TRAIN_UPDATES == 60)
+
+    # ---- 6. training script wiring ----
+    train_src = read_src('train_clutter_rl.py')
+    for pat in (r"'placed_mean', 'action_std', 'kl', 'kl_ref', 'rollback'",
+                r"--dagger-iters', type=int, default=DAGGER_ITERS",
+                r"--dagger-episodes', type=int, default=DAGGER_EPISODES",
+                r"--dagger-eval-episodes', type=int, default=DAGGER_EVAL_EPISODES",
+                r"--bc-episodes', type=int, default=TRAIN_BC_EPISODES",
+                r"--updates', type=int, default=TRAIN_UPDATES",
+                r"--curriculum', type=int, default=TRAIN_CURRICULUM",
+                r"--max-steps', type=int, default=TRAIN_MAX_STEPS",
+                r"agent\.set_obs_norm\(obs, cobs\)",
+                r"weighted_huber_loss_and_grad\(",
+                r"should_run_ppo\("):
+        check('train_wiring:' + pat[:32], re.search(pat, train_src) is not None)
+
+    print('\nALL ANTI-COLLAPSE CHECKS PASSED (%d checks)' % len(CHECKS))
+
+
+if __name__ == '__main__':
+    main()

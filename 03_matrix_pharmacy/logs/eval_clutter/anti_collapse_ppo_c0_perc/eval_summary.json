@@ -1,0 +1,83 @@
+{
+  "generated_at": "2026-12-28 20:20:56",
+  "policy": "ppo",
+  "ckpt": "E:\\具身智能项目、\\matrix_pharmacy\\logs\\clutter_rl\\run_20261228_144044\\ckpt_ppo_best.npz",
+  "episodes_per_cell": 100,
+  "seed_base": 950000,
+  "max_steps": 400,
+  "perception_every": 6,
+  "gpu_yolo": true,
+  "interrupted": null,
+  "cells": [
+    {
+      "cell": "c0_perc",
+      "curriculum": 0,
+      "perception": 1,
+      "episodes": 100,
+      "success_n": 0,
+      "success_rate": 0.0,
+      "ci95_low": 0.0,
+      "ci95_high": 0.037,
+      "grasp_rate": 0.76,
+      "lift_rate": 0.06,
+      "orient_rate": 0.05,
+      "place_rate": 0.01,
+      "drop_rate": 0.04,
+      "disturb_rate": 0.0,
+      "placed_frac_mean": 0.005,
+      "steps_mean": 319.5,
+      "return_mean": -26.82,
+      "phi_mean": 0.3841,
+      "peak_force_p95": 496.03,
+      "ms_step_mean": 49.5,
+      "ms_step_p95_mean": 208.1,
+      "ms_perc_mean": 204.5,
+      "action_jerk_mean": 0.3691,
+      "fail_classes": {
+        "crush": 35,
+        "fell": 2,
+        "timeout": 63
+      },
+      "wall_s_total": 1618.4
+    }
+  ],
+  "overall": {
+    "policy": "ppo",
+    "episodes": 100,
+    "success_n": 0,
+    "success_rate": 0.0,
+    "ci95_low": 0.0,
+    "ci95_high": 0.037,
+    "grasp_rate": 0.76,
+    "lift_rate": 0.06,
+    "orient_rate": 0.05,
+    "place_rate": 0.01,
+    "drop_rate": 0.04,
+    "disturb_rate": 0.0,
+    "placed_frac_mean": 0.005,
+    "steps_mean": 319.5,
+    "return_mean": -26.82,
+    "phi_mean": 0.3841,
+    "peak_force_p95": 496.03,
+    "ms_step_mean": 49.5,
+    "ms_step_p95_mean": 208.1,
+    "ms_perc_mean": 204.5,
+    "action_jerk_mean": 0.3691,
+    "fail_classes": {
+      "crush": 35,
+      "fell": 2,
+      "timeout": 63
+    },
+    "wall_s_total": 1618.4
+  },
+  "runs": [
+    {
+      "cell": "c0_perc",
+      "curriculum": 0,
+      "perception": true,
+      "episodes": 100,
+      "success": 0,
+      "wall_s": 1618.4
+    }
+  ]
+}

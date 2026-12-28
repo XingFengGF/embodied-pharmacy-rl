@@ -4,6 +4,12 @@
 Actor: MLP(obs -> 64 -> 64 -> act) tanh, Gaussian policy with state-independent log_std.
 Critic: MLP(obs -> 64 -> 64 -> 1) tanh.
 Works with the motrixsim venv (numpy only), small enough to train on CPU alongside physics.
+
+Anti-collapse patch (2026-12-28, see anti_collapse_cfg.py):
+- frozen obs normalization fitted on BC demos (stored in checkpoints, old ckpts still load)
+- exploration std 0.04-0.20 on arm dims, 0.02-0.06 on gripper dims (init 0.10)
+- PPO KL gate 0.02 (early stop) / KL rollback 0.08 (restore pre-update params)
+- smaller entropy coef and KL anchor to the BC/DAgger reference policy
 """
 from __future__ import annotations
 
@@ -11,6 +17,9 @@ import math
 import os
 
 import numpy as np
+
+from anti_collapse_cfg import (ENT_COEF, KL_GATE, KL_REF_BETA, KL_ROLLBACK, LOG_STD_INIT,
+                               init_log_std, log_std_bounds)
 
 LOG2PI = math.log(2.0 * math.pi)
 
@@ -52,24 +61,34 @@ class MLP:
 
 class PPOAgent:
     def __init__(self, obs_dim, act_dim, hidden=64, lr=3e-4, gamma=0.98, lam=0.95,
-                 clip=0.2, epochs=2, minibatch=128, ent_coef=0.01, vf_coef=0.5,
-                 max_grad_norm=0.5, log_std_init=-0.9, seed=0, critic_obs_dim=None):
+                 clip=0.2, epochs=2, minibatch=128, ent_coef=ENT_COEF, vf_coef=0.5,
+                 max_grad_norm=0.5, log_std_init=LOG_STD_INIT, seed=0, critic_obs_dim=None):
         rng = np.random.default_rng(seed)
         self.obs_dim, self.act_dim = int(obs_dim), int(act_dim)
         # asymmetric actor-critic: the critic may see extra privileged features (critic_obs_dim)
         self.critic_obs_dim = int(critic_obs_dim or obs_dim)
         self.actor = MLP([obs_dim, hidden, hidden, act_dim], rng, out_gain=0.01)
         self.critic = MLP([self.critic_obs_dim, hidden, hidden, 1], rng, out_gain=1.0)
-        self.log_std = np.full(act_dim, float(log_std_init), dtype=float)
+        # anti-collapse PPO stabilisation (see anti_collapse_cfg.py)
+        self.log_std_min, self.log_std_max = log_std_bounds(act_dim)
+        if abs(float(log_std_init) - LOG_STD_INIT) < 1e-12:
+            self.log_std = init_log_std(act_dim)
+        else:
+            self.log_std = np.clip(np.full(act_dim, float(log_std_init), dtype=float),
+                                   self.log_std_min, self.log_std_max)
         self.gamma, self.lam, self.clip = float(gamma), float(lam), float(clip)
         self.epochs, self.minibatch = int(epochs), int(minibatch)
         self.ent_coef, self.vf_coef = float(ent_coef), float(vf_coef)
         self.max_grad_norm = float(max_grad_norm)
-        # T-06 PPO stabilisation: keep exploration alive (std >= exp(-0.7) ~ 0.50) and anchor the
-        # actor to the BC/DAgger policy with a KL penalty (beta * KL(pi || pi_ref)).
-        self.log_std_min = -0.7
-        self.kl_ref_beta = 0.5
+        self.kl_gate = float(KL_GATE)
+        self.kl_rollback = float(KL_ROLLBACK)
+        self.kl_ref_beta = float(KL_REF_BETA)
         self.ref_actor = None
+        # frozen observation normalization (fitted on BC demos; None = identity for old ckpts)
+        self.obs_mean = None
+        self.obs_std = None
+        self.cobs_mean = None
+        self.cobs_std = None
         self.lr = float(lr)
         self.lr_critic = float(lr) * 4.0
         self.vf_warm_epochs = 4
@@ -89,13 +108,46 @@ class PPOAgent:
         refs.append(self.log_std)
         return refs
 
+    # ------------------------------------------------------------------ obs normalization
+    def set_obs_norm(self, obs, cobs=None):
+        """Fit frozen mean/std on BC demo observations (actor obs, optionally critic obs)."""
+        obs = np.asarray(obs, dtype=float)
+        self.obs_mean = obs.mean(axis=0)
+        self.obs_std = np.clip(obs.std(axis=0), 1e-3, 1e3)
+        if cobs is not None and len(cobs) > 0:
+            cobs = np.asarray(cobs, dtype=float)
+            self.cobs_mean = cobs.mean(axis=0)
+            self.cobs_std = np.clip(cobs.std(axis=0), 1e-3, 1e3)
+        else:
+            self.cobs_mean, self.cobs_std = None, None
+
+    def _norm_actor(self, obs):
+        obs = np.asarray(obs, dtype=float)
+        if self.obs_mean is None:
+            return obs
+        return (obs - self.obs_mean) / self.obs_std
+
+    def _norm_critic(self, cobs):
+        cobs = np.asarray(cobs, dtype=float)
+        if self.cobs_mean is None:
+            return cobs
+        return (cobs - self.cobs_mean) / self.cobs_std
+
+    def actor_mean(self, obs):
+        mean, _ = self.actor.forward(self._norm_actor(obs))
+        return mean
+
+    def critic_value(self, cobs):
+        v, _ = self.critic.forward(self._norm_critic(cobs))
+        return v[:, 0]
+
     def value(self, obs):
-        v, _ = self.critic.forward(obs)
+        v, _ = self.critic.forward(self._norm_critic(obs))
         return v[:, 0]
 
     def act(self, obs, deterministic=False, rng=None, critic_obs=None):
         obs = np.asarray(obs, dtype=float).reshape(1, -1)
-        mean, _ = self.actor.forward(obs)
+        mean, _ = self.actor.forward(self._norm_actor(obs))
         mean = mean[0]
         co = obs if critic_obs is None else np.asarray(critic_obs, dtype=float).reshape(1, -1)
         if deterministic:
@@ -124,6 +176,29 @@ class PPOAgent:
         ret = adv + values
         return adv, ret
 
+    def _snapshot(self):
+        return {
+            'actor': [(w.copy(), b.copy()) for w, b in zip(self.actor.W, self.actor.b)],
+            'critic': [(w.copy(), b.copy()) for w, b in zip(self.critic.W, self.critic.b)],
+            'log_std': self.log_std.copy(),
+            'm': [x.copy() for x in self.m],
+            'v': [x.copy() for x in self.v],
+            't': self.t,
+        }
+
+    def _restore(self, snap):
+        for net, ws in ((self.actor, snap['actor']), (self.critic, snap['critic'])):
+            for i, (wi, bi) in enumerate(ws):
+                net.W[i][:] = wi
+                net.b[i][:] = bi
+        self.log_std[:] = snap['log_std']
+        for a, b in zip(self.m, snap['m']):
+            a[:] = b
+        for a, b in zip(self.v, snap['v']):
+            a[:] = b
+        self.t = snap['t']
+        self.params = self._param_refs()
+
     def update(self, obs, actions, logp_old, advantages, returns, critic_obs=None):
         obs = np.asarray(obs, dtype=float)
         actions = np.asarray(actions, dtype=float)
@@ -131,14 +206,23 @@ class PPOAgent:
         advantages = np.asarray(advantages, dtype=float)
         returns = np.asarray(returns, dtype=float)
         cobs = None if critic_obs is None else np.asarray(critic_obs, dtype=float)
-        n = len(obs)
+        # frozen normalization: forward everything in normalized space
+        nobs = self._norm_actor(obs)
+        ncobs = None if cobs is None else self._norm_critic(cobs)
+        n = len(nobs)
         rng = np.random.default_rng(self.t + 12345)
         advantages = (advantages - advantages.mean()) / (advantages.std() + 1e-8)
-        stats = {'pg_loss': 0.0, 'v_loss': 0.0, 'entropy': 0.0, 'kl': 0.0, 'clipfrac': 0.0, 'kl_ref': 0.0}
+        stats = {'pg_loss': 0.0, 'v_loss': 0.0, 'entropy': 0.0, 'kl': 0.0, 'clipfrac': 0.0,
+                 'kl_ref': 0.0, 'kl_after': 0.0, 'rollback': 0.0,
+                 'std': float(np.mean(np.exp(self.log_std)))}
+        # snapshot for full-update rollback + old policy moments for the post-update KL
+        snap = self._snapshot()
+        mean_old, _ = self.actor.forward(nobs)
+        std_old = np.exp(snap['log_std'])
         n_batches = 0
         # critic warm-up on the fresh returns (separate Adam state, larger lr) so the value
         # baseline is not wildly off (which would otherwise produce huge advantages)
-        if cobs is not None:
+        if ncobs is not None:
             cparams = []
             for i in range(len(self.critic.W)):
                 cparams.append(self.critic.W[i])
@@ -152,7 +236,7 @@ class PPOAgent:
                     mb = vperm[start:start + self.minibatch]
                     if len(mb) < 4:
                         continue
-                    v, vcache = self.critic.forward(cobs[mb])
+                    v, vcache = self.critic.forward(ncobs[mb])
                     dv = (v[:, 0] - returns[mb]) * self.vf_coef / float(len(mb))
                     dW_c, db_c = self.critic.backward(vcache, dv[:, None])
                     grads = []
@@ -180,7 +264,7 @@ class PPOAgent:
                 mb = perm[start:start + self.minibatch]
                 if len(mb) < 4:
                     continue
-                ob = obs[mb]
+                ob = nobs[mb]
                 ac = actions[mb]
                 lpo = logp_old[mb]
                 adv = advantages[mb]
@@ -205,7 +289,7 @@ class PPOAgent:
                 dlogstd = np.sum(dlogp[:, None] * (z * z - 1.0), axis=0) - self.ent_coef
                 dW_a, db_a = self.actor.backward(acache, dmean)
 
-                v, vcache = self.critic.forward(ob if cobs is None else cobs[mb])
+                v, vcache = self.critic.forward(ob if ncobs is None else ncobs[mb])
                 dv = (v[:, 0] - ret) * self.vf_coef / m
                 dW_c, db_c = self.critic.backward(vcache, dv[:, None])
 
@@ -238,14 +322,30 @@ class PPOAgent:
                 n_batches += 1
                 epoch_kl += float(np.mean(lpo - logp))
                 epoch_n += 1
-                if epoch_n >= 2 and epoch_kl / epoch_n > 0.04:
+                if epoch_n >= 2 and epoch_kl / epoch_n > self.kl_gate:
                     stop = True
                     break
-            if stop or (epoch_n and epoch_kl / epoch_n > 0.05):
+            if stop or (epoch_n and epoch_kl / epoch_n > self.kl_gate):
                 break
         for k in stats:
-            stats[k] /= max(1, n_batches)
-        self.log_std[:] = np.clip(self.log_std, self.log_std_min, 0.5)
+            if k not in ('rollback', 'std', 'kl_after'):
+                stats[k] /= max(1, n_batches)
+        # per-dim noise bounds (arm 0.04-0.20, gripper 0.02-0.06)
+        self.log_std[:] = np.clip(self.log_std, self.log_std_min, self.log_std_max)
+        # post-update KL(old || new) over the full batch: rollback the whole update if too large
+        mean_new, _ = self.actor.forward(nobs)
+        std_new = np.exp(self.log_std)
+        kl_new = np.sum(np.log(std_new / std_old)[None, :] +
+                        (std_old ** 2 + (mean_old - mean_new) ** 2) / (2.0 * std_new ** 2) - 0.5,
+                        axis=1)
+        kl_after = float(np.mean(kl_new))
+        stats['kl_after'] = kl_after
+        if kl_after > self.kl_rollback:
+            self._restore(snap)
+            stats['rollback'] = 1.0
+            # keep the measured kl_after for logging (the params are restored, so the effective
+            # KL after rollback is 0, but the printed value explains why the rollback happened)
+        stats['std'] = float(np.mean(np.exp(self.log_std)))
         return stats
 
     def set_reference(self):
@@ -264,13 +364,23 @@ class PPOAgent:
             for i in range(len(net.W)):
                 data['%s_W%d' % (tag, i)] = net.W[i]
                 data['%s_b%d' % (tag, i)] = net.b[i]
+        if self.obs_mean is not None:
+            data['obs_mean'] = self.obs_mean
+            data['obs_std'] = self.obs_std
+        if self.cobs_mean is not None:
+            data['cobs_mean'] = self.cobs_mean
+            data['cobs_std'] = self.cobs_std
         np.savez(path, **data)
 
     def get_weights(self):
         """Snapshot of all parameters (for sending to parallel rollout workers)."""
         return {'log_std': self.log_std.copy(),
                 'actor': [(w.copy(), b.copy()) for w, b in zip(self.actor.W, self.actor.b)],
-                'critic': [(w.copy(), b.copy()) for w, b in zip(self.critic.W, self.critic.b)]}
+                'critic': [(w.copy(), b.copy()) for w, b in zip(self.critic.W, self.critic.b)],
+                'obs_mean': None if self.obs_mean is None else self.obs_mean.copy(),
+                'obs_std': None if self.obs_std is None else self.obs_std.copy(),
+                'cobs_mean': None if self.cobs_mean is None else self.cobs_mean.copy(),
+                'cobs_std': None if self.cobs_std is None else self.cobs_std.copy()}
 
     def set_weights(self, w):
         self.log_std[:] = w['log_std']
@@ -278,6 +388,10 @@ class PPOAgent:
             for i, (wi, bi) in enumerate(ws):
                 net.W[i][:] = wi
                 net.b[i][:] = bi
+        self.obs_mean = None if w.get('obs_mean') is None else np.asarray(w['obs_mean'], dtype=float).copy()
+        self.obs_std = None if w.get('obs_std') is None else np.asarray(w['obs_std'], dtype=float).copy()
+        self.cobs_mean = None if w.get('cobs_mean') is None else np.asarray(w['cobs_mean'], dtype=float).copy()
+        self.cobs_std = None if w.get('cobs_std') is None else np.asarray(w['cobs_std'], dtype=float).copy()
         self.params = self._param_refs()
 
     def load(self, path):
@@ -287,6 +401,11 @@ class PPOAgent:
             for i in range(len(net.W)):
                 net.W[i][:] = z['%s_W%d' % (tag, i)]
                 net.b[i][:] = z['%s_b%d' % (tag, i)]
+        # old checkpoints have no normalization stats -> identity normalization
+        self.obs_mean = np.asarray(z['obs_mean'], dtype=float).copy() if 'obs_mean' in z.files else None
+        self.obs_std = np.asarray(z['obs_std'], dtype=float).copy() if 'obs_std' in z.files else None
+        self.cobs_mean = np.asarray(z['cobs_mean'], dtype=float).copy() if 'cobs_mean' in z.files else None
+        self.cobs_std = np.asarray(z['cobs_std'], dtype=float).copy() if 'cobs_std' in z.files else None
         self.params = self._param_refs()
         self.m = [np.zeros_like(p) for p in self.params]
         self.v = [np.zeros_like(p) for p in self.params]

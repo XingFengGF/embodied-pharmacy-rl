@@ -94,3 +94,4 @@
 - 代码改动（待合入 `switchboard/live`）：`clutter_env.py`（奖励重塑）、`train_clutter_rl.py`（DAgger 闭环选模 + PPO 默认参数 + KL 锚 + 日志）、`ppo_numpy.py`（ent_coef=0.01、log_std 下界、KL 参考策略）。
 - 新训练：`E:\具身智能项目、\matrix_pharmacy\logs\clutter_rl\run_20261228_111307`（c0 / max_steps 400 / GUI 监控），日志 `console.log`、`metrics.csv`。
 - 冒烟测试：`logs/clutter_rl/_smoke_fix`（无 GUI，1 update）验证 DAgger 回滚、KL 锚、best ckpt 保存均正常。
+- Phase B/C 实现（`traj_recorder.py` 轨迹记录 + `jepa_latent_mvp.py` 最小 MVP）与 LAPTOP 运行命令见 `01_文档/08_JEPA_PhaseBC_轨迹记录与MVP实现.md`。

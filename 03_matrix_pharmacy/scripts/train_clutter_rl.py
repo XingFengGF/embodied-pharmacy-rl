@@ -36,6 +36,10 @@ sys.path.insert(0, SCRIPTS)
 from clutter_env import ClutterEnv, ACT_DIM, OBS_DIM, CRITIC_OBS_DIM
 from clutter_expert import ClutterExpert
 from ppo_numpy import PPOAgent
+from anti_collapse_cfg import (BC_WEIGHTS, DAGGER_EPISODES, DAGGER_EVAL_EPISODES, DAGGER_ITERS,
+                               KL_REF_BETA, LOG_STD_INIT, PPO_MIN_GRASP_RATE, TRAIN_BC_EPISODES,
+                               TRAIN_CURRICULUM, TRAIN_MAX_STEPS, TRAIN_UPDATES, dagger_policy_prob,
+                               dagger_score_key, should_run_ppo, weighted_huber_loss_and_grad)
 
 GAMMA_BC = 0.99
 
@@ -276,9 +280,12 @@ def fit_policy(agent, obs, cobs, act, ret, epochs=80, batch=128, lr_actor=1.5e-3
     not by the training loss on the mixed dataset."""
     rng = np.random.default_rng(seed)
     n = len(obs)
+    # anti-collapse: fit on the frozen normalized observations (stats fitted on BC demos)
+    nobs = agent._norm_actor(obs)
+    ncobs = agent._norm_critic(cobs)
 
     def _val_mse(ob, ac):
-        m, _ = agent.actor.forward(np.asarray(ob, dtype=float))
+        m, _ = agent.actor.forward(agent._norm_actor(np.asarray(ob, dtype=float)))
         return float(np.mean((m - ac) ** 2))
 
     def _adam(params, grads, m, v, t, lr):
@@ -317,11 +324,12 @@ def fit_policy(agent, obs, cobs, act, ret, epochs=80, batch=128, lr_actor=1.5e-3
         tot, nb = 0.0, 0
         for s in range(0, n, batch):
             mb = perm[s:s + batch]
-            mean, cache = agent.actor.forward(obs[mb])
-            err = mean - act[mb]
-            tot += float(np.mean(np.sum(err * err, axis=1)))
+            mean, cache = agent.actor.forward(nobs[mb])
+            # anti-collapse: weighted Huber (pos 2, rot 1, gripper 4) instead of plain MSE
+            loss, dmean = weighted_huber_loss_and_grad(mean, act[mb], BC_WEIGHTS)
+            tot += loss
             nb += 1
-            dW, db = agent.actor.backward(cache, 2.0 * err / len(mb))
+            dW, db = agent.actor.backward(cache, dmean)
             t += 1
             _adam(params, _grads(agent.actor, dW, db), m, v, t, lr_actor)
         mse = tot / max(1, nb)
@@ -330,16 +338,16 @@ def fit_policy(agent, obs, cobs, act, ret, epochs=80, batch=128, lr_actor=1.5e-3
             best_mse = sel
             best_snap = ([w.copy() for w in agent.actor.W], [b.copy() for b in agent.actor.b])
         if ep % 20 == 0 or ep == epochs - 1:
-            print('[%s actor] epoch %3d mse %.4f%s' % (
-                tag, ep, mse, ('  val %.4f' % sel) if use_val else ''), flush=True)
+            print('[%s actor] epoch %3d huber %.4f%s' % (
+                tag, ep, mse, ('  val_mse %.4f' % sel) if use_val else ''), flush=True)
     for w, s in zip(agent.actor.W, best_snap[0]):
         w[:] = s
     for b, s in zip(agent.actor.b, best_snap[1]):
         b[:] = s
-    print('[%s actor] best %s mse %.4f' % (tag, 'val' if use_val else 'train', best_mse), flush=True)
+    print('[%s actor] best %s loss %.4f' % (tag, 'val' if use_val else 'train', best_mse), flush=True)
     # critic (on critic obs with GT features)
     mask = np.isfinite(ret)
-    oc, rc = cobs[mask], ret[mask]
+    oc, rc = ncobs[mask], ret[mask]
     if len(oc) >= 8:
         params = []
         for i in range(len(agent.critic.W)):
@@ -932,34 +940,36 @@ def ppo_rollout(env, agent, episodes, seed0, curriculum, max_steps, rng, live=No
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--out-dir', type=str, default='')
-    ap.add_argument('--curriculum', type=int, default=2)
-    ap.add_argument('--max-steps', type=int, default=1600,
-                    help='6 objects need >=1600 steps at curriculum 2 (2 -> 1600, 1 -> ~900, 0 -> ~300)')
+    ap.add_argument('--curriculum', type=int, default=TRAIN_CURRICULUM)
+    ap.add_argument('--max-steps', type=int, default=TRAIN_MAX_STEPS,
+                    help='anti-collapse default: c0 / 400 steps (c1 -> ~900, c2 -> 1600)')
     ap.add_argument('--perception-every', type=int, default=6)
     ap.add_argument('--pure-rl', action='store_true',
                     help='skip BC/DAgger demos entirely: train PPO from scratch with the curriculum')
-    ap.add_argument('--bc-episodes', type=int, default=10)
+    ap.add_argument('--bc-episodes', type=int, default=TRAIN_BC_EPISODES)
     ap.add_argument('--bc-epochs', type=int, default=80)
     ap.add_argument('--bc-min-success', type=int, default=0,
                     help='keep collecting expert episodes (up to --bc-max-episodes) until this many succeeded')
     ap.add_argument('--bc-max-episodes', type=int, default=0,
                     help='safety cap for demo collection (0 = max(bc_episodes, 3*bc_episodes))')
-    ap.add_argument('--dagger-iters', type=int, default=2)
-    ap.add_argument('--dagger-episodes', type=int, default=6)
+    ap.add_argument('--dagger-iters', type=int, default=DAGGER_ITERS)
+    ap.add_argument('--dagger-episodes', type=int, default=DAGGER_EPISODES)
     ap.add_argument('--dagger-min-success', type=int, default=0)
-    ap.add_argument('--dagger-eval-episodes', type=int, default=3,
-                    help='closed-loop episodes used to accept/reject each DAgger round (T-06)')
-    ap.add_argument('--updates', type=int, default=20)
+    ap.add_argument('--dagger-eval-episodes', type=int, default=DAGGER_EVAL_EPISODES,
+                    help='fixed-seed closed-loop episodes for DAgger selection (anti-collapse: 20)')
+    ap.add_argument('--updates', type=int, default=TRAIN_UPDATES)
     ap.add_argument('--episodes-per-update', type=int, default=12)
     ap.add_argument('--eval-every', type=int, default=2)
     ap.add_argument('--eval-episodes', type=int, default=3)
-    ap.add_argument('--kl-ref', type=float, default=0.5,
+    ap.add_argument('--kl-ref', type=float, default=KL_REF_BETA,
                     help='PPO KL penalty weight toward the BC/DAgger reference policy (0 disables)')
+    ap.add_argument('--ppo-min-grasp', type=float, default=PPO_MIN_GRASP_RATE,
+                    help='skip PPO when BC/DAgger closed-loop grasp rate is below this (0 disables)')
     ap.add_argument('--hidden', type=int, default=128)
     ap.add_argument('--lr', type=float, default=1.5e-4)
     ap.add_argument('--gamma', type=float, default=0.997)
     ap.add_argument('--lam', type=float, default=0.95)
-    ap.add_argument('--log-std-init', type=float, default=-0.9)
+    ap.add_argument('--log-std-init', type=float, default=LOG_STD_INIT)
     ap.add_argument('--seed', type=int, default=0)
     ap.add_argument('--no-gui', action='store_true')
     ap.add_argument('--no-monitor', action='store_true')
@@ -1008,7 +1018,8 @@ def main():
     mf = open(metrics_path, 'w', newline='', encoding='utf-8')
     mw = csv.writer(mf)
     mw.writerow(['stage', 'iter', 'episodes', 'success_rate', 'return_mean', 'phi_mean', 'steps_mean',
-                 'grasp_rate', 'lift_rate', 'orient_rate', 'force_mean', 'time_s'])
+                 'grasp_rate', 'lift_rate', 'orient_rate', 'force_mean', 'time_s',
+                 'placed_mean', 'action_std', 'kl', 'kl_ref', 'rollback'])
 
     def _summary(stats):
         n = max(1, len(stats))
@@ -1019,7 +1030,18 @@ def main():
                 float(np.mean([s['steps'] or 0 for s in stats])),
                 sum(1 for m in ms if 'grasp' in m) / n,
                 sum(1 for m in ms if 'lift' in m) / n,
-                sum(1 for m in ms if 'orient' in m) / n)
+                sum(1 for m in ms if 'orient' in m) / n,
+                float(np.mean([len(s.get('placed') or []) for s in stats])))
+
+    def _write_metrics(stage, it, stats, time_s, force_mean=0.0, action_std=0.0, kl=0.0,
+                       kl_ref=0.0, rollback=0):
+        sr, rm, pm, sm, gr, lr_, orr, plm = _summary(stats)
+        mw.writerow([stage, it, len(stats), round(sr, 3), round(rm, 2), round(pm, 3), round(sm, 1),
+                     round(gr, 3), round(lr_, 3), round(orr, 3), round(force_mean, 2),
+                     round(time_s, 1), round(plm, 2), round(float(action_std), 4),
+                     round(float(kl), 5), round(float(kl_ref), 5), int(rollback)])
+        mf.flush()
+        return sr, rm, pm, sm, gr, lr_, orr, plm
 
     t_start = time.time()
     if args.resume and os.path.isfile(args.resume):
@@ -1043,32 +1065,40 @@ def main():
         ret = np.asarray(demos['ret'], dtype=float)
         np.savez(os.path.join(out_dir, 'bc_data.npz'), obs=obs, cobs=cobs, act=act, ret=ret)
         live.stage = 'BC fit'
+        # anti-collapse: fit frozen obs normalization on BC demos (shared by train/workers/eval)
+        agent.set_obs_norm(obs, cobs)
+        print('[bc] obs norm fitted: mean/std over %d transitions (frozen)' % len(obs), flush=True)
         fit_policy(agent, obs, cobs, act, ret, epochs=args.bc_epochs, seed=args.seed, tag='bc')
         agent.save(os.path.join(out_dir, 'ckpt_bc.npz'))
-        sr, rm, pm, sm, gr, lr_, orr = _summary(demos['stats'])
-        mw.writerow(['bc', 0, len(demos['stats']), round(sr, 3), round(rm, 2), round(pm, 3), round(sm, 1),
-                     round(gr, 3), round(lr_, 3), round(orr, 3), 0.0, round(time.time() - t_start, 1)])
-        mf.flush()
-        # ---------------- DAgger (closed-loop model selection, T-06) ----------------
+        _write_metrics('bc', 0, demos['stats'], time.time() - t_start,
+                       action_std=float(np.mean(np.exp(agent.log_std))))
+        # ---------------- DAgger (anti-collapse: 8 iters, policy_prob 0.2->0.8, fixed 20-seed selection) ----------------
         def _quick_eval(seed0):
             _, _, _, _, _, _, st = ppo_rollout(env, agent, max(1, args.dagger_eval_episodes), seed0,
                                                args.curriculum, args.max_steps,
                                                np.random.default_rng(args.seed + 321), live=live,
                                                deterministic=True)
-            sr, rm, pm, sm, gr, lr_, orr = _summary(st)
-            return (sr, rm), (sr, rm, pm, sm, gr, lr_, orr)
+            sr, rm, pm, sm, gr, lr_, orr, plm = _summary(st)
+            return dagger_score_key(sr, plm, gr, pm, rm), (sr, rm, pm, sm, gr, lr_, orr, plm), st
 
-        best_score = (-1.0, -1e9)
+        best_score = (-1.0, -1.0, -1.0, -1e9, -1e9)
         w_best = agent.get_weights()
+        last_ev = None
+        best_st = None
         if args.dagger_eval_episodes > 0:
-            best_score, ev = _quick_eval(70000 + args.seed * 10)
-            print('[dagger] BC policy closed-loop eval succ=%.2f ret=%.1f phi=%.2f' % (
-                ev[0], ev[1], ev[2]), flush=True)
+            best_score, ev, est = _quick_eval(70000 + args.seed * 10)
+            last_ev, best_st = ev, est
+            print('[dagger] BC policy closed-loop eval (n=%d) succ=%.2f placed=%.2f grasp=%.2f '
+                  'phi=%.2f ret=%.1f' % (args.dagger_eval_episodes, ev[0], ev[7], ev[4], ev[2], ev[1]),
+                  flush=True)
+            _write_metrics('eval_bc', 0, est, time.time() - t_start,
+                           action_std=float(np.mean(np.exp(agent.log_std))))
         for it in range(args.dagger_iters):
             live.stage = 'DAgger %d' % (it + 1)
             t0 = time.time()
+            pprob = dagger_policy_prob(it, args.dagger_iters)
             d2 = collect_demos(env, expert, args.dagger_episodes, seed0=5000 + it * 1000 + args.seed * 100,
-                               curriculum=args.curriculum, noise=0.03, agent=agent, policy_prob=0.4,
+                               curriculum=args.curriculum, noise=0.03, agent=agent, policy_prob=pprob,
                                max_steps=args.max_steps, min_success=args.dagger_min_success,
                                max_episodes=args.bc_max_episodes, live=live, pool=pool)
             obs = np.concatenate([obs, np.asarray(d2['obs'], dtype=float)], axis=0)
@@ -1076,21 +1106,24 @@ def main():
             act = np.concatenate([act, np.asarray(d2['act'], dtype=float)], axis=0)
             ret = np.concatenate([ret, np.asarray(d2['ret'], dtype=float)], axis=0)
             n2 = sum(1 for s in d2['stats'] if s['success'])
-            print('[dagger %d] %d/%d successful, dataset %d, %.0fs' % (
-                it + 1, n2, len(d2['stats']), len(obs), time.time() - t0), flush=True)
+            print('[dagger %d] policy_prob=%.2f %d/%d successful, dataset %d, %.0fs' % (
+                it + 1, pprob, n2, len(d2['stats']), len(obs), time.time() - t0), flush=True)
             # T-06: fit on the combined dataset without open-loop MSE snapshot selection
             # (MSE on clean BC demos kept selecting the most BC-like snapshot and rejected the
             # corrective behaviour DAgger is meant to add); closed-loop eval decides below.
             fit_policy(agent, obs, cobs, act, ret, epochs=max(20, args.bc_epochs // 2),
                        lr_actor=4e-4, lr_critic=4e-4, seed=args.seed + it + 1, tag='dagger%d' % (it + 1))
             if args.dagger_eval_episodes > 0:
-                score, ev = _quick_eval(70000 + it * 10 + args.seed * 10)
-                print('[dagger %d] closed-loop eval succ=%.2f ret=%.1f phi=%.2f '
-                      '(best succ=%.2f ret=%.1f)' % (it + 1, ev[0], ev[1], ev[2],
-                                                     best_score[0], best_score[1]), flush=True)
+                score, ev, est = _quick_eval(70000 + args.seed * 10)
+                last_ev, best_st = ev, est
+                print('[dagger %d] closed-loop eval (n=%d) succ=%.2f placed=%.2f grasp=%.2f phi=%.2f '
+                      'ret=%.1f (best placed=%.2f succ=%.2f grasp=%.2f)' % (
+                          it + 1, args.dagger_eval_episodes, ev[0], ev[7], ev[4], ev[2], ev[1],
+                          best_score[0], best_score[1], best_score[2]), flush=True)
                 if score > best_score:
                     best_score = score
                     w_best = agent.get_weights()
+                    best_st = est
                     print('[dagger %d] accepted (new best)' % (it + 1), flush=True)
                 else:
                     agent.set_weights(w_best)
@@ -1098,20 +1131,26 @@ def main():
             else:
                 w_best = agent.get_weights()
             agent.save(os.path.join(out_dir, 'ckpt_dagger_%d.npz' % (it + 1)))
-            sr, rm, pm, sm, gr, lr_, orr = _summary(d2['stats'])
-            mw.writerow(['dagger', it + 1, len(d2['stats']), round(sr, 3), round(rm, 2), round(pm, 3),
-                         round(sm, 1), round(gr, 3), round(lr_, 3), round(orr, 3), 0.0,
-                         round(time.time() - t_start, 1)])
-            mf.flush()
+            _write_metrics('dagger', it + 1, d2['stats'], time.time() - t_start,
+                           action_std=float(np.mean(np.exp(agent.log_std))))
         np.savez(os.path.join(out_dir, 'bc_data_all.npz'), obs=obs, cobs=cobs, act=act, ret=ret)
-        # initial eval of the BC policy
-        rng = np.random.default_rng(args.seed + 123)
-        _, _, _, _, _, _, st = ppo_rollout(env, agent, args.eval_episodes, 90000 + args.seed * 10,
-                                           args.curriculum, args.max_steps, rng, live=live, deterministic=True)
-        sr, rm, pm, sm, gr, lr_, orr = _summary(st)
-        mw.writerow(['eval_bc', 0, len(st), round(sr, 3), round(rm, 2), round(pm, 3), round(sm, 1),
-                     round(gr, 3), round(lr_, 3), round(orr, 3), 0.0, round(time.time() - t_start, 1)])
-        mf.flush()
+        # anti-collapse gate: do not let PPO refine a policy that never grasps in closed loop
+        if args.ppo_min_grasp > 0.0 and last_ev is not None and not should_run_ppo(last_ev[4], args.ppo_min_grasp):
+            print('[ppo] SKIPPED by anti-collapse gate: closed-loop grasp rate %.2f < %.2f '
+                  '(BC/DAgger checkpoints kept)' % (last_ev[4], args.ppo_min_grasp), flush=True)
+            agent.save(os.path.join(out_dir, 'ckpt_ppo_latest.npz'))
+            mf.close(); live.close(); stop_workers(pool)
+            if gpu_worker is not None:
+                try:
+                    gpu_worker.kill()
+                except Exception:
+                    pass
+            env.close()
+            print('[run] done (PPO skipped) -> %s' % out_dir, flush=True)
+            return
+        if best_st is not None and args.dagger_eval_episodes > 0:
+            _write_metrics('eval_bc', 0, best_st, time.time() - t_start,
+                           action_std=float(np.mean(np.exp(agent.log_std))))
 
     # ---------------- PPO ----------------
     # T-06: anchor PPO to the BC/DAgger policy with a KL penalty; pure-RL from scratch has no anchor
@@ -1128,32 +1167,36 @@ def main():
             env, agent, args.episodes_per_update, 20000 + u * 100 + args.seed * 1000, args.curriculum,
             args.max_steps, rng, live=live, live_curve_out=live_curve, pool=pool)
         up = agent.update(obs, act, logp, adv, ret, critic_obs=cobs)
-        sr, rm, pm, sm, gr, lr_, orr = _summary(st)
         force_mean = float(np.mean([float(s.get('force', 0.0)) for s in st])) if st else 0.0
-        mw.writerow(['ppo', u, len(st), round(sr, 3), round(rm, 2), round(pm, 3), round(sm, 1),
-                     round(gr, 3), round(lr_, 3), round(orr, 3), round(force_mean, 2),
-                     round(time.time() - t_start, 1)])
-        mf.flush()
-        print('[ppo %3d] n=%d succ=%.2f ret=%.1f phi=%.2f steps=%.0f grasp=%.2f lift=%.2f orient=%.2f '
-              '| pg=%.4f v=%.2f kl=%.4f kl_ref=%.4f ent=%.2f | %.0fs' % (
-                  u, len(st), sr, rm, pm, sm, gr, lr_, orr, up['pg_loss'], up['v_loss'], up['kl'],
-                  up.get('kl_ref', 0.0), up['entropy'], time.time() - t0), flush=True)
+        a_std = float(np.mean(np.exp(agent.log_std)))
+        sr, rm, pm, sm, gr, lr_, orr, plm = _write_metrics(
+            'ppo', u, st, time.time() - t_start, force_mean=force_mean, action_std=a_std,
+            kl=up.get('kl_after', up['kl']), kl_ref=up.get('kl_ref', 0.0),
+            rollback=int(up.get('rollback', 0)))
+        if up.get('rollback', 0.0) > 0.5:
+            print('[ppo %3d] ROLLBACK: kl_after=%.4f > %.2f -> update discarded' % (
+                u, up.get('kl_after', 0.0), agent.kl_rollback), flush=True)
+        print('[ppo %3d] n=%d succ=%.2f placed=%.2f ret=%.1f phi=%.2f steps=%.0f grasp=%.2f lift=%.2f '
+              'orient=%.2f | pg=%.4f v=%.2f kl=%.4f kl_after=%.4f kl_ref=%.4f ent=%.2f std=%.3f rb=%d | %.0fs' % (
+                  u, len(st), sr, plm, rm, pm, sm, gr, lr_, orr, up['pg_loss'], up['v_loss'], up['kl'],
+                  up.get('kl_after', 0.0), up.get('kl_ref', 0.0), up['entropy'], up.get('std', a_std),
+                  int(up.get('rollback', 0)), time.time() - t0), flush=True)
         agent.save(os.path.join(out_dir, 'ckpt_ppo_latest.npz'))
         if args.eval_every > 0 and u % args.eval_every == 0:
             _, _, _, _, _, _, est = ppo_rollout(env, agent, args.eval_episodes, 90000 + args.seed * 10,
                                                 args.curriculum, args.max_steps, rng, live=live,
                                                 deterministic=True)
-            esr, erm, epm, esm, egr, elr, eor = _summary(est)
-            mw.writerow(['eval', u, len(est), round(esr, 3), round(erm, 2), round(epm, 3), round(esm, 1),
-                         round(egr, 3), round(elr, 3), round(eor, 3), 0.0, round(time.time() - t_start, 1)])
-            mf.flush()
-            print('[eval %3d] succ=%.2f ret=%.1f phi=%.2f steps=%.0f grasp=%.2f lift=%.2f orient=%.2f' % (
-                u, esr, erm, epm, esm, egr, elr, eor), flush=True)
-            if best_eval is None or (esr, erm) > best_eval:
-                best_eval = (esr, erm)
+            esr, erm, epm, esm, egr, elr, eor, eplm = _write_metrics(
+                'eval', u, est, time.time() - t_start, action_std=a_std)
+            print('[eval %3d] succ=%.2f placed=%.2f ret=%.1f phi=%.2f steps=%.0f grasp=%.2f lift=%.2f '
+                  'orient=%.2f' % (u, esr, eplm, erm, epm, esm, egr, elr, eor), flush=True)
+            # T-06b/anti-collapse: rank by success -> placed -> grasp -> lift -> orient -> phi -> return
+            key = (esr, eplm, egr, elr, eor, epm, erm)
+            if best_eval is None or key > best_eval:
+                best_eval = key
                 agent.save(os.path.join(out_dir, 'ckpt_ppo_best.npz'))
-                print('[eval %3d] new best (succ=%.2f ret=%.1f) -> ckpt_ppo_best.npz' % (u, esr, erm),
-                      flush=True)
+                print('[eval %3d] new best (succ=%.2f placed=%.2f grasp=%.2f lift=%.2f phi=%.2f ret=%.1f) '
+                      '-> ckpt_ppo_best.npz' % (u, esr, eplm, egr, elr, epm, erm), flush=True)
         live.draw(live_curve)
     mf.close()
     live.close()

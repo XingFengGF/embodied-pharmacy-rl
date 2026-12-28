@@ -1,8 +1,8 @@
 # Embodied Pharmacy — 双臂药房药品取放与收纳（项目原样公开版）
 
 > 本仓库是项目的**原样公开版**：代码、文档、配置、协作脚本与数据采集脚本均按项目现状直接发布，未对路径、内网地址、机器名或机器用户名做逐字替换。
-> 仅剔除了两个含真实访问令牌的本地凭据文件（`.switchboard/local.json`、`.claude/settings.local.json`），详见文末说明。
-> 模型权重、采集数据集、3D 资产与训练日志未包含在仓库中（体积原因），但相关脚本与配置全量保留。
+> 仅剔除了含真实访问令牌的本地凭据文件，详见文末说明。
+> 模型权重、采集数据集与 3D 模型资产未包含在仓库中（体积原因）；防塌缩改造的完整文本运行产物（`config.json` / `metrics.csv` / `console.log` / held-out 逐局 `eval.csv` 与汇总）已随仓库公开。
 
 ---
 
@@ -16,7 +16,7 @@
 - **视觉链路**：双腕 RGB 640×480 + raycast 深度 64×48（4 通道 `[z, X, Y, Z]` 世界命中点）→ YOLO 检测（GPU worker）→ bbox 内点云反投影 → 已知形状拟合（中心 / up / front）→ 双相机融合物体地图 → 显式基座系三维坐标 + 6×8 深度栅格 + 关节/夹爪状态 + 上步动作 → **254 维 actor 观测**
 - **动作空间**：14 维（双臂末端增量 + 夹爪控制）；非对称 actor-critic，**critic 额外消费 34 维 GT 状态**（训练期可用，actor 严格不可见）
 - **训练流水线**：专家脚本 → BC 热启 → DAgger → PPO（也做过纯 RL 从零起步的对照 run22/run23）
-- **算力约束**：单卡 RTX 5060 8 GB / 16 GB RAM；5 个仿真 worker + YOLO GPU worker 约占用 6.3 GB 显存。MotrixSim 1.0.0 的 GPU 物理后端在该卡（sm_120 / Windows）会因 Warp AOT preload 触发 access violation，因此**物理仿真固定 CPU，GPU 仅用于渲染与 YOLO 推理**。
+- **算力约束**：单卡 RTX 5060 8 GB / 16 GB RAM；5 个仿真 worker + YOLO GPU worker 约占用 6.5 GB 显存。MotrixSim 1.0.0 的 GPU 物理后端在该卡（sm_120 / Windows）会因 Warp AOT preload 触发 access violation，因此**物理仿真固定 CPU，GPU 仅用于渲染与 YOLO 推理**。
 
 项目最初的实施规范假设「YOLO 只输出 2D 框送入 PPO、PPO 直接与仿真交互」，后续审计（见 `01_文档/SPRINT0_AUDIT_20261227.md`）证实真实链路已经是 RGB-D 三维目标定位 + 专家/BC/DAgger/PPO 混合流水线，因此本仓库以**代码现状**为准，并保留审计与方案演进记录。
 
@@ -62,14 +62,26 @@ T-02 独立评估（run23 PPO checkpoint，报告见 `01_文档/03_评估报告_
 6. **评估口径 bug（已修）**：`eval_clutter.py` 默认 `--seed-base` 原为 90000，与训练内 eval 种子重叠，已改为 950000 与 `eval_clutter_policy.py` 统一。
 7. **数据/算力与工程约束**：GPU 物理后端不可用、8 GB 显存限制大模型；同一时刻只能一台机器占用 GPU 训练；训练与评估必须在 SSD 本地 clone 上运行，避免在网络共享盘上做大量小文件读写。
 
-### 3.3 已实施的修复与待验证结论
+### 3.3 防塌缩改造与最新结果（T-22，run_20261228_144044）
 
-`01_文档/07_JEPA与MPC引入评估_T06后续.md` 与 `01_文档/08_T12_修复后闭环验收与对照口径.md` 记录了最新状态：
+完整说明见 `01_文档/09_防塌缩改造与回传清单.md` 与 `01_文档/10_防塌缩改造回传结果.md`；核心代码为 `03_matrix_pharmacy/scripts/anti_collapse_cfg.py`、`test_anti_collapse.py` 及改造后的 `clutter_env.py` / `ppo_numpy.py` / `train_clutter_rl.py`。
 
-- **奖励重塑**：`phi1` 0.25→0.60 m、`phi2` 接触门限 0.07→0.12 m；`R_PATH` 0.6→0.08/m、`R_NO_GRASP` 0.05→0.20、`GRASP_GRACE_STEPS` 150→60、`R_TIME` 0.03→0.01；过力惩罚改为连续比例。
-- **DAgger 闭环选模**：每轮后在闭环确定性评估上按 `(success_rate, return)` 决定接受/回滚，不再用开环 MSE 选快照。
-- **PPO 稳定化**：`ent_coef` → 0.01、`log_std` 下界 clamp 到 −0.7（σ ≥ 0.50）、BC/DAgger 后启用 `β·KL(π‖π_ref)` 锚定（默认 β=0.5），日志新增 `kl_ref`。
-- **当前待办**：新训练 `run_20261228_111307`（c0 / 400 步）及同口径 100 局 held-out 评估尚待在具备仿真/GPU 的主机上完成。**Phase A 门槛**：c0 成功率 ≥ 30%，或至少抓取/抬起率显著非零且 φ 明显上升；否则继续调奖励与探索，暂不进入 JEPA 阶段。
+**改造内容**：探索噪声 `std` 从 ≥0.50 降到 0.04–0.20（约 0.10，夹爪更低）；BC 数据拟合 mean/std 后冻结存入 checkpoint、训练/worker/评估共用；BC 损失改加权 Huber（位置 2 / 旋转 1 / 夹爪 4）；DAgger 默认 8 轮×12 局、policy 比例 0.2→0.8、选模改固定种子 20 局按 placed/success/grasp 排序；奖励尺度 place 120→10、`K_PHI` 20→5、`R_NO_GRASP` 0.20→0.03；PPO KL>0.02 提前停、>0.08 整次回滚；BC/DAgger 闭环抓取率 <20% 自动跳过 PPO；`metrics.csv` 新增 placed/std/KL/rollback。合成自检 `test_anti_collapse.py` 35 项全过。
+
+**训练与 held-out 实测（c0 / 400 步 / 60 次 PPO 更新 / 5.19 h）**：
+
+| 阶段 / 评估 | 成功 | 抓取 | 抬起 | 定向 | 放置 | φ | return |
+|---|---|---|---|---|---|---|---|
+| BC 闭环（20 局） | 0 | 0.60 | 0.00 | 0.00 | 0.00 | 0.368 | −28.0 |
+| DAgger 5（最终 best，20 局） | 0 | 0.65 | 0.30–0.35 | 0.30–0.35 | 0.10 | 0.45 | −20.1 |
+| PPO 60 次更新 rollout | 0 | 0.31（0.00–0.58，后期 0.00–0.08） | 0.01 | — | 0.004 | 0.37→0.13 | −36.2 |
+| **held-out 100 局 · 感知开** | **0/100** [0, 3.7%] | **76%** | 6% | 5% | 1% | — | — |
+| **held-out 100 局 · 感知关** | **0/100** [0, 3.7%] | 0% | 0% | 0% | 0% | — | — |
+| 专家上限 · 感知开 | **100/100** [96.3, 100%] | 100% | 100% | 100% | 100% | — | — |
+
+- 失败分类（感知开）：`timeout_no_grasp` 20、`timeout_grasp_no_lift` 39、`timeout_no_place` 3、`timeout_partial_place` 1、`crush` 35、`fell` 2、`drop` 4、`disturb` 0；感知关 100/100 为 `timeout_no_grasp`。
+- **当前瓶颈**：防塌缩改造把抓取率从 0 提到 76%，但 PPO 阶段 60 次更新中 **33 次 rollback**，`kl_ref` 从 0.02 单调涨到 **1.41**（β=0.1 锚点太弱），策略持续漂离 BC/DAgger；同时策略学会闭爪却没学会力控（峰值力均值 276 N / 最大 4207 N，专家仅 10.9 N，导致 35% `crush`）与抬升（39% `timeout_grasp_no_lift`）。
+- **下一轮只调一组变量**：先把 KL 锚 β 从 0.1 提到 0.5–1.0，其次把 lr 从 1.5e-4 降到 3e-5~5e-5 并统一 rollback 判定与日志 KL 口径；目标是在 c0 先拿到非零成功率，再进入 JEPA/MPC 阶段。
 
 ---
 
@@ -79,7 +91,8 @@ T-02 独立评估（run23 PPO checkpoint，报告见 `01_文档/03_评估报告_
 README.md                              本文件（背景 / 目标 / 问题 / 说明）
 00_README_迁移说明.md                   迁移与目录说明
 AGENTS.md, CLAUDE.md                    协作 agent 说明
-01_文档/                                设计、Sprint 0 审计、环境配置、接入指南、T-02/T-03/T-04/T-06/T-12 报告与方案
+01_文档/                                设计、Sprint 0 审计、环境配置、接入指南、
+                                        03/04/06/07/08/09/10 各阶段评估与回传报告
 03_matrix_pharmacy/
   README.md, CREDITS.md                 场景说明与素材来源
   mjcf/                                 MJCF/XML 场景定义（含 pharmacy_clutter、G1 场景）
@@ -87,11 +100,17 @@ AGENTS.md, CLAUDE.md                    协作 agent 说明
     clutter_env.py                      50 Hz 双臂杂乱抓取环境、观测/奖励/事件
     clutter_expert.py                   专家策略
     perception_yolo.py                  双腕 RGB-D + YOLO + 深度反投影 + 形状拟合 + 融合
-    ppo_numpy.py                        NumPy PPO（含 log_std 下界与 KL 锚）
+    ppo_numpy.py                        NumPy PPO（含 KL 锚与 rollback 保护）
+    anti_collapse_cfg.py, test_anti_collapse.py
+                                        防塌缩参数集中配置与 35 项合成自检
     train_clutter_rl.py                 BC / DAgger / PPO 主训练流水线
     rl_workers.py, yolo_gpu_worker.py   并行 worker 与 GPU 推理 worker
-    eval_clutter.py, eval_clutter_policy.py, eval_perception_accuracy.py
-                                        100 局 held-out 评估、策略评估、感知精度评估
+    eval_clutter.py, eval_clutter_policy.py, eval_perception_accuracy.py, eval_metrics.py
+                                        100 局 held-out、策略评估、感知精度评估与统一口径统计
+    diag_policy_rollout.py, traj_recorder.py, jepa_latent_mvp.py
+                                        轨迹诊断、Phase B/C 轨迹记录与 latent dynamics MVP
+  logs/                                 防塌缩 run_20261228_144044_anti_collapse 文本产物
+    （config.json / metrics.csv / console.log）与三份 held-out eval.csv / eval_summary.json / .log
 04_medicine_yolo/
   README.md, requirements.txt           视觉模块说明与依赖
   configs/                              数据与训练配置（含 160 张隔离集 data_clutter_holdout.yaml）
@@ -110,17 +129,18 @@ AGENTS.md, CLAUDE.md                    协作 agent 说明
 - 仿真环境：Python + `numpy / scipy / mujoco / motrixsim 1.0.0 / onnxruntime (CPU) / PIL / matplotlib`
 - YOLO 环境：Python + `torch (CUDA) / ultralytics / onnxruntime-gpu`（见 `04_medicine_yolo/requirements.txt`）
 - 物理后端固定 CPU；GPU 只承担 YOLO 推理与渲染。为避免显存争抢，YOLO GPU worker 通常与训练进程分离启动（见 `train_clutter_rl.py` 的 `--yolo-py` / `YOLO_PY` / `YOLO_VENV` 配置）。
-- 本仓库**不含**预训练权重、采集数据集与 3D 模型资产，无法直接开箱训练；可按场景/配置说明自行准备数据与资产，或直接阅读代码与评估报告了解实现与问题定位。
+- 本仓库**不含**预训练权重、采集数据集与 3D 模型资产，无法直接开箱训练；可按场景/配置说明自行准备数据与资产，或直接阅读代码、运行文本日志与评估报告了解实现和问题定位。
 
 ---
 
 ## 6. 剔除内容说明
 
-为保证协作凭据不泄露，仅剔除了两个含真实令牌的本地凭据文件：
+为保证协作凭据不泄露，仅剔除了含真实令牌的本地凭据文件：
 
 - `.switchboard/local.json`（含 `cloneToken` / `machineToken`）
 - `.claude/settings.local.json`（含 `SWITCHBOARD_CLONE_TOKEN`）
+- `07_switchboard/HUB_INFO.md`（含 Hub 加入密钥）
 
-其余所有文件（含 `.switchboard/config.json`、`hook.mjs`、IDE 与 MCP 配置、环境配置与接入指南、协作说明）均按原样保留；这些配置中的鉴权字段均使用环境变量占位符，不含真实密钥。
+其余所有文件（含 `.switchboard/config.json`、`hook.mjs`、IDE 与 MCP 配置、环境配置与接入指南、协作说明）均按原样保留；这些配置中的鉴权字段均使用环境变量占位符，不含真实密钥。模型权重（`.npz` / `.pt` / `.torchscript` / `.onnx`）、采集数据集与其余历史训练日志因体积原因未上传；`03_matrix_pharmacy/logs/` 下仅公开了防塌缩这一轮的文本指标与逐局评估结果。
 
 > 本仓库用于技术交流与问题讨论，未附加开源许可证；未经作者许可请勿商用或再分发。若你希望复现实验或讨论上述瓶颈，欢迎通过 GitHub Issue 交流。
