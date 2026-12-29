@@ -37,8 +37,11 @@ from clutter_env import ClutterEnv, ACT_DIM, OBS_DIM, CRITIC_OBS_DIM
 from clutter_expert import ClutterExpert
 from ppo_numpy import PPOAgent
 from anti_collapse_cfg import (BC_WEIGHTS, DAGGER_EPISODES, DAGGER_EVAL_EPISODES, DAGGER_ITERS,
-                               KL_REF_BETA, LOG_STD_INIT, PPO_MIN_GRASP_RATE, TRAIN_BC_EPISODES,
-                               TRAIN_CURRICULUM, TRAIN_MAX_STEPS, TRAIN_UPDATES, dagger_policy_prob,
+                               KL_REF_BETA, LOG_STD_INIT, PPO_EVAL_EPISODES, PPO_EVAL_EVERY,
+                               PPO_EVAL_SEED0, PPO_LR, PPO_MIN_GRASP_RATE, PPO_PATIENCE_EVALS,
+                               TRAIN_BC_EPISODES, TRAIN_BC_EPOCHS, TRAIN_CURRICULUM,
+                               TRAIN_EPISODES_PER_UPDATE, TRAIN_HIDDEN, TRAIN_MAX_STEPS,
+                               TRAIN_UPDATES, dagger_policy_prob,
                                dagger_score_key, should_run_ppo, weighted_huber_loss_and_grad)
 
 GAMMA_BC = 0.99
@@ -324,7 +327,9 @@ def fit_policy(agent, obs, cobs, act, ret, epochs=80, batch=128, lr_actor=1.5e-3
         tot, nb = 0.0, 0
         for s in range(0, n, batch):
             mb = perm[s:s + batch]
-            mean, cache = agent.actor.forward(nobs[mb])
+            # round 3: small normalized-obs noise so the policy tolerates perception jitter
+            noisy = nobs[mb] + rng.normal(0.0, 0.02, size=nobs[mb].shape)
+            mean, cache = agent.actor.forward(noisy)
             # anti-collapse: weighted Huber (pos 2, rot 1, gripper 4) instead of plain MSE
             loss, dmean = weighted_huber_loss_and_grad(mean, act[mb], BC_WEIGHTS)
             tot += loss
@@ -947,7 +952,7 @@ def main():
     ap.add_argument('--pure-rl', action='store_true',
                     help='skip BC/DAgger demos entirely: train PPO from scratch with the curriculum')
     ap.add_argument('--bc-episodes', type=int, default=TRAIN_BC_EPISODES)
-    ap.add_argument('--bc-epochs', type=int, default=80)
+    ap.add_argument('--bc-epochs', type=int, default=TRAIN_BC_EPOCHS)
     ap.add_argument('--bc-min-success', type=int, default=0,
                     help='keep collecting expert episodes (up to --bc-max-episodes) until this many succeeded')
     ap.add_argument('--bc-max-episodes', type=int, default=0,
@@ -958,16 +963,19 @@ def main():
     ap.add_argument('--dagger-eval-episodes', type=int, default=DAGGER_EVAL_EPISODES,
                     help='fixed-seed closed-loop episodes for DAgger selection (anti-collapse: 20)')
     ap.add_argument('--updates', type=int, default=TRAIN_UPDATES)
-    ap.add_argument('--episodes-per-update', type=int, default=12)
-    ap.add_argument('--eval-every', type=int, default=2)
-    ap.add_argument('--eval-episodes', type=int, default=3)
+    ap.add_argument('--episodes-per-update', type=int, default=TRAIN_EPISODES_PER_UPDATE)
+    ap.add_argument('--eval-every', type=int, default=PPO_EVAL_EVERY)
+    ap.add_argument('--eval-episodes', type=int, default=PPO_EVAL_EPISODES,
+                    help='round 2: 20 fixed-seed episodes for PPO selection (was 3, too noisy)')
     ap.add_argument('--kl-ref', type=float, default=KL_REF_BETA,
                     help='PPO KL penalty weight toward the BC/DAgger reference policy (0 disables)')
     ap.add_argument('--ppo-min-grasp', type=float, default=PPO_MIN_GRASP_RATE,
                     help='skip PPO when BC/DAgger closed-loop grasp rate is below this (0 disables)')
-    ap.add_argument('--hidden', type=int, default=128)
-    ap.add_argument('--lr', type=float, default=1.5e-4)
-    ap.add_argument('--gamma', type=float, default=0.997)
+    ap.add_argument('--hidden', type=int, default=TRAIN_HIDDEN,
+                    help='round 3: 256 (eval of new checkpoints needs --hidden 256)')
+    ap.add_argument('--lr', type=float, default=PPO_LR,
+                    help='round 2: 4e-5 (T-22 at 1.5e-4 rolled back 33/60 updates)')
+    ap.add_argument('--gamma', type=float, default=0.995)
     ap.add_argument('--lam', type=float, default=0.95)
     ap.add_argument('--log-std-init', type=float, default=LOG_STD_INIT)
     ap.add_argument('--seed', type=int, default=0)
@@ -981,6 +989,8 @@ def main():
                     help='parallel env processes: 1 main env (live view) + N-1 background workers '
                          '(RAM/VRAM bound: ~1.7 GB RAM + ~0.9 GB VRAM per env -> 5-6 max on 16 GB)')
     ap.add_argument('--resume', type=str, default='')
+    ap.add_argument('--no-force-shield', action='store_true',
+                    help='disable the round-2 controller-layer force shield (ablation only)')
     args = ap.parse_args()
 
     stamp = datetime.now().strftime('%Y%m%d_%H%M%S')
@@ -996,7 +1006,10 @@ def main():
                                     args.yolo_port, args.yolo_py or None)
     env = ClutterEnv(seed=args.seed, curriculum=args.curriculum, use_perception=True,
                      perception_every=args.perception_every, max_steps=args.max_steps,
-                     render_gui=not args.no_gui)
+                     render_gui=not args.no_gui, force_shield=not args.no_force_shield)
+    print('[run] force_shield=%s lr=%g kl_ref=%g eval=%d eps every %d (fixed seeds %d+)'
+          % (not args.no_force_shield, args.lr, args.kl_ref, args.eval_episodes,
+             args.eval_every, PPO_EVAL_SEED0), flush=True)
     expert = ClutterExpert(env)
     live = ClutterLiveView(env, use_gui=not args.no_gui, use_monitor=not args.no_monitor)
     live.stage = 'BC demo'
@@ -1009,7 +1022,7 @@ def main():
             args.workers - 1,
             dict(seed=args.seed, curriculum=args.curriculum, use_perception=True,
                  perception_every=args.perception_every, max_steps=args.max_steps,
-                 render_gui=False),
+                 render_gui=False, force_shield=not args.no_force_shield),
             dict(obs_dim=OBS_DIM, act_dim=ACT_DIM, hidden=args.hidden, lr=args.lr,
                  gamma=args.gamma, lam=args.lam, log_std_init=args.log_std_init,
                  critic_obs_dim=CRITIC_OBS_DIM, seed=args.seed))
@@ -1098,7 +1111,7 @@ def main():
             t0 = time.time()
             pprob = dagger_policy_prob(it, args.dagger_iters)
             d2 = collect_demos(env, expert, args.dagger_episodes, seed0=5000 + it * 1000 + args.seed * 100,
-                               curriculum=args.curriculum, noise=0.03, agent=agent, policy_prob=pprob,
+                               curriculum=args.curriculum, noise=0.02, agent=agent, policy_prob=pprob,
                                max_steps=args.max_steps, min_success=args.dagger_min_success,
                                max_episodes=args.bc_max_episodes, live=live, pool=pool)
             obs = np.concatenate([obs, np.asarray(d2['obs'], dtype=float)], axis=0)
@@ -1135,9 +1148,10 @@ def main():
                            action_std=float(np.mean(np.exp(agent.log_std))))
         np.savez(os.path.join(out_dir, 'bc_data_all.npz'), obs=obs, cobs=cobs, act=act, ret=ret)
         # anti-collapse gate: do not let PPO refine a policy that never grasps in closed loop
-        if args.ppo_min_grasp > 0.0 and last_ev is not None and not should_run_ppo(last_ev[4], args.ppo_min_grasp):
-            print('[ppo] SKIPPED by anti-collapse gate: closed-loop grasp rate %.2f < %.2f '
-                  '(BC/DAgger checkpoints kept)' % (last_ev[4], args.ppo_min_grasp), flush=True)
+        best_grasp = best_score[2] if best_score is not None else (last_ev[4] if last_ev else 0.0)
+        if args.ppo_min_grasp > 0.0 and last_ev is not None and not should_run_ppo(best_grasp, args.ppo_min_grasp):
+            print('[ppo] SKIPPED by anti-collapse gate: best closed-loop grasp rate %.2f < %.2f '
+                  '(BC/DAgger checkpoints kept)' % (best_grasp, args.ppo_min_grasp), flush=True)
             agent.save(os.path.join(out_dir, 'ckpt_ppo_latest.npz'))
             mf.close(); live.close(); stop_workers(pool)
             if gpu_worker is not None:
@@ -1159,7 +1173,17 @@ def main():
         print('[ppo] KL anchor to reference policy enabled (beta=%.2f)' % args.kl_ref, flush=True)
     rng = np.random.default_rng(args.seed + 7)
     live_curve = []
-    best_eval = None            # (success_rate, return) of the best eval so far
+    best_eval = None            # best PPO eval key so far
+    # Round 3: the delivered checkpoint is the best across BC/DAgger AND PPO on the
+    # same fixed seeds, never a PPO checkpoint that is worse than the DAgger best.
+    overall_best_key = None
+    overall_best_weights = agent.get_weights()
+    if 'best_score' in locals() and best_score is not None and best_score[0] >= 0:
+        # dagger_score_key is (placed, succ, grasp, phi, return); map to eval key order
+        overall_best_key = (best_score[1], best_score[0], best_score[2], 0.0, 0.0,
+                            best_score[3], best_score[4])
+    agent.save(os.path.join(out_dir, 'ckpt_best_overall.npz'))
+    evals_since_best = 0
     for u in range(1, args.updates + 1):
         live.stage = 'PPO %d/%d' % (u, args.updates)
         t0 = time.time()
@@ -1183,7 +1207,10 @@ def main():
                   int(up.get('rollback', 0)), time.time() - t0), flush=True)
         agent.save(os.path.join(out_dir, 'ckpt_ppo_latest.npz'))
         if args.eval_every > 0 and u % args.eval_every == 0:
-            _, _, _, _, _, _, est = ppo_rollout(env, agent, args.eval_episodes, 90000 + args.seed * 10,
+            # Round 2: same fixed seeds every eval, so best-checkpoint selection
+            # compares policies, not seed luck.
+            _, _, _, _, _, _, est = ppo_rollout(env, agent, args.eval_episodes,
+                                                PPO_EVAL_SEED0 + args.seed * 10,
                                                 args.curriculum, args.max_steps, rng, live=live,
                                                 deterministic=True)
             esr, erm, epm, esm, egr, elr, eor, eplm = _write_metrics(
@@ -1194,9 +1221,23 @@ def main():
             key = (esr, eplm, egr, elr, eor, epm, erm)
             if best_eval is None or key > best_eval:
                 best_eval = key
+                evals_since_best = 0
                 agent.save(os.path.join(out_dir, 'ckpt_ppo_best.npz'))
                 print('[eval %3d] new best (succ=%.2f placed=%.2f grasp=%.2f lift=%.2f phi=%.2f ret=%.1f) '
                       '-> ckpt_ppo_best.npz' % (u, esr, eplm, egr, elr, epm, erm), flush=True)
+            else:
+                evals_since_best += 1
+            if overall_best_key is None or key > overall_best_key:
+                overall_best_key = key
+                overall_best_weights = agent.get_weights()
+                agent.save(os.path.join(out_dir, 'ckpt_best_overall.npz'))
+                print('[eval %3d] new overall best -> ckpt_best_overall.npz' % u, flush=True)
+            if evals_since_best >= PPO_PATIENCE_EVALS:
+                print('[ppo] early stop: %d evals without improvement; restoring overall best'
+                      % evals_since_best, flush=True)
+                agent.set_weights(overall_best_weights)
+                agent.save(os.path.join(out_dir, 'ckpt_ppo_latest.npz'))
+                break
         live.draw(live_curve)
     mf.close()
     live.close()

@@ -1,0 +1,13 @@
+﻿[22:51:22] start v3_ctrl_dagger5_shield_on
+[23:23:18] done v3_ctrl_dagger5_shield_on rc=0 elapsed_s=1916
+[23:23:18] start v3_ctrl_dagger5_shield_off
+[23:51:20] done v3_ctrl_dagger5_shield_off rc=0 elapsed_s=1682
+[23:51:20] start v3_ctrl_ppobest_shield_on
+[00:26:09] done v3_ctrl_ppobest_shield_on rc=0 elapsed_s=2089
+[00:26:09] start v3_ctrl_ppobest_shield_off
+[00:57:35] done v3_ctrl_ppobest_shield_off rc=0 elapsed_s=1886
+[00:57:35] start v3_ctrl_expert_shield_on
+[01:11:20] done v3_ctrl_expert_shield_on rc=0 elapsed_s=826
+[01:11:20] start v3_ctrl_expert_shield_off
+[01:24:49] done v3_ctrl_expert_shield_off rc=0 elapsed_s=808
+[01:24:49] ALL V3 CONTROL EVALS DONE

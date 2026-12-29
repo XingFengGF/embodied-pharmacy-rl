@@ -339,8 +339,10 @@ def main():
     ap.add_argument('--seed-base', type=int, default=950000,
                     help='held-out seed block start; identical across cells (950000 avoids '
                          'training-time eval seeds 90000/90001 used by train_clutter_rl.py)')
-    ap.add_argument('--hidden', type=int, default=128, help='PPO hidden width (must match --ckpt)')
+    ap.add_argument('--hidden', type=int, default=256, help='PPO hidden width (must match --ckpt; pre-round-3 ckpts use 128)')
     ap.add_argument('--gui', action='store_true', help='open the MotrixSim window (1 episode/cell)')
+    ap.add_argument('--no-force-shield', action='store_true',
+                    help='disable the round-2 force shield (report shielded/unshielded separately)')
     ap.add_argument('--no-gpu-yolo', action='store_true')
     ap.add_argument('--yolo-port', type=int, default=47811)
     ap.add_argument('--yolo-python', type=str, default='', help='path to the yolo venv python')
@@ -377,7 +379,7 @@ def main():
             # one env per cell: perception on/off changes the model construction, not the task
             env = ClutterEnv(seed=args.seed_base, curriculum=curriculum, use_perception=use_perc,
                              perception_every=args.perception_every, max_steps=args.max_steps,
-                             render_gui=args.gui)
+                             render_gui=args.gui, force_shield=not args.no_force_shield)
             policy = ExpertPolicy(env) if args.policy == 'expert' else PPOPolicy(
                 args.ckpt, hidden=args.hidden, seed=0)
             n_eps = 1 if args.gui else args.episodes

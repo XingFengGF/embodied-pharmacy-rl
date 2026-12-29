@@ -61,13 +61,18 @@ GRIPPER_CMD_MAX = 1.703  # actuator ctrl at command 1.0
 CTRL_SUBSTEPS = 5        # physics steps (0.004 s) per control step -> 50 Hz
 try:
     from anti_collapse_cfg import K_PHI as _AC_K_PHI, R_PLACE as _AC_R_PLACE, \
-        R_NO_GRASP as _AC_R_NO_GRASP
+        R_NO_GRASP as _AC_R_NO_GRASP, FORCE_SHIELD as _AC_FORCE_SHIELD, \
+        force_shield_action as _force_shield_action, over_force_penalty as _over_force_penalty, \
+        rate_limit_action as _rate_limit_action
 except Exception:  # pragma: no cover
-    _AC_K_PHI, _AC_R_PLACE, _AC_R_NO_GRASP = 5.0, 10.0, 0.03
+    _AC_K_PHI, _AC_R_PLACE, _AC_R_NO_GRASP, _AC_FORCE_SHIELD = 5.0, 10.0, 0.03, True
+    _force_shield_action = None
+    _over_force_penalty = None
+    _rate_limit_action = None
 K_PHI = float(_AC_K_PHI)  # anti-collapse: 20 -> 5 (phi in [0, 1])
 R_TIME = 0.01            # per-step time cost (T-06: 0.03 -> 0.01; stalling must cost less than exploring)
 R_SMOOTH = 0.002
-R_OVER_FORCE = 0.2       # per-step penalty scale, now proportional to (fmax - f_safe) / f_safe (T-06)
+R_OVER_FORCE = 0.2       # log-scale over-force penalty coefficient (round 2, see anti_collapse_cfg)
 R_DROP = 5.0
 R_CRUSH = 20.0
 R_FELL = 20.0
@@ -77,7 +82,8 @@ R_NO_GRASP = float(_AC_R_NO_GRASP)  # per-step penalty when empty-handed and not
 GRASP_GRACE_STEPS = 60   # 1.2 s at 50 Hz control rate (T-06: 150 -> 60)
 R_PATH = 0.08            # per meter of TCP travel (both arms) (T-06: 0.6 -> 0.08, no longer punishes reaching)
 R_DISTURB = 5.0          # knocking / tipping an already placed medicine
-M_GRASP, M_LIFT, M_ORIENT, M_PLACE = 5.0, 5.0, 10.0, float(_AC_R_PLACE)  # anti-collapse: place 120 -> 10
+M_GRASP, M_LIFT, M_ORIENT, M_PLACE = 5.0, 8.0, 10.0, float(_AC_R_PLACE)  # round 3: lift 5 -> 8 (lift was the bottleneck)
+M_SUCCESS = 20.0         # round 3: bonus when every active object is placed
 UPZ_OK = 0.97
 COSF_OK = 0.94
 HOLD_NEED = 8
@@ -136,7 +142,8 @@ def _clip(v, lo, hi):
 class ClutterEnv:
     def __init__(self, seed=0, curriculum=2, use_perception=True, perception_every=5,
                  max_steps=1600, ctrl_substeps=CTRL_SUBSTEPS, det_conf=0.15,
-                 hold_need=HOLD_NEED, xml=XML, manifest=MAN, render_gui=False):
+                 hold_need=HOLD_NEED, xml=XML, manifest=MAN, render_gui=False,
+                 force_shield=None):
         self.xml, self.man = xml, manifest
         self.sc = SD.discover(xml, manifest)
         self.man_data = self.sc['manifest']
@@ -149,6 +156,11 @@ class ClutterEnv:
         self.ctrl_substeps = int(ctrl_substeps)
         self.hold_need = int(hold_need)
         self.seed = int(seed)
+        # Round-2 controller-layer force shield (default from anti_collapse_cfg).
+        self.force_shield = bool(_AC_FORCE_SHIELD if force_shield is None else force_shield)
+        self.shield_triggers = {s: 0 for s in SIDES}
+        self.shield_crush_triggers = {s: 0 for s in SIDES}
+        self._shield_step = [0, 0]
 
         # ---------- model ----------
         if self.use_perception or render_gui:
@@ -507,6 +519,9 @@ class ClutterEnv:
         self.last_grasp_step = 0
         self._held_streak = 0
         self.held = set()
+        self.shield_triggers = {s: 0 for s in SIDES}
+        self.shield_crush_triggers = {s: 0 for s in SIDES}
+        self._shield_step = [0, 0]
         self.held_by = {'right': set(), 'left': set()}
         self.held_est = {s: {'active': False, 'kind': 'box', 'center': np.zeros(3), 'R': np.eye(3),
                              'front_conf': 0.0, 'conf': 0.0, 'z_grasp': None, 'lifted': False,
@@ -928,6 +943,22 @@ class ClutterEnv:
     # ------------------------------------------------------------------ step
     def step(self, action):
         a = np.clip(np.asarray(action, dtype=float).reshape(ACT_DIM), -1.0, 1.0)
+        self._shield_step = [0, 0]
+        if self.force_shield and _rate_limit_action is not None:
+            a = _rate_limit_action(a, self.prev_action)
+        if self.force_shield and _force_shield_action is not None:
+            f_safe = [self.F_safe[self.kind[self.focus[s]] if self.focus.get(s) else 'box']
+                      for s in SIDES]
+            f_crush = [self.F_crush[self.kind[self.focus[s]] if self.focus.get(s) else 'box']
+                       for s in SIDES]
+            a, self._shield_step = _force_shield_action(
+                a, [self.forces[s] for s in SIDES], [self.grip_q[s] for s in SIDES],
+                f_safe, f_crush, gripper_cmd_max=GRIPPER_CMD_MAX)
+            for s, lvl in zip(SIDES, self._shield_step):
+                if lvl >= 1:
+                    self.shield_triggers[s] += 1
+                if lvl >= 2:
+                    self.shield_crush_triggers[s] += 1
         self.steps += 1
         for i, side in enumerate(SIDES):
             idx = i * 7
@@ -1006,7 +1037,9 @@ class ClutterEnv:
             fn = self.focus.get(s)
             f_safe = self.F_safe[self.kind[fn] if fn else 'box']
             if fmax > f_safe:
-                r -= R_OVER_FORCE * _clip((fmax - f_safe) / max(f_safe, 1e-6), 0.0, 1.0)
+                # Round 2: log scale, so crushing at 276 N costs far more than 20 N.
+                r -= (_over_force_penalty(fmax, f_safe) if _over_force_penalty is not None
+                      else R_OVER_FORCE * _clip((fmax - f_safe) / max(f_safe, 1e-6), 0.0, 1.0))
         # no-grasp timeout: empty-handed for more than GRASP_GRACE_STEPS -> penalty every step.
         # The grace only restarts on a *sustained* grip (10 consecutive steps), not on a 1-step
         # pinch squirted out by random actions.
@@ -1065,7 +1098,10 @@ class ClutterEnv:
         info = {'success': False, 'steps': self.steps, 'fail': None, 'phi': phi,
                 'milestones': sorted(self.milestones), 'focus': self.focus.get('right'),
                 'focus_left': self.focus.get('left'),
-                'placed': sorted(self.placed), 'placed_by': dict(self.placed_by)}
+                'placed': sorted(self.placed), 'placed_by': dict(self.placed_by),
+                'shield_level': list(self._shield_step),
+                'shield_triggers': dict(self.shield_triggers),
+                'shield_crush_triggers': dict(self.shield_crush_triggers)}
         # crush: a held object squeezed above its crush force by the arm holding it
         for n in self.held:
             for s in SIDES:
@@ -1104,6 +1140,7 @@ class ClutterEnv:
             if len(self.placed) >= len(self.active) and len(self.active) > 0:
                 self.done = True
                 info['success'] = True
+                r += M_SUCCESS
             elif self.steps >= self.max_steps:
                 self.done = True
                 info['fail'] = 'timeout'

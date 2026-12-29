@@ -55,7 +55,7 @@ def main():
     check('noise_gripper_lower', grip_std.max() < 0.10 and grip_std.min() < 0.04, '(0.02..0.06)')
 
     # ---- 3. weighted Huber loss ----
-    check('bc_weights', list(cfg.BC_WEIGHTS) == [2, 2, 2, 1, 1, 1, 4, 2, 2, 2, 1, 1, 1, 4])
+    check('bc_weights', list(cfg.BC_WEIGHTS) == [3, 3, 3, 1, 1, 1, 2, 3, 3, 3, 1, 1, 1, 2])
     rng = np.random.default_rng(0)
     mean = rng.normal(size=(8, cfg.ACT_DIM))
     target = rng.normal(size=(8, cfg.ACT_DIM))
@@ -151,7 +151,7 @@ def main():
           abs(probs[0] - 0.2) < 1e-9 and abs(probs[-1] - 0.8) < 1e-9 and
           all(b > a for a, b in zip(probs, probs[1:])), str([round(p, 2) for p in probs]))
     check('dagger_defaults',
-          cfg.DAGGER_ITERS == 8 and cfg.DAGGER_EPISODES == 12 and cfg.DAGGER_EVAL_EPISODES == 20)
+          cfg.DAGGER_ITERS == 10 and cfg.DAGGER_EPISODES == 16 and cfg.DAGGER_EVAL_EPISODES == 20)
     k_more_placed = cfg.dagger_score_key(0.0, 1.0, 0.2, 0.3, -50)
     k_more_succ = cfg.dagger_score_key(0.5, 0.5, 0.2, 0.3, -50)
     k_more_grasp = cfg.dagger_score_key(0.0, 0.5, 0.8, 0.3, -50)
@@ -159,8 +159,9 @@ def main():
           k_more_placed > k_more_succ > k_more_grasp, '(placed > success > grasp)')
     check('ppo_gate_threshold', cfg.should_run_ppo(0.19) is False and cfg.should_run_ppo(0.20) is True)
     check('train_defaults',
-          cfg.TRAIN_CURRICULUM == 0 and cfg.TRAIN_MAX_STEPS == 400 and
-          cfg.TRAIN_BC_EPISODES == 100 and cfg.TRAIN_UPDATES == 60)
+          cfg.TRAIN_CURRICULUM == 0 and cfg.TRAIN_MAX_STEPS == 600 and
+          cfg.TRAIN_BC_EPISODES == 150 and cfg.TRAIN_UPDATES == 80 and
+          cfg.TRAIN_HIDDEN == 256 and cfg.TRAIN_EPISODES_PER_UPDATE == 16)
 
     # ---- 6. training script wiring ----
     train_src = read_src('train_clutter_rl.py')
@@ -176,6 +177,59 @@ def main():
                 r"weighted_huber_loss_and_grad\(",
                 r"should_run_ppo\("):
         check('train_wiring:' + pat[:32], re.search(pat, train_src) is not None)
+
+    # ---- 7. round 2: force shield + log over-force penalty (T-22) ----
+    act = np.ones(cfg.ACT_DIM)  # saturated closing on both arms
+    grip_q = [0.85, 0.85]       # closure fraction ~0.5
+    # expert-level force: shield must not trigger
+    out, lvl = cfg.force_shield_action(act, [[5.0, 11.0], [3.0, 4.0]], grip_q,
+                                       [10.0, 15.0], [18.0, 30.0])
+    check('shield_expert_untouched', lvl == [0, 0] and np.allclose(out, act), str(lvl))
+    # safe-level force on right: gripper capped near current closure, position damped
+    out, lvl = cfg.force_shield_action(act, [[13.0, 13.0], [3.0, 4.0]], grip_q,
+                                       [10.0, 15.0], [18.0, 30.0])
+    check('shield_safe_caps_gripper', lvl == [1, 0] and out[6] < 0.1 and out[13] == 1.0,
+          '(lvl=%s grip=%.3f)' % (lvl, out[6]))
+    check('shield_safe_damps_position', np.allclose(out[0:3], 0.5) and out[7] == 1.0)
+    # crush-level force: micro-release + arm frozen
+    out, lvl = cfg.force_shield_action(act, [[276.0, 100.0], [3.0, 4.0]], grip_q,
+                                       [10.0, 15.0], [18.0, 30.0])
+    check('shield_crush_releases_and_freezes',
+          lvl == [2, 0] and np.allclose(out[0:6], 0.0) and out[6] < 0.0,
+          '(lvl=%s grip=%.3f)' % (lvl, out[6]))
+    check('over_force_log_scale',
+          cfg.over_force_penalty(10.0, 10.0) == 0.0 and
+          cfg.over_force_penalty(276.0, 10.0) > 3.0 * cfg.over_force_penalty(20.0, 10.0),
+          '(20N=%.3f 276N=%.3f)' % (cfg.over_force_penalty(20.0, 10.0),
+                                     cfg.over_force_penalty(276.0, 10.0)))
+    check('env_shield_wiring',
+          'force_shield_action' in env_src and 'over_force_penalty' in env_src and
+          'shield_triggers' in env_src)
+
+    # ---- 8. round 2: PPO tightening + 20-episode fixed-seed selection ----
+    check('ppo_round2_defaults',
+          cfg.PPO_LR == 4e-5 and cfg.KL_REF_BETA == 0.5 and
+          cfg.PPO_EVAL_EPISODES == 20 and cfg.PPO_EVAL_EVERY == 5 and
+          cfg.PPO_EVAL_SEED0 == 70000)
+    for pat in (r"--eval-episodes', type=int, default=PPO_EVAL_EPISODES",
+                r"--eval-every', type=int, default=PPO_EVAL_EVERY",
+                r"--lr', type=float, default=PPO_LR",
+                r"PPO_EVAL_SEED0 \+ args\.seed \* 10",
+                r"--no-force-shield"):
+        check('train_round2_wiring:' + pat[:28], re.search(pat, train_src) is not None)
+
+    # ---- 9. round 3: rate limiting + overall-best wiring ----
+    out = cfg.rate_limit_action(np.ones(cfg.ACT_DIM), -np.ones(cfg.ACT_DIM))
+    check('rate_limit_gripper', abs(out[6] - (-1.0 + cfg.GRIPPER_RATE_STEP)) < 1e-9 and
+          abs(out[13] - out[6]) < 1e-9, '(grip=%.3f)' % out[6])
+    check('rate_limit_position', abs(out[0] - (-1.0 + cfg.POS_RATE_STEP)) < 1e-9)
+    check('rate_limit_noop_when_close',
+          np.allclose(cfg.rate_limit_action(np.zeros(cfg.ACT_DIM), np.zeros(cfg.ACT_DIM)), 0.0))
+    for pat in (r"ckpt_best_overall\.npz", r"PPO_PATIENCE_EVALS",
+                r"--hidden', type=int, default=TRAIN_HIDDEN",
+                r"--bc-epochs', type=int, default=TRAIN_BC_EPOCHS"):
+        check('train_round3_wiring:' + pat[:28], re.search(pat, train_src) is not None)
+    check('env_round3_wiring', 'rate_limit_action' in env_src and 'M_SUCCESS' in env_src)
 
     print('\nALL ANTI-COLLAPSE CHECKS PASSED (%d checks)' % len(CHECKS))
 

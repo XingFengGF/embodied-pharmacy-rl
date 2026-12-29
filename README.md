@@ -83,6 +83,16 @@ T-02 独立评估（run23 PPO checkpoint，报告见 `01_文档/03_评估报告_
 - **当前瓶颈**：防塌缩改造把抓取率从 0 提到 76%，但 PPO 阶段 60 次更新中 **33 次 rollback**，`kl_ref` 从 0.02 单调涨到 **1.41**（β=0.1 锚点太弱），策略持续漂离 BC/DAgger；同时策略学会闭爪却没学会力控（峰值力均值 276 N / 最大 4207 N，专家仅 10.9 N，导致 35% `crush`）与抬升（39% `timeout_grasp_no_lift`）。
 - **下一轮只调一组变量**：先把 KL 锚 β 从 0.1 提到 0.5–1.0，其次把 lr 从 1.5e-4 降到 3e-5~5e-5 并统一 rollback 判定与日志 KL 口径；目标是在 c0 先拿到非零成功率，再进入 JEPA/MPC 阶段。
 
+### 3.4 第二轮力控安全层 + 第三轮综合补丁 v3（run_20261229_012602）
+
+完整说明见 `01_文档/11_第二轮力控安全层与PPO收紧.md` 与 `01_文档/12_第三轮综合补丁v3回传结果.md`；自检 `test_anti_collapse.py` 已扩到 55 项全过。
+
+**新增内容**：执行前力控安全层（指力 >1.2×`F_safe` 禁止继续闭爪、>0.8×`F_crush` 微开 0.05 并冻结臂增量，可用 `--no-force-shield` 消融）、超力惩罚改对数尺度、动作限速、PPO `lr` 1.5e-4→4e-5 与 KL 锚 β 0.1→0.5、20 局固定种子选模、`hidden` 128→256、`max_steps` 400→600、全程最佳 `ckpt_best_overall.npz` 与连续 3 次 eval 无改善早停。
+
+**旧权重安全层开/关对照（c0 held-out 100 局，感知开，600 步）**：`dagger_5` crush 39%→24%、峰值力均值 182.4→88.3 N；`ppo_best` crush 34%→20%、峰值力均值 1081.8→112.2 N（最大 84233→1371 N），但抬起 10%→6%、`timeout_grasp_no_lift` 46→52；专家开关安全层均 100/100、峰值力 10.9 N。说明安全层能减轻但不能消除 crush（20–24%），且存在「安全 vs 抓稳」权衡。
+
+**默认全量训练（在 PPO 17/80 次更新时按用户要求手动提前停止）**：BC 150/150 演示成功；DAgger 10 轮仅第 6 轮被接受（抓取 0.60、放置均值 0.10、φ 0.36、return −76.0）；PPO 17 次更新仅 1 次 rollback（上轮 33/60），`kl_ref` 0.028→0.086（上轮漂到 1.41），β=0.5 有效抑制漂移，但 eval 抓取 0.15–0.40、抬起 ≤0.10、放置 ≤0.05、success 恒 0；最终 `ckpt_best_overall.npz` 与 `ckpt_dagger_6.npz` MD5 一致。第 5 步 held-out 100 局因提前停止未执行，验收口径（success ≥30%、crush ≤5%、峰值力均值 ≤30 N）仍未达标。核心瓶颈仍是 **lift → orient → place**，且 KL 锚把策略锁在了只会「抓」的弱参考附近。
+
 ---
 
 ## 4. 仓库内容（原样目录结构）
@@ -92,7 +102,7 @@ README.md                              本文件（背景 / 目标 / 问题 / �
 00_README_迁移说明.md                   迁移与目录说明
 AGENTS.md, CLAUDE.md                    协作 agent 说明
 01_文档/                                设计、Sprint 0 审计、环境配置、接入指南、
-                                        03/04/06/07/08/09/10 各阶段评估与回传报告
+                                        03/04/06/07/08/09/10/11/12 各阶段评估与回传报告
 03_matrix_pharmacy/
   README.md, CREDITS.md                 场景说明与素材来源
   mjcf/                                 MJCF/XML 场景定义（含 pharmacy_clutter、G1 场景）
@@ -109,8 +119,10 @@ AGENTS.md, CLAUDE.md                    协作 agent 说明
                                         100 局 held-out、策略评估、感知精度评估与统一口径统计
     diag_policy_rollout.py, traj_recorder.py, jepa_latent_mvp.py
                                         轨迹诊断、Phase B/C 轨迹记录与 latent dynamics MVP
-  logs/                                 防塌缩 run_20261228_144044_anti_collapse 文本产物
-    （config.json / metrics.csv / console.log）与三份 held-out eval.csv / eval_summary.json / .log
+  logs/                                 防塌缩 run_20261228_144044_anti_collapse 与
+    v3 run_20261229_012602_v3_stopped_at_ppo17 文本产物
+    （config.json / metrics.csv / console.log），以及三份 anti_collapse 与六份
+    v3_ctrl_* 对照评估的 eval.csv / eval_summary.json / .log
 04_medicine_yolo/
   README.md, requirements.txt           视觉模块说明与依赖
   configs/                              数据与训练配置（含 160 张隔离集 data_clutter_holdout.yaml）
@@ -141,6 +153,6 @@ AGENTS.md, CLAUDE.md                    协作 agent 说明
 - `.claude/settings.local.json`（含 `SWITCHBOARD_CLONE_TOKEN`）
 - `07_switchboard/HUB_INFO.md`（含 Hub 加入密钥）
 
-其余所有文件（含 `.switchboard/config.json`、`hook.mjs`、IDE 与 MCP 配置、环境配置与接入指南、协作说明）均按原样保留；这些配置中的鉴权字段均使用环境变量占位符，不含真实密钥。模型权重（`.npz` / `.pt` / `.torchscript` / `.onnx`）、采集数据集与其余历史训练日志因体积原因未上传；`03_matrix_pharmacy/logs/` 下仅公开了防塌缩这一轮的文本指标与逐局评估结果。
+其余所有文件（含 `.switchboard/config.json`、`hook.mjs`、IDE 与 MCP 配置、环境配置与接入指南、协作说明）均按原样保留；这些配置中的鉴权字段均使用环境变量占位符，不含真实密钥。模型权重（`.npz` / `.pt` / `.torchscript` / `.onnx`）、采集数据集与其余历史训练日志因体积原因未上传；`03_matrix_pharmacy/logs/` 下仅公开了防塌缩与 v3 两轮的文本指标与逐局评估结果。
 
 > 本仓库用于技术交流与问题讨论，未附加开源许可证；未经作者许可请勿商用或再分发。若你希望复现实验或讨论上述瓶颈，欢迎通过 GitHub Issue 交流。
