@@ -41,7 +41,7 @@ from anti_collapse_cfg import (BC_WEIGHTS, DAGGER_EPISODES, DAGGER_EVAL_EPISODES
                                PPO_EVAL_SEED0, PPO_LR, PPO_MIN_GRASP_RATE, PPO_PATIENCE_EVALS,
                                TRAIN_BC_EPISODES, TRAIN_BC_EPOCHS, TRAIN_CURRICULUM,
                                TRAIN_EPISODES_PER_UPDATE, TRAIN_HIDDEN, TRAIN_MAX_STEPS,
-                               TRAIN_UPDATES, dagger_policy_prob,
+                               TRAIN_UPDATES, dagger_policy_prob, dagger_quality_gate,
                                dagger_score_key, should_run_ppo, weighted_huber_loss_and_grad)
 
 GAMMA_BC = 0.99
@@ -979,8 +979,11 @@ def main():
     ap.add_argument('--lam', type=float, default=0.95)
     ap.add_argument('--log-std-init', type=float, default=LOG_STD_INIT)
     ap.add_argument('--seed', type=int, default=0)
-    ap.add_argument('--no-gui', action='store_true')
-    ap.add_argument('--no-monitor', action='store_true')
+    ap.add_argument('--gui', action='store_true',
+                    help='v4: GUI is opt-in (training with GUI inflated eval cost 3-5x in v3)')
+    ap.add_argument('--monitor', action='store_true', help='v4: live monitor opt-in')
+    ap.add_argument('--no-gui', action='store_true', help='kept for compatibility; GUI is off by default')
+    ap.add_argument('--no-monitor', action='store_true', help='kept for compatibility')
     ap.add_argument('--no-gpu-yolo', action='store_true', help='use the CPU onnxruntime instead of the CUDA worker')
     ap.add_argument('--yolo-py', type=str, default='',
                     help='python.exe of the CUDA-capable YOLO venv (overrides YOLO_PY / YOLO_VENV / auto-probe)')
@@ -1006,12 +1009,13 @@ def main():
                                     args.yolo_port, args.yolo_py or None)
     env = ClutterEnv(seed=args.seed, curriculum=args.curriculum, use_perception=True,
                      perception_every=args.perception_every, max_steps=args.max_steps,
-                     render_gui=not args.no_gui, force_shield=not args.no_force_shield)
+                     render_gui=bool(args.gui and not args.no_gui), force_shield=not args.no_force_shield)
     print('[run] force_shield=%s lr=%g kl_ref=%g eval=%d eps every %d (fixed seeds %d+)'
           % (not args.no_force_shield, args.lr, args.kl_ref, args.eval_episodes,
              args.eval_every, PPO_EVAL_SEED0), flush=True)
     expert = ClutterExpert(env)
-    live = ClutterLiveView(env, use_gui=not args.no_gui, use_monitor=not args.no_monitor)
+    live = ClutterLiveView(env, use_gui=bool(args.gui and not args.no_gui),
+                           use_monitor=bool(args.monitor and not args.no_monitor))
     live.stage = 'BC demo'
     agent = PPOAgent(OBS_DIM, ACT_DIM, hidden=args.hidden, lr=args.lr, gamma=args.gamma, lam=args.lam,
                      log_std_init=args.log_std_init, seed=args.seed, critic_obs_dim=CRITIC_OBS_DIM)
@@ -1092,9 +1096,10 @@ def main():
                                                np.random.default_rng(args.seed + 321), live=live,
                                                deterministic=True)
             sr, rm, pm, sm, gr, lr_, orr, plm = _summary(st)
-            return dagger_score_key(sr, plm, gr, pm, rm), (sr, rm, pm, sm, gr, lr_, orr, plm), st
+            return dagger_score_key(sr, plm, gr, pm, rm, lift_rate=lr_, orient_rate=orr), \
+                (sr, rm, pm, sm, gr, lr_, orr, plm), st
 
-        best_score = (-1.0, -1.0, -1.0, -1e9, -1e9)
+        best_score = (-1.0, -1.0, -1.0, -1.0, -1.0, -1e9, -1e9)  # v4 key has lift/orient
         w_best = agent.get_weights()
         last_ev = None
         best_st = None
@@ -1106,19 +1111,31 @@ def main():
                   flush=True)
             _write_metrics('eval_bc', 0, est, time.time() - t_start,
                            action_std=float(np.mean(np.exp(agent.log_std))))
+        pprob_override = None
+        dagger_bad_rounds = 0
         for it in range(args.dagger_iters):
             live.stage = 'DAgger %d' % (it + 1)
             t0 = time.time()
-            pprob = dagger_policy_prob(it, args.dagger_iters)
+            pprob = pprob_override if pprob_override is not None else \
+                dagger_policy_prob(it, args.dagger_iters)
             d2 = collect_demos(env, expert, args.dagger_episodes, seed0=5000 + it * 1000 + args.seed * 100,
                                curriculum=args.curriculum, noise=0.02, agent=agent, policy_prob=pprob,
                                max_steps=args.max_steps, min_success=args.dagger_min_success,
                                max_episodes=args.bc_max_episodes, live=live, pool=pool)
-            obs = np.concatenate([obs, np.asarray(d2['obs'], dtype=float)], axis=0)
-            cobs = np.concatenate([cobs, np.asarray(d2['cobs'], dtype=float)], axis=0)
-            act = np.concatenate([act, np.asarray(d2['act'], dtype=float)], axis=0)
-            ret = np.concatenate([ret, np.asarray(d2['ret'], dtype=float)], axis=0)
             n2 = sum(1 for s in d2['stats'] if s['success'])
+            _csr, _crm, _cpm, _csm, _cgr, _clr, _cor, _cplm = _summary(d2['stats'])
+            keep_data, next_p, dagger_bad_rounds, dagger_stop = dagger_quality_gate(
+                _csr, _cgr, pprob, dagger_bad_rounds)
+            pprob_override = next_p if dagger_bad_rounds else None
+            if keep_data:
+                obs = np.concatenate([obs, np.asarray(d2['obs'], dtype=float)], axis=0)
+                cobs = np.concatenate([cobs, np.asarray(d2['cobs'], dtype=float)], axis=0)
+                act = np.concatenate([act, np.asarray(d2['act'], dtype=float)], axis=0)
+                ret = np.concatenate([ret, np.asarray(d2['ret'], dtype=float)], axis=0)
+            else:
+                print('[dagger %d] quality gate: collection succ=%.2f grasp=%.2f -> data '
+                      'dropped, next policy_prob=%.2f' % (it + 1, _csr, _cgr, next_p),
+                      flush=True)
             print('[dagger %d] policy_prob=%.2f %d/%d successful, dataset %d, %.0fs' % (
                 it + 1, pprob, n2, len(d2['stats']), len(obs), time.time() - t0), flush=True)
             # T-06: fit on the combined dataset without open-loop MSE snapshot selection
@@ -1130,9 +1147,9 @@ def main():
                 score, ev, est = _quick_eval(70000 + args.seed * 10)
                 last_ev, best_st = ev, est
                 print('[dagger %d] closed-loop eval (n=%d) succ=%.2f placed=%.2f grasp=%.2f phi=%.2f '
-                      'ret=%.1f (best placed=%.2f succ=%.2f grasp=%.2f)' % (
+                      'ret=%.1f lift=%.2f (best placed=%.2f succ=%.2f lift=%.2f)' % (
                           it + 1, args.dagger_eval_episodes, ev[0], ev[7], ev[4], ev[2], ev[1],
-                          best_score[0], best_score[1], best_score[2]), flush=True)
+                          ev[5], best_score[0], best_score[1], best_score[2]), flush=True)
                 if score > best_score:
                     best_score = score
                     w_best = agent.get_weights()
@@ -1146,9 +1163,13 @@ def main():
             agent.save(os.path.join(out_dir, 'ckpt_dagger_%d.npz' % (it + 1)))
             _write_metrics('dagger', it + 1, d2['stats'], time.time() - t_start,
                            action_std=float(np.mean(np.exp(agent.log_std))))
+            if dagger_stop:
+                print('[dagger] quality gate: %d consecutive bad collection rounds -> '
+                      'stop DAgger, keep best policy' % dagger_bad_rounds, flush=True)
+                break
         np.savez(os.path.join(out_dir, 'bc_data_all.npz'), obs=obs, cobs=cobs, act=act, ret=ret)
         # anti-collapse gate: do not let PPO refine a policy that never grasps in closed loop
-        best_grasp = best_score[2] if best_score is not None else (last_ev[4] if last_ev else 0.0)
+        best_grasp = best_score[4] if best_score is not None else (last_ev[4] if last_ev else 0.0)
         if args.ppo_min_grasp > 0.0 and last_ev is not None and not should_run_ppo(best_grasp, args.ppo_min_grasp):
             print('[ppo] SKIPPED by anti-collapse gate: best closed-loop grasp rate %.2f < %.2f '
                   '(BC/DAgger checkpoints kept)' % (best_grasp, args.ppo_min_grasp), flush=True)
@@ -1179,9 +1200,10 @@ def main():
     overall_best_key = None
     overall_best_weights = agent.get_weights()
     if 'best_score' in locals() and best_score is not None and best_score[0] >= 0:
-        # dagger_score_key is (placed, succ, grasp, phi, return); map to eval key order
-        overall_best_key = (best_score[1], best_score[0], best_score[2], 0.0, 0.0,
-                            best_score[3], best_score[4])
+        # v4 dagger_score_key is (placed, succ, lift, orient, grasp, phi, return);
+        # PPO eval key below uses the same lift-before-grasp order
+        overall_best_key = (best_score[1], best_score[0], best_score[2], best_score[3],
+                            best_score[4], best_score[5], best_score[6])
     agent.save(os.path.join(out_dir, 'ckpt_best_overall.npz'))
     evals_since_best = 0
     for u in range(1, args.updates + 1):
@@ -1218,7 +1240,7 @@ def main():
             print('[eval %3d] succ=%.2f placed=%.2f ret=%.1f phi=%.2f steps=%.0f grasp=%.2f lift=%.2f '
                   'orient=%.2f' % (u, esr, eplm, erm, epm, esm, egr, elr, eor), flush=True)
             # T-06b/anti-collapse: rank by success -> placed -> grasp -> lift -> orient -> phi -> return
-            key = (esr, eplm, egr, elr, eor, epm, erm)
+            key = (esr, eplm, elr, eor, egr, epm, erm)  # v4: lift/orient before grasp
             if best_eval is None or key > best_eval:
                 best_eval = key
                 evals_since_best = 0

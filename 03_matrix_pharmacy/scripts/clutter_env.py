@@ -63,12 +63,13 @@ try:
     from anti_collapse_cfg import K_PHI as _AC_K_PHI, R_PLACE as _AC_R_PLACE, \
         R_NO_GRASP as _AC_R_NO_GRASP, FORCE_SHIELD as _AC_FORCE_SHIELD, \
         force_shield_action as _force_shield_action, over_force_penalty as _over_force_penalty, \
-        rate_limit_action as _rate_limit_action
+        rate_limit_action as _rate_limit_action, grasp_force_limits as _grasp_force_limits
 except Exception:  # pragma: no cover
     _AC_K_PHI, _AC_R_PLACE, _AC_R_NO_GRASP, _AC_FORCE_SHIELD = 5.0, 10.0, 0.03, True
     _force_shield_action = None
     _over_force_penalty = None
     _rate_limit_action = None
+    _grasp_force_limits = None
 K_PHI = float(_AC_K_PHI)  # anti-collapse: 20 -> 5 (phi in [0, 1])
 R_TIME = 0.01            # per-step time cost (T-06: 0.03 -> 0.01; stalling must cost less than exploring)
 R_SMOOTH = 0.002
@@ -161,6 +162,7 @@ class ClutterEnv:
         self.shield_triggers = {s: 0 for s in SIDES}
         self.shield_crush_triggers = {s: 0 for s in SIDES}
         self._shield_step = [0, 0]
+        self._prev_forces = {s: np.zeros(2) for s in SIDES}  # v4 predictive shield
 
         # ---------- model ----------
         if self.use_perception or render_gui:
@@ -231,8 +233,19 @@ class ClutterEnv:
         self.F_tgt = (float(f['F_target'][0]), float(f['F_target'][1]))
         self.F_safe = {k: float(f[k]['F_safe']) for k in ('box', 'bottle')}
         self.F_crush = {k: float(f[k]['F_crush']) for k in ('box', 'bottle')}
+        # v4: robot/layout profile from the manifest so a different robot (finals also use
+        # Fourier GR-3) or a new competition layout is a config change, not a code change.
+        # robot_profile: {name, force_scale, pinch_ahead, grasp_z_offset{box,bottle}}
+        # expert: {max_attempts, select_rescan_cycles}
+        self.robot_profile = dict(self.man_data.get('robot_profile') or {})
+        _fscale = float(self.robot_profile.get('force_scale', 1.0))
+        if _fscale != 1.0:
+            self.F_safe = {k: v * _fscale for k, v in self.F_safe.items()}
+            self.F_crush = {k: v * _fscale for k, v in self.F_crush.items()}
+        self.expert_cfg = dict(self.man_data.get('expert') or {})
         g = self.man_data.get('gripper', {})
-        self.pinch_ahead = float(g.get('pinch_ahead', 0.020))
+        self.pinch_ahead = float(self.robot_profile.get('pinch_ahead',
+                                                         g.get('pinch_ahead', 0.020)))
         gz = g.get('grasp_z_offset', {'box': 0.005, 'bottle': 0.0})
         self.grasp_z_off = {'box': float(gz.get('box', 0.005)), 'bottle': float(gz.get('bottle', 0.0))}
 
@@ -522,6 +535,7 @@ class ClutterEnv:
         self.shield_triggers = {s: 0 for s in SIDES}
         self.shield_crush_triggers = {s: 0 for s in SIDES}
         self._shield_step = [0, 0]
+        self._prev_forces = {s: np.zeros(2) for s in SIDES}
         self.held_by = {'right': set(), 'left': set()}
         self.held_est = {s: {'active': False, 'kind': 'box', 'center': np.zeros(3), 'R': np.eye(3),
                              'front_conf': 0.0, 'conf': 0.0, 'z_grasp': None, 'lifted': False,
@@ -691,6 +705,9 @@ class ClutterEnv:
                     e['front'] = np.asarray(t['front'], dtype=float)
                     e['front_conf'] = float(t['front_conf'])
                 e['conf'] = float(t['conf'])
+                e['dims'] = t.get('dims', e.get('dims'))
+                e['geom_conf'] = float(t.get('geom_conf', e.get('geom_conf', 0.0)))
+                e['source'] = t.get('source', e.get('source', 'yolo'))
                 e['n_pts'] = int(t.get('n_pts', 0))
                 e['top_z'] = t.get('top_z')
                 e['last_seen'] = self.steps
@@ -701,6 +718,8 @@ class ClutterEnv:
                     'center': c.copy(), 'kind': t['kind'],
                     'up': np.asarray(t['up'], dtype=float), 'front': np.asarray(t['front'], dtype=float),
                     'front_conf': float(t['front_conf']), 'conf': float(t['conf']),
+                    'dims': t.get('dims'), 'geom_conf': float(t.get('geom_conf', 0.0)),
+                    'source': t.get('source', 'yolo'),
                     'n_pts': int(t.get('n_pts', 0)), 'top_z': t.get('top_z'),
                     'last_seen': self.steps, 'seen_by': s, 'samples': [c.copy()], 'hits': 1,
                     'own_seen': self.steps if s == owner else -10 ** 9})
@@ -947,13 +966,31 @@ class ClutterEnv:
         if self.force_shield and _rate_limit_action is not None:
             a = _rate_limit_action(a, self.prev_action)
         if self.force_shield and _force_shield_action is not None:
-            f_safe = [self.F_safe[self.kind[self.focus[s]] if self.focus.get(s) else 'box']
-                      for s in SIDES]
-            f_crush = [self.F_crush[self.kind[self.focus[s]] if self.focus.get(s) else 'box']
-                       for s in SIDES]
+            f_safe, f_crush = [], []
+            for s in SIDES:
+                kind_s = self.kind[self.focus[s]] if self.focus.get(s) else 'box'
+                dims_s = None
+                if _grasp_force_limits is not None:
+                    # measured size of the nearest mapped object on this arm's side scales
+                    # the limits (unseen medicines are not the reference size)
+                    pp = self._pinch_point(s)
+                    near = [e for e in getattr(self, 'obj_map', [])
+                            if e.get('dims') is not None
+                            and float(np.linalg.norm(np.asarray(e['center']) - pp)) < 0.09]
+                    if near:
+                        dims_s = min(near, key=lambda e: float(
+                            np.linalg.norm(np.asarray(e['center']) - pp)))['dims']
+                    fs_s, fc_s = _grasp_force_limits(kind_s, dims_s, self.F_safe, self.F_crush)
+                else:
+                    fs_s, fc_s = self.F_safe[kind_s], self.F_crush[kind_s]
+                f_safe.append(fs_s)
+                f_crush.append(fc_s)
             a, self._shield_step = _force_shield_action(
                 a, [self.forces[s] for s in SIDES], [self.grip_q[s] for s in SIDES],
-                f_safe, f_crush, gripper_cmd_max=GRIPPER_CMD_MAX)
+                f_safe, f_crush, gripper_cmd_max=GRIPPER_CMD_MAX,
+                prev_forces=[self._prev_forces[s] for s in SIDES])
+            self._prev_forces = {s: np.asarray(self.forces[s], dtype=float).copy()
+                                 for s in SIDES}
             for s, lvl in zip(SIDES, self._shield_step):
                 if lvl >= 1:
                     self.shield_triggers[s] += 1

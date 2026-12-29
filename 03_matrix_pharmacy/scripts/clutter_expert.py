@@ -95,6 +95,8 @@ class _ArmExpert:
         self.done_pads = set()     # names of this arm's pads whose object has been placed
         self.retreat_wait = False  # aborted inside the bin: open the gripper before pulling back
         self._moved_cnt = 0
+        self.rescan_cycles = 0   # v4: select timeouts survived by rescanning
+        self.drop_cnt = 0        # v4: consecutive low-force steps while carrying
 
     # state that is rolled back during DAgger policy steps so the state machine only advances
     # on steps where its own action was actually executed (see ClutterExpert.act(advance=False))
@@ -104,7 +106,7 @@ class _ArmExpert:
         'air_point', 'place_pos', 'place_high', 'retreat_pos', 'last_perc', 'stuck_cnt',
         'last_rot_err', 'log', 'failed', 'fail_reason', 'phases_seen', 'wait_cnt', 'attempts',
         'done_pads', 'grasp_center', 'moved_abort', 'desc_stage', 'place_retries',
-        'retreat_wait', '_moved_cnt',
+        'retreat_wait', '_moved_cnt', 'rescan_cycles', 'drop_cnt',
     )
 
     def snapshot(self):
@@ -117,6 +119,28 @@ class _ArmExpert:
     # ------------------------------------------------------------------ helpers
     def _note(self, msg):
         self.log.append('[%s %s] %s' % (self.side, self.phase, msg))
+
+    def _max_attempts(self, env):
+        return int(getattr(env, 'expert_cfg', {}).get('max_attempts', 5))
+
+    def _recover_to_select(self, env, reason):
+        """v4 failure recovery: slip/drop/empty grasp returns to select for a re-grasp
+        (bounded by max_attempts) instead of failing the whole episode."""
+        self.attempts += 1
+        self.cmd = 0.0
+        self.drop_cnt = 0
+        self.task = None
+        self.target = None
+        self.place_pos = None
+        self.place_high = None
+        self._note('%s -> recover retry %d' % (reason, self.attempts))
+        if self.attempts <= self._max_attempts(env):
+            self.retreat_wait = True
+            self._goto('select')
+        else:
+            self.failed = True
+            self.fail_reason = reason
+            self._goto('done')
 
     def _goto(self, phase, **kw):
         self._note('done after %d steps' % self.t_phase)
@@ -219,7 +243,10 @@ class _ArmExpert:
                     blocked = True
                     break
             psi = math.atan2(float(t['front'][0]), -float(t['front'][1]))
-            feas = (-math.radians(55.0) <= psi <= math.radians(32.0)) and t['front_conf'] >= 0.35
+            # v4: unseen medicines have no front marker; a confident geometry
+            # classification with an inferred front is feasible enough to attempt
+            feas = (-math.radians(55.0) <= psi <= math.radians(32.0)) and \
+                (t['front_conf'] >= 0.35 or float(t.get('geom_conf', 0.0)) >= 0.6)
             score = 2.0 * (1.0 if feas else 0.0) + 1.0 * t['front_conf'] + 0.4 * up_z + 0.3 * t['conf'] \
                 - 0.5 * abs(psi) + 0.6 * min(1.0, max(0.0, (c[2] - env.floor_top - 0.025) / 0.025)) \
                 - (3.0 if blocked else 0.0)
@@ -471,9 +498,20 @@ class _ArmExpert:
                 break
             if pick is None:
                 if self.t_phase > 160:
-                    self.failed = True
-                    self.fail_reason = 'no_target'
-                    self._goto('done')
+                    # v4: classification/occlusion uncertainty -> rescan from the observe
+                    # pose for a few cycles before giving up (new-environment objects may
+                    # need several perception ticks to confirm in the object map)
+                    max_rescan = int(getattr(env, 'expert_cfg', {}).get(
+                        'select_rescan_cycles', 3))
+                    if self.rescan_cycles < max_rescan:
+                        self.rescan_cycles += 1
+                        self._note('no feasible target -> rescan cycle %d/%d'
+                                   % (self.rescan_cycles, max_rescan))
+                        self._goto('select')
+                    else:
+                        self.failed = True
+                        self.fail_reason = 'no_target'
+                        self._goto('done')
                 return self._servo(env, cur, env.tgt_R[s], 0.0)
             task, (score, t, psi, feas, blocked) = pick
             self.task = task
@@ -483,6 +521,7 @@ class _ArmExpert:
                 t['kind'], np.round(t['center'], 3), task['slot']['xy'][0], task['slot']['xy'][1],
                 math.degrees(psi), math.degrees(self.grasp_yaw), t['front_conf']))
             self.last_perc = env.last_perc_step
+            self.rescan_cycles = 0
             self._goto('pregrasp')
             return self._servo(env, self.pregrasp_pos, self.R_grasp, 0.0)
 
@@ -540,7 +579,7 @@ class _ArmExpert:
                 self.task = None
                 self.target = None
                 self._note('target moved during close -> retry %d' % self.attempts)
-                if self.attempts <= 5:
+                if self.attempts <= self._max_attempts(env):
                     self.retreat_wait = True
                     self._goto('select')
                 else:
@@ -565,7 +604,7 @@ class _ArmExpert:
                 self.task = None
                 self.target = None
                 self._note('over-force fmax=%.1f -> release, retry %d' % (fmax, self.attempts))
-                if self.attempts <= 5:
+                if self.attempts <= self._max_attempts(env):
                     self.retreat_wait = True
                     self._goto('select')
                 else:
@@ -586,7 +625,7 @@ class _ArmExpert:
                 self.task = None
                 self.target = None
                 self._note('close missed (fmin=%.1f fmax=%.1f) -> retry %d' % (fmin, fmax, self.attempts))
-                if self.attempts <= 5:
+                if self.attempts <= self._max_attempts(env):
                     self.retreat_wait = True
                     self._goto('select')
                 else:
@@ -615,13 +654,21 @@ class _ArmExpert:
             a = self._servo(env, self.lift_goal, self.R_grasp, cmd_hold, pos_step=0.004)
             if env.tcp[s][2] >= self.lift_goal[2] - 0.006 or self.t_phase > 80:
                 if float(env.forces[s].min()) < 1.5:
-                    self._note('slip during lift fmin=%.2f' % float(env.forces[s].min()))
-                    self.failed = True
-                    self.fail_reason = 'slip'
-                    self._goto('done')
+                    self._recover_to_select(
+                        env, 'slip_lift fmin=%.2f' % float(env.forces[s].min()))
                 else:
                     self._goto('air')
             return a
+
+        if self.phase in ('air', 'reorient', 'carry'):
+            # v4: dropped object (pinch force gone for several steps) -> re-grasp
+            if float(env.forces[s].min()) < 0.8:
+                self.drop_cnt += 1
+                if self.drop_cnt >= 6:
+                    self._recover_to_select(env, 'dropped_%s' % self.phase)
+                    return self._servo(env, cur, env.tgt_R[s], 0.0)
+            else:
+                self.drop_cnt = 0
 
         if self.phase == 'air':
             a = self._servo(env, self.air_point, self.R_grasp, cmd_hold, pos_step=0.006)

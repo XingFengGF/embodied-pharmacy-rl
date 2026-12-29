@@ -53,6 +53,10 @@ PROJ = os.path.dirname(SCRIPTS)
 DET_ONNX = os.path.join(PROJ, 'models', 'yolo', 'med4_det.onnx')
 POSE_ONNX = os.path.join(PROJ, 'models', 'yolo', 'gripper_pose.onnx')
 DET_NAMES = ['medicine_bottle', 'medicine_box', 'medicine_cabinet', 'robot_gripper']
+try:
+    from anti_collapse_cfg import classify_geometry as _classify_geometry
+except Exception:  # pragma: no cover
+    _classify_geometry = None
 # wrist raycast depth intrinsics (from MJCF <raycastcamera name="*_wrist_camera_depth">)
 DEPTH_W, DEPTH_H, DEPTH_FX, DEPTH_FY, DEPTH_CX, DEPTH_CY = 64, 48, 50.0, 50.0, 32.0, 24.0
 
@@ -350,6 +354,9 @@ class PerceptionTracker:
                         t['front'] = fm / (np.linalg.norm(fm) + 1e-9)
                         t['front_conf'] = float(0.7 * t['front_conf'] + 0.3 * o['front_conf'])
                 t['conf'] = float(0.7 * t['conf'] + 0.3 * o['conf'])
+                t['dims'] = o.get('dims', t.get('dims'))
+                t['geom_conf'] = float(o.get('geom_conf', t.get('geom_conf', 0.0)))
+                t['source'] = o.get('source', t.get('source', 'yolo'))
                 t['n_pts'] = o['n_pts']
                 if o.get('top_z') is not None:
                     t['top_z'] = float(o['top_z']) if t.get('top_z') is None else \
@@ -362,6 +369,8 @@ class PerceptionTracker:
                     'kind': o['kind'], 'center': o['center'].copy(), 'up': o['up'].copy(),
                     'front': o['front'].copy(), 'front_conf': float(o['front_conf']),
                     'conf': float(o['conf']), 'n_pts': int(o['n_pts']), 'miss': 0, 'age': 1,
+                    'dims': o.get('dims'), 'geom_conf': float(o.get('geom_conf', 0.0)),
+                    'source': o.get('source', 'yolo'),
                     'bbox': o.get('bbox'), 'top_z': o.get('top_z')})
                 same_frame.add(len(self.tracks) - 1)
         self.tracks = [t for t in self.tracks if t['miss'] <= self.max_miss]
@@ -618,8 +627,16 @@ class WristPerception:
             if len(p) < 3:
                 continue
             span = float(p[:, 2].max() - p[:, 2].min())
-            wide = max(float(p[:, 0].max() - p[:, 0].min()),
-                       float(p[:, 1].max() - p[:, 1].min())) > 0.055
+            ext = (float(np.percentile(p[:, 0], 98) - np.percentile(p[:, 0], 2)),
+                   float(np.percentile(p[:, 1], 98) - np.percentile(p[:, 1], 2)),
+                   span)
+            # v4: kind from measured proportions, not a fixed width threshold alone;
+            # a wide-but-short cluster is a box even if one axis is occluded
+            if _classify_geometry is not None:
+                gkind, gconf = _classify_geometry(ext[0], ext[1], ext[2])
+            else:
+                gkind, gconf = ('box' if max(ext[0], ext[1]) > 0.055 else 'bottle'), 0.5
+            wide = gkind == 'box'
             if span > 0.075 and wide:
                 # two stacked boxes touch: split at mid height (each box is 0.05 tall)
                 base = float(p[:, 2].min())
@@ -627,11 +644,14 @@ class WristPerception:
                     sel = (p[:, 2] < base + 0.052) if lv == 0 else (p[:, 2] >= base + 0.052)
                     if int(sel.sum()) >= 3:
                         cands.append({'kind': 'box', 'pts': p[sel], 'uv': u[sel],
+                                      'dims': (ext[0], ext[1], 0.05), 'geom_conf': gconf,
                                       'base': base + 0.05 * lv})
             elif wide:
-                cands.append({'kind': 'box', 'pts': p, 'uv': u, 'base': float(p[:, 2].min())})
+                cands.append({'kind': 'box', 'pts': p, 'uv': u, 'dims': ext,
+                              'geom_conf': gconf, 'base': float(p[:, 2].min())})
             else:
-                cands.append({'kind': 'bottle', 'pts': p, 'uv': u, 'base': float(p[:, 2].min())})
+                cands.append({'kind': 'bottle', 'pts': p, 'uv': u, 'dims': ext,
+                              'geom_conf': gconf, 'base': float(p[:, 2].min())})
         return cands
 
     @staticmethod
@@ -864,9 +884,28 @@ class WristPerception:
         extent_xy = 0.0
         if len(p) >= 4:
             extent_xy = float(max(p[:, 0].max() - p[:, 0].min(), p[:, 1].max() - p[:, 1].min()))
+        # v4: unseen medicines have no green front marker. Infer a usable front from
+        # geometry (box: thickness axis towards the camera; bottle: yaw-free, use the
+        # camera direction) with modest confidence so the expert can still grasp, and
+        # report measured dims + geometry confidence for size-scaled force limits.
+        dims = inst.get('dims')
+        if front_conf <= 0.0:
+            if kind == 'box' and box_axis is not None:
+                fh = np.array([float(box_axis[0]), float(box_axis[1]), 0.0])
+                if float(np.linalg.norm(fh)) > 1e-6:
+                    front = fh / np.linalg.norm(fh)
+                    front_conf = 0.45
+            elif kind == 'bottle':
+                fh = cam_pos[:2] - center[:2]
+                if float(np.linalg.norm(fh)) > 1e-6:
+                    fh = fh / np.linalg.norm(fh)
+                    front = np.array([float(fh[0]), float(fh[1]), 0.0])
+                    front_conf = 0.40
         return {'kind': kind, 'center': center, 'up': up, 'front': front,
                 'front_conf': front_conf, 'n_pts': int(len(p)), 'top_z': top_z,
-                'extent_xy': extent_xy}
+                'extent_xy': extent_xy, 'dims': dims,
+                'geom_conf': float(inst.get('geom_conf', 0.0)),
+                'source': det.get('source', 'yolo')}
 
     def _object_pose(self, rgb, cloud, depth, cam_pose, det, exclude=None, blobs=None):
         """Single-detection fallback: build instances inside this detection's box and use the
@@ -930,9 +969,15 @@ class WristPerception:
         cam_pos = np.asarray(cam_pose[:3], dtype=float)
         blobs = self._green_blobs(rgb)
         obj_dets = [d for d in dets if d['name'] in ('medicine_bottle', 'medicine_box')]
+        # v4 geometry-only fallback: competition medicines may be entirely unseen, so a
+        # YOLO miss must not mean "no object". With a known bin region, depth clusters
+        # inside it become candidate objects classified by measured proportions.
+        geometry_only = not obj_dets and self.region is not None
         # candidate points: inside any object detection box, gripper excluded, bin region only
         uv_all = cloud['uv']
         sel = np.zeros(cloud['valid'].shape, dtype=bool)
+        if geometry_only:
+            sel |= cloud['valid']
         for d in obj_dets:
             x1, y1, x2, y2 = d['bbox']
             sel |= (uv_all[..., 0] >= x1 - 4.0) & (uv_all[..., 0] <= x2 + 4.0) & \
@@ -961,6 +1006,20 @@ class WristPerception:
                 continue
             assigned[di] = ii
             used_i.add(ii)
+        if geometry_only:
+            # synthesise one pseudo-detection per geometry instance (bbox from its
+            # projected points); confidence comes from the geometry classification
+            obj_dets = []
+            assigned = {}
+            for ii, inst in enumerate(insts):
+                if len(inst['pts']) < 6:
+                    continue
+                u = inst['uv']
+                obj_dets.append({'name': 'geometry_unknown', 'source': 'geometry',
+                                 'conf': 0.35 + 0.4 * float(inst.get('geom_conf', 0.0)),
+                                 'bbox': (float(u[:, 0].min()), float(u[:, 1].min()),
+                                          float(u[:, 0].max()), float(u[:, 1].max()))})
+                assigned[len(obj_dets) - 1] = ii
         objects = []
         for di, d in enumerate(obj_dets):
             if di not in assigned:
@@ -979,6 +1038,25 @@ class WristPerception:
                     continue  # behind the gripper pinch point (base / knuckle region)
             conf = d['conf'] if est['n_pts'] >= 4 else d['conf'] * 0.6
             objects.append({'conf': conf, 'bbox': d['bbox'], **est})
+        if not geometry_only and self.region is not None:
+            # v4: instances no YOLO detection claimed are likely unseen medicines;
+            # add them via the geometry path instead of dropping them silently
+            claimed = set(assigned.values())
+            for ii, inst in enumerate(insts):
+                if ii in claimed or len(inst['pts']) < 8:
+                    continue
+                u = inst['uv']
+                pseudo = {'name': 'geometry_unknown', 'source': 'geometry',
+                          'conf': 0.30 + 0.4 * float(inst.get('geom_conf', 0.0)),
+                          'bbox': (float(u[:, 0].min()), float(u[:, 1].min()),
+                                   float(u[:, 0].max()), float(u[:, 1].max()))}
+                est = self._instance_pose(rgb, cloud, depth, cam_pose, pseudo, inst,
+                                          blobs=blobs)
+                if est is None:
+                    continue
+                if float(np.linalg.norm(est['center'] - cam_pos)) < 0.09:
+                    continue
+                objects.append({'conf': pseudo['conf'], 'bbox': pseudo['bbox'], **est})
         if len(objects) > 1:
             # two detections of the same object: same xy and same height level.  Stacked boxes
             # share xy but differ in z by 0.05 m, so z must be part of the duplicate test.

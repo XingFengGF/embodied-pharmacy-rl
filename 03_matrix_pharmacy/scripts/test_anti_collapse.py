@@ -151,17 +151,21 @@ def main():
           abs(probs[0] - 0.2) < 1e-9 and abs(probs[-1] - 0.8) < 1e-9 and
           all(b > a for a, b in zip(probs, probs[1:])), str([round(p, 2) for p in probs]))
     check('dagger_defaults',
-          cfg.DAGGER_ITERS == 10 and cfg.DAGGER_EPISODES == 16 and cfg.DAGGER_EVAL_EPISODES == 20)
+          cfg.DAGGER_ITERS == 6 and cfg.DAGGER_EPISODES == 12 and cfg.DAGGER_EVAL_EPISODES == 12,
+          '(v4 cost cut)')
     k_more_placed = cfg.dagger_score_key(0.0, 1.0, 0.2, 0.3, -50)
     k_more_succ = cfg.dagger_score_key(0.5, 0.5, 0.2, 0.3, -50)
-    k_more_grasp = cfg.dagger_score_key(0.0, 0.5, 0.8, 0.3, -50)
+    k_more_lift = cfg.dagger_score_key(0.0, 0.5, 0.2, 0.3, -50, lift_rate=0.6)
+    k_more_grasp = cfg.dagger_score_key(0.0, 0.5, 0.8, 0.3, -50, lift_rate=0.1)
     check('dagger_selection_order',
-          k_more_placed > k_more_succ > k_more_grasp, '(placed > success > grasp)')
+          k_more_placed > k_more_succ > k_more_lift > k_more_grasp,
+          '(v4: placed > success > lift > grasp)')
     check('ppo_gate_threshold', cfg.should_run_ppo(0.19) is False and cfg.should_run_ppo(0.20) is True)
     check('train_defaults',
-          cfg.TRAIN_CURRICULUM == 0 and cfg.TRAIN_MAX_STEPS == 600 and
-          cfg.TRAIN_BC_EPISODES == 150 and cfg.TRAIN_UPDATES == 80 and
-          cfg.TRAIN_HIDDEN == 256 and cfg.TRAIN_EPISODES_PER_UPDATE == 16)
+          cfg.TRAIN_CURRICULUM == 0 and cfg.TRAIN_MAX_STEPS == 400 and
+          cfg.TRAIN_BC_EPISODES == 150 and cfg.TRAIN_UPDATES == 60 and
+          cfg.TRAIN_HIDDEN == 256 and cfg.TRAIN_EPISODES_PER_UPDATE == 16,
+          '(v4: max_steps back to 400)')
 
     # ---- 6. training script wiring ----
     train_src = read_src('train_clutter_rl.py')
@@ -181,10 +185,13 @@ def main():
     # ---- 7. round 2: force shield + log over-force penalty (T-22) ----
     act = np.ones(cfg.ACT_DIM)  # saturated closing on both arms
     grip_q = [0.85, 0.85]       # closure fraction ~0.5
-    # expert-level force: shield must not trigger
-    out, lvl = cfg.force_shield_action(act, [[5.0, 11.0], [3.0, 4.0]], grip_q,
-                                       [10.0, 15.0], [18.0, 30.0])
-    check('shield_expert_untouched', lvl == [0, 0] and np.allclose(out, act), str(lvl))
+    # expert-level force with an expert-like (unsaturated) command: shield must not trigger
+    act_expert = np.zeros(cfg.ACT_DIM)
+    act_expert[6] = act_expert[13] = 0.2  # cmd 0.6 vs closure 0.5
+    out, lvl = cfg.force_shield_action(act_expert, [[5.0, 11.0], [3.0, 4.0]], grip_q,
+                                       [10.0, 15.0], [18.0, 30.0],
+                                       prev_forces=[[5.0, 10.5], [3.0, 4.0]])
+    check('shield_expert_untouched', lvl == [0, 0] and np.allclose(out, act_expert), str(lvl))
     # safe-level force on right: gripper capped near current closure, position damped
     out, lvl = cfg.force_shield_action(act, [[13.0, 13.0], [3.0, 4.0]], grip_q,
                                        [10.0, 15.0], [18.0, 30.0])
@@ -209,7 +216,7 @@ def main():
     # ---- 8. round 2: PPO tightening + 20-episode fixed-seed selection ----
     check('ppo_round2_defaults',
           cfg.PPO_LR == 4e-5 and cfg.KL_REF_BETA == 0.5 and
-          cfg.PPO_EVAL_EPISODES == 20 and cfg.PPO_EVAL_EVERY == 5 and
+          cfg.PPO_EVAL_EPISODES == 12 and cfg.PPO_EVAL_EVERY == 5 and
           cfg.PPO_EVAL_SEED0 == 70000)
     for pat in (r"--eval-episodes', type=int, default=PPO_EVAL_EPISODES",
                 r"--eval-every', type=int, default=PPO_EVAL_EVERY",
@@ -230,6 +237,71 @@ def main():
                 r"--bc-epochs', type=int, default=TRAIN_BC_EPOCHS"):
         check('train_round3_wiring:' + pat[:28], re.search(pat, train_src) is not None)
     check('env_round3_wiring', 'rate_limit_action' in env_src and 'M_SUCCESS' in env_src)
+
+
+    # ---- 10. v4: predictive shield (v3 crush 24%: shield reacted too late) ----
+    # fast rise 4->9 N in one step, F_safe=10: predicted crossing -> crush-level release
+    out, lvl = cfg.force_shield_action(act, [[9.0, 9.0], [3.0, 4.0]], grip_q,
+                                       [10.0, 15.0], [18.0, 30.0],
+                                       prev_forces=[[4.0, 4.0], [3.0, 4.0]])
+    check('shield_predictive_crush', lvl[0] == 2 and np.allclose(out[0:6], 0.0),
+          '(lvl=%s)' % (lvl,))
+    # moderate fast rise 6->8 N: predicted safe crossing -> closing nearly frozen
+    out, lvl = cfg.force_shield_action(act, [[8.0, 8.0], [3.0, 4.0]], grip_q,
+                                       [10.0, 15.0], [18.0, 30.0],
+                                       prev_forces=[[6.0, 6.0], [3.0, 4.0]])
+    check('shield_predictive_safe', lvl[0] == 1 and out[6] < 0.05, '(grip=%.3f)' % out[6])
+    # same force, slow rise (expert-like): no predictive trigger
+    out, lvl = cfg.force_shield_action(act_expert, [[8.0, 8.0], [3.0, 4.0]], grip_q,
+                                       [10.0, 15.0], [18.0, 30.0],
+                                       prev_forces=[[7.8, 7.8], [3.0, 4.0]])
+    check('shield_no_trigger_slow_rise', lvl == [0, 0], str(lvl))
+    # saturated command at contact onset: closing slowed to a creep
+    out, lvl = cfg.force_shield_action(act, [[5.0, 5.0], [3.0, 4.0]], [0.34, 0.85],
+                                       [10.0, 15.0], [18.0, 30.0],
+                                       prev_forces=[[4.8, 4.8], [3.0, 4.0]])
+    check('shield_contact_slowdown', lvl[0] == 1 and out[6] < -0.5, '(grip=%.3f)' % out[6])
+    check('env_predictive_wiring', 'prev_forces' in env_src and '_prev_forces' in env_src)
+    # asymmetric rate limit: closing slow, opening fast
+    out_open = cfg.rate_limit_action(-np.ones(cfg.ACT_DIM), np.ones(cfg.ACT_DIM))
+    check('rate_limit_opening_fast',
+          abs(out_open[6] - (1.0 - cfg.GRIPPER_OPEN_RATE_STEP)) < 1e-9 and
+          cfg.GRIPPER_RATE_STEP < cfg.GRIPPER_OPEN_RATE_STEP)
+
+    # ---- 11. v4: geometry classification + size-scaled force limits ----
+    check('geom_box', cfg.classify_geometry(0.10, 0.025, 0.05)[0] == 'box')
+    check('geom_bottle', cfg.classify_geometry(0.04, 0.04, 0.10)[0] == 'bottle')
+    check('geom_unknown_low_conf', cfg.classify_geometry(0.05, 0.05, 0.03)[1] < 0.6)
+    fs, fc = cfg.grasp_force_limits('box', (0.10, 0.05, 0.05), {'box': 10.0}, {'box': 18.0})
+    check('force_limits_scale_with_size', fs > 10.0 and fc > 18.0, '(fs=%.1f fc=%.1f)' % (fs, fc))
+    fs0, fc0 = cfg.grasp_force_limits('box', None, {'box': 10.0}, {'box': 18.0})
+    check('force_limits_default_without_dims', fs0 == 10.0 and fc0 == 18.0)
+    perc_src = read_src('perception_yolo.py')
+    check('perc_geometry_fallback',
+          'geometry_only' in perc_src and 'geometry_unknown' in perc_src and
+          'classify_geometry' in perc_src and 'geom_conf' in perc_src)
+    check('env_geometry_fields', "'geom_conf'" in env_src and "'dims'" in env_src)
+
+    # ---- 12. v4: expert recovery + configurable profile ----
+    expert_src = read_src('clutter_expert.py')
+    check('expert_recovery',
+          '_recover_to_select' in expert_src and 'dropped_' in expert_src and
+          'rescan cycle' in expert_src)
+    check('expert_geom_feasible', "t.get('geom_conf', 0.0)) >= 0.6" in expert_src)
+    check('robot_profile_config',
+          'robot_profile' in env_src and 'expert_cfg' in env_src and
+          '_max_attempts' in expert_src)
+
+    # ---- 13. v4: DAgger quality gate + training cost defaults ----
+    keep, next_p, bad, stop = cfg.dagger_quality_gate(0.0, 0.10, 0.8, 0)
+    check('dagger_gate_drops_bad_data', keep is False and next_p < 0.8 and bad == 1 and not stop)
+    keep, next_p, bad, stop = cfg.dagger_quality_gate(0.0, 0.10, 0.48, 1)
+    check('dagger_gate_stops_after_two_bad', stop is True and bad == 2)
+    keep, next_p, bad, stop = cfg.dagger_quality_gate(0.25, 0.9, 0.5, 1)
+    check('dagger_gate_keeps_good_data', keep is True and bad == 0 and not stop)
+    check('train_gui_opt_in', "'--gui'" in train_src and 'args.gui and not args.no_gui' in train_src)
+    check('train_dagger_gate_wiring', 'dagger_quality_gate(' in train_src)
+    check('train_lift_before_grasp_key', 'key = (esr, eplm, elr, eor, egr' in train_src)
 
     print('\nALL ANTI-COLLAPSE CHECKS PASSED (%d checks)' % len(CHECKS))
 
