@@ -135,11 +135,11 @@ def dagger_quality_gate(collect_success_rate, collect_grasp_rate, policy_prob, b
 
 
 def over_force_penalty(fmax, f_safe):
-    """Log-scale over-force penalty: 20 N and 276 N must not cost the same (T-22)."""
-    if fmax <= f_safe:
-        return 0.0
-    return float(min(R_OVER_FORCE_CAP,
-                     R_OVER_FORCE * np.log1p((float(fmax) - float(f_safe)) / max(float(f_safe), 1e-6))))
+    """v5 uncapped over-force penalty (was log-scale capped at 1/step: 18 N and
+    1000 N cost almost the same, so the policy had no gradient to grip gently).
+    Quadratic in overshoot ratio; see skill_cfg.over_force_penalty_v5."""
+    from skill_cfg import over_force_penalty_v5
+    return over_force_penalty_v5(fmax, f_safe)
 
 
 def force_shield_action(action, forces, grip_q, f_safe, f_crush, gripper_cmd_max=1.703,

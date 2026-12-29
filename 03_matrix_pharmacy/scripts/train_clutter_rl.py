@@ -994,15 +994,20 @@ def main():
     ap.add_argument('--yolo-py', type=str, default='',
                     help='python.exe of the CUDA-capable YOLO venv (overrides YOLO_PY / YOLO_VENV / auto-probe)')
     ap.add_argument('--yolo-port', type=int, default=47811)
-    ap.add_argument('--workers', type=int, default=5,
-                    help='parallel env processes: 1 main env (live view) + N-1 background workers '
-                         '(RAM/VRAM bound: ~1.7 GB RAM + ~0.9 GB VRAM per env -> 5-6 max on 16 GB)')
+    from skill_cfg import default_workers as _default_workers
+    ap.add_argument('--workers', type=int, default=_default_workers(),
+                    help='parallel env processes: 1 main env + N-1 background workers '
+                         '(v5: CPU was never half used at 5 workers on 16 cores; default '
+                         'cores-4 capped at 12. Pose-oracle mode skips YOLO VRAM; with '
+                         'perception watch RAM/VRAM per env)')
     ap.add_argument('--resume', type=str, default='')
     ap.add_argument('--init-from', type=str, default='',
                     help='load policy weights as the starting point but still run BC/DAgger '
                          '(curriculum warm start, e.g. c0 policy -> c1 fine-tune)')
     ap.add_argument('--no-force-shield', action='store_true',
                     help='disable the round-2 controller-layer force shield (ablation only)')
+    ap.add_argument('--no-hard-clamp', action='store_true',
+                    help='disable the v5 measured-force hard clamp (ablation only)')
     args = ap.parse_args()
 
     stamp = datetime.now().strftime('%Y%m%d_%H%M%S')
@@ -1019,7 +1024,8 @@ def main():
                                     args.yolo_port, args.yolo_py or None)
     env = ClutterEnv(seed=args.seed, curriculum=args.curriculum, use_perception=use_perc,
                      perception_every=args.perception_every, max_steps=args.max_steps,
-                     render_gui=bool(args.gui and not args.no_gui), force_shield=not args.no_force_shield)
+                     render_gui=bool(args.gui and not args.no_gui), force_shield=not args.no_force_shield,
+                     hard_clamp=not args.no_hard_clamp)
     print('[run] force_shield=%s lr=%g kl_ref=%g eval=%d eps every %d (fixed seeds %d+)'
           % (not args.no_force_shield, args.lr, args.kl_ref, args.eval_episodes,
              args.eval_every, PPO_EVAL_SEED0), flush=True)
@@ -1039,7 +1045,8 @@ def main():
             args.workers - 1,
             dict(seed=args.seed, curriculum=args.curriculum, use_perception=use_perc,
                  perception_every=args.perception_every, max_steps=args.max_steps,
-                 render_gui=False, force_shield=not args.no_force_shield),
+                 render_gui=False, force_shield=not args.no_force_shield,
+                 hard_clamp=not args.no_hard_clamp),
             dict(obs_dim=OBS_DIM, act_dim=ACT_DIM, hidden=args.hidden, lr=args.lr,
                  gamma=args.gamma, lam=args.lam, log_std_init=args.log_std_init,
                  critic_obs_dim=CRITIC_OBS_DIM, seed=args.seed))

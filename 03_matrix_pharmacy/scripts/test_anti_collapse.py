@@ -303,6 +303,73 @@ def main():
     check('train_dagger_gate_wiring', 'dagger_quality_gate(' in train_src)
     check('train_lift_before_grasp_key', 'key = (esr, eplm, elr, eor, egr' in train_src)
 
+    # ---- 14. v5: reward redesign (crush not a cheap exit, uncapped over-force) ----
+    import skill_cfg as sk
+    check('over_force_uncapped', cfg.over_force_penalty(200.0, 10.0) >
+          10 * cfg.over_force_penalty(20.0, 10.0) > 0)
+    check('over_force_zero_below_safe', cfg.over_force_penalty(8.0, 10.0) == 0.0)
+    early = sk.terminal_penalty('crush', 50, 400)
+    late = sk.terminal_penalty('crush', 390, 400)
+    check('crush_not_cheap_exit', early > late > sk.R_CRUSH_V5,
+          '(early=%.1f late=%.1f)' % (early, late))
+    check('lift_shaping_positive_only',
+          sk.lift_shaping(0.0, 0.10) > 0 and sk.lift_shaping(0.10, 0.05) == 0.0 and
+          sk.lift_shaping(0.14, 0.30) == sk.lift_shaping(0.14, 0.15))
+    check('grasp_no_lift_ramp',
+          sk.grasp_no_lift_penalty(10) == 0.0 and
+          0 < sk.grasp_no_lift_penalty(60) < sk.grasp_no_lift_penalty(200) <=
+          sk.R_GRASP_NO_LIFT_CAP)
+    check('env_v5_reward_wiring',
+          '_terminal_penalty(' in env_src and '_lift_shaping(' in env_src and
+          '_grasp_no_lift_penalty(' in env_src and 'R_CRUSH = 60.0' in env_src)
+
+    # ---- 15. v5: hard force clamp ----
+    a_sat = np.ones(14)
+    a_out, lv = sk.hard_clamp_action(a_sat, [[8.0, 7.0], [3.0, 3.0]], [0.5, 0.5],
+                                     [10.0, 10.0], [18.0, 18.0])
+    check('hard_clamp_expert_untouched', lv == [0, 0] and np.allclose(a_out, a_sat))
+    a_out, lv = sk.hard_clamp_action(a_sat, [[11.0, 9.0], [3.0, 3.0]], [0.85, 0.5],
+                                     [10.0, 10.0], [18.0, 18.0])
+    check('hard_clamp_freezes_closing', lv[0] == 1 and
+          0.5 * (a_out[6] + 1.0) <= 0.85 / 1.703 + 1e-9)
+    a_out, lv = sk.hard_clamp_action(a_sat, [[14.0, 12.0], [3.0, 3.0]], [1.2, 0.5],
+                                     [10.0, 10.0], [18.0, 18.0])
+    check('hard_clamp_estop', lv[0] == 2 and np.allclose(a_out[0:6], 0.0) and
+          0.5 * (a_out[6] + 1.0) < 1.2 / 1.703)
+    check('env_hard_clamp_wiring',
+          '_hard_clamp_action(' in env_src and 'hard_clamp_triggers' in env_src)
+
+    # ---- 16. v5: skill lines + worker allocation ----
+    check('skill_specs_complete',
+          set(sk.SKILLS) == {'grasp', 'orient', 'lift_carry', 'place', 'full'} and
+          all(sk.SKILLS[s]['max_steps'] <= 250 for s in sk.SKILL_ORDER[:-1]))
+    alloc = sk.allocate_workers(11)
+    check('worker_alloc_sums', sum(alloc.values()) == 11 and all(v >= 1 for v in alloc.values()),
+          str(alloc))
+    check('worker_alloc_small', sum(sk.allocate_workers(3).values()) == 3)
+    check('default_workers_headroom',
+          sk.default_workers(16) == 12 and sk.default_workers(8) == 4 and
+          sk.default_workers(4) == 2)
+    check('skill_success_criteria',
+          sk.skill_success('grasp', {'grasped': True, 'held': True, 'peak_force': 8,
+                                     'f_crush': 18}) and
+          not sk.skill_success('grasp', {'grasped': True, 'held': True,
+                                         'peak_force': 30, 'f_crush': 18}) and
+          sk.skill_success('orient', {'held': True, 'up_z': 0.99, 'cos_front': 0.98}) and
+          not sk.skill_success('lift_carry', {'lifted': True, 'dropped': True}))
+    check('chained_estimate', abs(sk.chained_success_estimate(
+        {'grasp': 0.95, 'lift_carry': 0.95, 'place': 0.95}) - 0.95 ** 3) < 1e-9)
+    skill_env_src = read_src('skill_env.py')
+    train_skills_src = read_src('train_skills.py')
+    check('skill_env_wiring',
+          'class SkillEnv' in skill_env_src and '_preroll' in skill_env_src and
+          'abnormal' in skill_env_src)
+    check('train_skills_parallel',
+          'allocate_workers' in train_skills_src and 'dispatch(' in train_skills_src and
+          'ckpt_skill_' in train_skills_src)
+    check('train_workers_expanded', 'default_workers' in train_src and
+          '--no-hard-clamp' in train_src)
+
     print('\nALL ANTI-COLLAPSE CHECKS PASSED (%d checks)' % len(CHECKS))
 
 

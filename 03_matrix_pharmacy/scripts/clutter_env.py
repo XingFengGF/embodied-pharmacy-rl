@@ -70,13 +70,25 @@ except Exception:  # pragma: no cover
     _over_force_penalty = None
     _rate_limit_action = None
     _grasp_force_limits = None
+try:
+    # v5: hard force clamp + reward redesign (skill_cfg is pure NumPy)
+    from skill_cfg import HARD_CLAMP as _HARD_CLAMP, \
+        hard_clamp_action as _hard_clamp_action, \
+        terminal_penalty as _terminal_penalty, lift_shaping as _lift_shaping, \
+        grasp_no_lift_penalty as _grasp_no_lift_penalty
+except Exception:  # pragma: no cover
+    _HARD_CLAMP = False
+    _hard_clamp_action = None
+    _terminal_penalty = None
+    _lift_shaping = None
+    _grasp_no_lift_penalty = None
 K_PHI = float(_AC_K_PHI)  # anti-collapse: 20 -> 5 (phi in [0, 1])
 R_TIME = 0.01            # per-step time cost (T-06: 0.03 -> 0.01; stalling must cost less than exploring)
 R_SMOOTH = 0.002
 R_OVER_FORCE = 0.2       # log-scale over-force penalty coefficient (round 2, see anti_collapse_cfg)
 R_DROP = 5.0
-R_CRUSH = 20.0
-R_FELL = 20.0
+R_CRUSH = 60.0  # v5: was 20 with termination = cheap exit; see skill_cfg.terminal_penalty
+R_FELL = 40.0
 R_LOOKAWAY = 0.03        # empty-handed and the wrist camera is tilted up (optical axis z > LOOKUP_Z)
 LOOKUP_Z = 0.10
 R_NO_GRASP = float(_AC_R_NO_GRASP)  # per-step penalty when empty-handed and nothing grasped for > GRASP_GRACE_STEPS (anti-collapse: 0.20 -> 0.03)
@@ -144,7 +156,7 @@ class ClutterEnv:
     def __init__(self, seed=0, curriculum=2, use_perception=True, perception_every=5,
                  max_steps=1600, ctrl_substeps=CTRL_SUBSTEPS, det_conf=0.15,
                  hold_need=HOLD_NEED, xml=XML, manifest=MAN, render_gui=False,
-                 force_shield=None):
+                 force_shield=None, hard_clamp=None):
         self.xml, self.man = xml, manifest
         self.sc = SD.discover(xml, manifest)
         self.man_data = self.sc['manifest']
@@ -163,6 +175,11 @@ class ClutterEnv:
         self.shield_crush_triggers = {s: 0 for s in SIDES}
         self._shield_step = [0, 0]
         self._prev_forces = {s: np.zeros(2) for s in SIDES}  # v4 predictive shield
+        # v5 hard clamp: measured-force command freeze / contact e-stop, default on
+        # whenever the shield is on; independently switchable for ablation
+        self.hard_clamp = bool(_HARD_CLAMP if hard_clamp is None else hard_clamp)
+        self.hard_clamp_triggers = {s: 0 for s in SIDES}
+        self._clamp_step = [0, 0]
 
         # ---------- model ----------
         if self.use_perception or render_gui:
@@ -542,6 +559,10 @@ class ClutterEnv:
         self.shield_crush_triggers = {s: 0 for s in SIDES}
         self._shield_step = [0, 0]
         self._prev_forces = {s: np.zeros(2) for s in SIDES}
+        self.hard_clamp_triggers = {s: 0 for s in SIDES}
+        self._clamp_step = [0, 0]
+        self._held_steps = {s: 0 for s in SIDES}      # v5 grasp-no-lift ramp
+        self._lift_best_z = {n: 0.0 for n in self.active}  # v5 lift shaping (max progress)
         self.held_by = {'right': set(), 'left': set()}
         self.held_est = {s: {'active': False, 'kind': 'box', 'center': np.zeros(3), 'R': np.eye(3),
                              'front_conf': 0.0, 'conf': 0.0, 'z_grasp': None, 'lifted': False,
@@ -994,9 +1015,11 @@ class ClutterEnv:
     def step(self, action):
         a = np.clip(np.asarray(action, dtype=float).reshape(ACT_DIM), -1.0, 1.0)
         self._shield_step = [0, 0]
+        self._clamp_step = [0, 0]
         if self.force_shield and _rate_limit_action is not None:
             a = _rate_limit_action(a, self.prev_action)
-        if self.force_shield and _force_shield_action is not None:
+        if (self.force_shield and _force_shield_action is not None) or \
+                (self.hard_clamp and _hard_clamp_action is not None):
             f_safe, f_crush = [], []
             for s in SIDES:
                 kind_s = self.kind[self.focus[s]] if self.focus.get(s) else 'box'
@@ -1016,10 +1039,20 @@ class ClutterEnv:
                     fs_s, fc_s = self.F_safe[kind_s], self.F_crush[kind_s]
                 f_safe.append(fs_s)
                 f_crush.append(fc_s)
-            a, self._shield_step = _force_shield_action(
-                a, [self.forces[s] for s in SIDES], [self.grip_q[s] for s in SIDES],
-                f_safe, f_crush, gripper_cmd_max=GRIPPER_CMD_MAX,
-                prev_forces=[self._prev_forces[s] for s in SIDES])
+            if self.force_shield and _force_shield_action is not None:
+                a, self._shield_step = _force_shield_action(
+                    a, [self.forces[s] for s in SIDES], [self.grip_q[s] for s in SIDES],
+                    f_safe, f_crush, gripper_cmd_max=GRIPPER_CMD_MAX,
+                    prev_forces=[self._prev_forces[s] for s in SIDES])
+            # v5 hard clamp stacks on top: measured force >= F_safe freezes closing,
+            # >= 0.75*F_crush e-stops. The predictive layer alone left crush at 10/20.
+            if self.hard_clamp and _hard_clamp_action is not None:
+                a, self._clamp_step = _hard_clamp_action(
+                    a, [self.forces[s] for s in SIDES], [self.grip_q[s] for s in SIDES],
+                    f_safe, f_crush, gripper_cmd_max=GRIPPER_CMD_MAX)
+                for s, lvl in zip(SIDES, self._clamp_step):
+                    if lvl >= 1:
+                        self.hard_clamp_triggers[s] += 1
             self._prev_forces = {s: np.asarray(self.forces[s], dtype=float).copy()
                                  for s in SIDES}
             for s, lvl in zip(SIDES, self._shield_step):
@@ -1086,7 +1119,9 @@ class ClutterEnv:
                     'placed': sorted(self.placed), 'placed_by': dict(self.placed_by),
                     'shield_level': list(self._shield_step),
                     'shield_triggers': dict(self.shield_triggers),
-                    'shield_crush_triggers': dict(self.shield_crush_triggers)}
+                    'shield_crush_triggers': dict(self.shield_crush_triggers),
+                    'clamp_level': list(self._clamp_step),
+                    'hard_clamp_triggers': dict(self.hard_clamp_triggers)}
             self.info = info
             try:
                 self.data.reset(self.model)
@@ -1154,6 +1189,21 @@ class ClutterEnv:
         self._held_prev = set(self.held)
         if not self.held and (self.steps - self.last_grasp_step) > GRASP_GRACE_STEPS:
             r -= R_NO_GRASP
+        # v5: continuous lift shaping + escalating grasp-no-lift penalty. The lift
+        # milestone (+8) was unreachable, so nothing rewarded raising the box;
+        # timeout_grasp_no_lift was 52% of failures.
+        if _lift_shaping is not None:
+            for n in self.active:
+                if n in self.held:
+                    z_rel = float(self.gt[n][0][2] - self.z0[n])
+                    r += _lift_shaping(self._lift_best_z.get(n, 0.0), z_rel)
+                    self._lift_best_z[n] = max(self._lift_best_z.get(n, 0.0), z_rel)
+        if _grasp_no_lift_penalty is not None:
+            for s in SIDES:
+                held_unlifted = any(n in self.held_by[s] and n not in self.ever_lifted
+                                    for n in self.active)
+                self._held_steps[s] = self._held_steps[s] + 1 if held_unlifted else 0
+                r -= _grasp_no_lift_penalty(self._held_steps[s])
         # per-object milestones + drop watch
         for n in self.active:
             ms = self.obj_ms[n]
@@ -1203,7 +1253,9 @@ class ClutterEnv:
                 'placed': sorted(self.placed), 'placed_by': dict(self.placed_by),
                 'shield_level': list(self._shield_step),
                 'shield_triggers': dict(self.shield_triggers),
-                'shield_crush_triggers': dict(self.shield_crush_triggers)}
+                'shield_crush_triggers': dict(self.shield_crush_triggers),
+                    'clamp_level': list(self._clamp_step),
+                    'hard_clamp_triggers': dict(self.hard_clamp_triggers)}
         # crush: a held object squeezed above its crush force by the arm holding it
         for n in self.held:
             for s in SIDES:
@@ -1216,7 +1268,13 @@ class ClutterEnv:
                     fail = 'fell'
                     break
         if fail is not None:
-            r -= (R_CRUSH if fail == 'crush' else R_FELL)
+            # v5: crush/fell also pays the remaining steps' unavoidable costs, so
+            # terminating early is never a cheap exit (was flat -20, episode over)
+            if _terminal_penalty is not None:
+                r -= _terminal_penalty(fail, self.steps, self.max_steps,
+                                       r_time=R_TIME, r_no_grasp=R_NO_GRASP)
+            else:
+                r -= (R_CRUSH if fail == 'crush' else R_FELL)
             self.done = True
             info['fail'] = fail
         else:
