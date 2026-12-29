@@ -1,0 +1,83 @@
+{
+  "generated_at": "2026-12-29 17:40:48",
+  "policy": "ppo",
+  "ckpt": "logs\\clutter_rl\\run_pose_oracle_c1_v3\\ckpt_best_overall.npz",
+  "episodes_per_cell": 20,
+  "seed_base": 950000,
+  "max_steps": 1200,
+  "perception_every": 6,
+  "gpu_yolo": false,
+  "interrupted": null,
+  "cells": [
+    {
+      "cell": "c1_noperc",
+      "curriculum": 1,
+      "perception": 0,
+      "episodes": 20,
+      "success_n": 0,
+      "success_rate": 0.0,
+      "ci95_low": 0.0,
+      "ci95_high": 0.1611,
+      "grasp_rate": 0.6,
+      "lift_rate": 0.3,
+      "orient_rate": 0.3,
+      "place_rate": 0.2,
+      "drop_rate": 0.15,
+      "disturb_rate": 0.0,
+      "placed_frac_mean": 0.05,
+      "steps_mean": 965.6,
+      "return_mean": -202.02,
+      "phi_mean": 0.57,
+      "peak_force_p95": 2247.8,
+      "ms_step_mean": 15.1,
+      "ms_step_p95_mean": 20.7,
+      "ms_perc_mean": 15.1,
+      "action_jerk_mean": 0.39413,
+      "fail_classes": {
+        "crush": 4,
+        "fell": 1,
+        "timeout": 15
+      },
+      "wall_s_total": 296.1
+    }
+  ],
+  "overall": {
+    "policy": "ppo",
+    "episodes": 20,
+    "success_n": 0,
+    "success_rate": 0.0,
+    "ci95_low": 0.0,
+    "ci95_high": 0.1611,
+    "grasp_rate": 0.6,
+    "lift_rate": 0.3,
+    "orient_rate": 0.3,
+    "place_rate": 0.2,
+    "drop_rate": 0.15,
+    "disturb_rate": 0.0,
+    "placed_frac_mean": 0.05,
+    "steps_mean": 965.6,
+    "return_mean": -202.02,
+    "phi_mean": 0.57,
+    "peak_force_p95": 2247.8,
+    "ms_step_mean": 15.1,
+    "ms_step_p95_mean": 20.7,
+    "ms_perc_mean": 15.1,
+    "action_jerk_mean": 0.39413,
+    "fail_classes": {
+      "crush": 4,
+      "fell": 1,
+      "timeout": 15
+    },
+    "wall_s_total": 296.1
+  },
+  "runs": [
+    {
+      "cell": "c1_noperc",
+      "curriculum": 1,
+      "perception": false,
+      "episodes": 20,
+      "success": 0,
+      "wall_s": 296.1
+    }
+  ]
+}

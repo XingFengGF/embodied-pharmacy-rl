@@ -1,0 +1,320 @@
+﻿python.exe : Motphys profiler initialized: disabled
+所在位置 行:15 字符: 2026
++ ... _pharmacy'; & 'D:\matrix sim\motrixsim\.venv\Scripts\python.exe' 'scr ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Motphys profiler initialized: disabled:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[run] out_dir = logs\clutter_rl\run_pose_oracle_c1_v2
+[run] force_shield=True lr=4e-05 kl_ref=0.5 eval=12 eps every 5 (fixed seeds 70000+)
+Motphys profiler initialized: disabled
+[pool] worker 1/4 ready
+Motphys profiler initialized: disabled
+[pool] worker 2/4 ready
+Motphys profiler initialized: disabled
+[pool] worker 3/4 ready
+Motphys profiler initialized: disabled
+[pool] worker 4/4 ready
+[pool] 4 background env workers + 1 main env
+[demo  1 seed=1000] SUCCESS steps=386 ret=161.1 phi=3.95 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo  2 seed=1001] SUCCESS steps=406 ret=155.1 phi=3.96 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo  3 seed=1002] SUCCESS steps=391 ret=161.1 phi=3.95 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo  4 seed=1003] SUCCESS steps=381 ret=166.1 phi=3.95 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo  5 seed=1004] SUCCESS steps=386 ret=165.7 phi=3.94 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo  6 seed=1005] SUCCESS steps=387 ret=161.2 phi=3.96 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo  7 seed=1006] SUCCESS steps=385 ret=156.5 phi=3.95 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo  8 seed=1007] SUCCESS steps=386 ret=156.3 phi=3.95 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo  9 seed=1008] SUCCESS steps=395 ret=160.9 phi=3.95 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 10 seed=1009] SUCCESS steps=381 ret=166.2 phi=3.95 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 11 seed=1010] SUCCESS steps=400 ret=160.7 phi=3.95 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 12 seed=1011] fail steps=1200 ret=-120.5 phi=3.08 fail=timeout ms=['grasp', 'lift', 'orient', 'place']
+[demo 13 seed=1012] SUCCESS steps=394 ret=155.7 phi=3.96 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 14 seed=1013] SUCCESS steps=388 ret=155.9 phi=3.96 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 15 seed=1014] SUCCESS steps=384 ret=155.6 phi=3.95 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 16 seed=1015] fail steps=1200 ret=-96.1 phi=3.08 fail=timeout ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 17 seed=1016] SUCCESS steps=393 ret=165.3 phi=3.94 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 18 seed=1017] SUCCESS steps=418 ret=160.1 phi=3.97 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 19 seed=1018] SUCCESS steps=384 ret=166.0 phi=3.96 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 20 seed=1019] SUCCESS steps=393 ret=160.8 phi=3.96 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 21 seed=1020] SUCCESS steps=387 ret=160.2 phi=3.96 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 22 seed=1021] fail steps=941 ret=80.1 phi=3.49 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 23 seed=1022] SUCCESS steps=390 ret=165.5 phi=3.95 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 24 seed=1023] SUCCESS steps=399 ret=160.8 phi=3.96 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 25 seed=1024] SUCCESS steps=400 ret=165.1 phi=3.95 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 26 seed=1025] SUCCESS steps=394 ret=165.0 phi=3.96 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 27 seed=1026] SUCCESS steps=379 ret=161.2 phi=3.95 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 28 seed=1027] SUCCESS steps=518 ret=135.3 phi=3.94 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 29 seed=1028] SUCCESS steps=466 ret=160.0 phi=3.97 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 30 seed=1029] SUCCESS steps=381 ret=156.2 phi=3.96 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 31 seed=1030] SUCCESS steps=399 ret=165.6 phi=3.96 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 32 seed=1031] SUCCESS steps=398 ret=165.6 phi=3.97 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 33 seed=1032] SUCCESS steps=383 ret=166.3 phi=3.96 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 34 seed=1033] SUCCESS steps=387 ret=161.1 phi=3.97 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 35 seed=1034] SUCCESS steps=388 ret=166.4 phi=3.96 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 36 seed=1035] SUCCESS steps=403 ret=165.1 phi=3.95 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 37 seed=1036] SUCCESS steps=408 ret=165.6 phi=3.94 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 38 seed=1037] SUCCESS steps=398 ret=164.7 phi=3.95 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 39 seed=1038] SUCCESS steps=410 ret=164.6 phi=3.95 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 40 seed=1039] SUCCESS steps=429 ret=154.9 phi=3.97 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 41 seed=1040] SUCCESS steps=386 ret=160.5 phi=3.95 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 42 seed=1041] SUCCESS steps=407 ret=165.0 phi=3.95 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 43 seed=1042] fail steps=1200 ret=-212.3 phi=3.27 fail=timeout ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 44 seed=1043] SUCCESS steps=389 ret=160.9 phi=3.95 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 45 seed=1044] SUCCESS steps=392 ret=165.7 phi=3.96 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 46 seed=1045] SUCCESS steps=394 ret=155.5 phi=3.98 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 47 seed=1046] SUCCESS steps=387 ret=165.7 phi=3.95 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 48 seed=1047] SUCCESS steps=419 ret=164.7 phi=3.95 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 49 seed=1048] SUCCESS steps=390 ret=160.8 phi=3.96 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 50 seed=1049] SUCCESS steps=389 ret=156.1 phi=3.95 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 51 seed=1050] fail steps=1200 ret=-33.3 phi=3.95 fail=timeout ms=['grasp', 'lift', 'orient', 'place']
+[demo 52 seed=1051] SUCCESS steps=380 ret=166.3 phi=3.96 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 53 seed=1052] SUCCESS steps=390 ret=156.0 phi=3.96 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 54 seed=1053] SUCCESS steps=427 ret=159.4 phi=3.96 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 55 seed=1054] SUCCESS steps=396 ret=165.3 phi=3.96 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 56 seed=1055] SUCCESS steps=382 ret=156.2 phi=3.96 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 57 seed=1056] SUCCESS steps=418 ret=160.0 phi=3.96 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 58 seed=1057] SUCCESS steps=397 ret=165.3 phi=3.95 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 59 seed=1058] SUCCESS steps=385 ret=156.0 phi=3.94 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 60 seed=1059] SUCCESS steps=388 ret=165.6 phi=3.95 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 61 seed=1060] SUCCESS steps=399 ret=160.8 phi=3.94 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 62 seed=1061] SUCCESS steps=384 ret=165.9 phi=3.96 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 63 seed=1062] SUCCESS steps=394 ret=164.8 phi=3.96 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 64 seed=1063] SUCCESS steps=415 ret=165.7 phi=3.95 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 65 seed=1064] SUCCESS steps=634 ret=90.8 phi=3.94 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 66 seed=1065] SUCCESS steps=396 ret=160.6 phi=3.96 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 67 seed=1066] SUCCESS steps=392 ret=160.2 phi=3.96 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 68 seed=1067] SUCCESS steps=393 ret=165.6 phi=3.96 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 69 seed=1068] SUCCESS steps=391 ret=150.6 phi=3.95 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 70 seed=1069] SUCCESS steps=416 ret=164.7 phi=3.96 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 71 seed=1070] SUCCESS steps=410 ret=160.5 phi=3.95 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 72 seed=1071] SUCCESS steps=390 ret=161.4 phi=3.96 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 73 seed=1072] SUCCESS steps=378 ret=156.3 phi=3.96 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 74 seed=1073] SUCCESS steps=381 ret=156.2 phi=3.96 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 75 seed=1074] SUCCESS steps=398 ret=150.8 phi=3.96 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 76 seed=1075] SUCCESS steps=394 ret=165.2 phi=3.94 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 77 seed=1076] SUCCESS steps=411 ret=160.1 phi=3.95 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 78 seed=1077] SUCCESS steps=385 ret=165.5 phi=3.96 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 79 seed=1078] SUCCESS steps=387 ret=159.3 phi=3.95 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 80 seed=1079] SUCCESS steps=402 ret=160.9 phi=3.96 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 81 seed=1080] SUCCESS steps=388 ret=165.7 phi=3.96 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 82 seed=1081] SUCCESS steps=399 ret=159.7 phi=3.96 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 83 seed=1082] SUCCESS steps=387 ret=160.6 phi=3.94 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 84 seed=1083] SUCCESS steps=628 ret=91.4 phi=3.95 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 85 seed=1084] SUCCESS steps=398 ret=166.2 phi=3.96 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 86 seed=1085] SUCCESS steps=380 ret=166.4 phi=3.97 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 87 seed=1086] SUCCESS steps=386 ret=161.1 phi=3.97 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 88 seed=1087] SUCCESS steps=382 ret=146.2 phi=3.95 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 89 seed=1088] SUCCESS steps=388 ret=165.7 phi=3.95 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 90 seed=1089] SUCCESS steps=396 ret=160.7 phi=3.95 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 91 seed=1090] SUCCESS steps=383 ret=165.5 phi=3.95 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 92 seed=1091] SUCCESS steps=408 ret=164.5 phi=3.94 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 93 seed=1092] SUCCESS steps=398 ret=165.2 phi=3.94 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 94 seed=1093] SUCCESS steps=381 ret=151.1 phi=3.96 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 95 seed=1094] SUCCESS steps=409 ret=160.2 phi=3.95 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 96 seed=1095] SUCCESS steps=388 ret=160.9 phi=3.95 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 97 seed=1096] SUCCESS steps=399 ret=161.1 phi=3.97 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 98 seed=1097] SUCCESS steps=381 ret=156.1 phi=3.96 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 99 seed=1098] SUCCESS steps=407 ret=160.2 phi=3.96 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 100 seed=1099] SUCCESS steps=397 ret=165.1 phi=3.95 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 101 seed=1100] SUCCESS steps=380 ret=161.2 phi=3.94 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 102 seed=1101] SUCCESS steps=508 ret=163.4 phi=3.96 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 103 seed=1102] SUCCESS steps=401 ret=164.5 phi=3.95 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 104 seed=1103] SUCCESS steps=400 ret=165.7 phi=3.95 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 105 seed=1104] SUCCESS steps=389 ret=160.8 phi=3.93 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 106 seed=1105] SUCCESS steps=381 ret=161.1 phi=3.97 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 107 seed=1106] SUCCESS steps=410 ret=164.7 phi=3.94 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 108 seed=1107] SUCCESS steps=386 ret=165.3 phi=3.96 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 109 seed=1108] SUCCESS steps=399 ret=160.6 phi=3.97 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 110 seed=1109] SUCCESS steps=414 ret=159.9 phi=3.96 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 111 seed=1110] SUCCESS steps=385 ret=156.1 phi=3.96 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 112 seed=1111] SUCCESS steps=388 ret=150.9 phi=3.96 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 113 seed=1112] SUCCESS steps=389 ret=165.6 phi=3.96 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 114 seed=1113] SUCCESS steps=414 ret=165.3 phi=3.96 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 115 seed=1114] SUCCESS steps=401 ret=150.7 phi=3.96 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 116 seed=1115] SUCCESS steps=399 ret=164.5 phi=3.94 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 117 seed=1116] SUCCESS steps=414 ret=164.4 phi=3.95 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 118 seed=1117] SUCCESS steps=388 ret=160.9 phi=3.96 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 119 seed=1118] SUCCESS steps=639 ret=86.5 phi=3.95 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 120 seed=1119] SUCCESS steps=405 ret=159.6 phi=3.96 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 121 seed=1120] SUCCESS steps=394 ret=155.6 phi=3.94 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 122 seed=1121] SUCCESS steps=385 ret=156.2 phi=3.94 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 123 seed=1122] SUCCESS steps=401 ret=161.0 phi=3.95 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 124 seed=1123] SUCCESS steps=375 ret=166.3 phi=3.95 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 125 seed=1124] SUCCESS steps=389 ret=160.9 phi=3.95 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 126 seed=1125] SUCCESS steps=391 ret=155.9 phi=3.97 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 127 seed=1126] SUCCESS steps=379 ret=161.4 phi=3.96 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 128 seed=1127] SUCCESS steps=386 ret=161.3 phi=3.96 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 129 seed=1128] SUCCESS steps=388 ret=156.1 phi=3.96 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 130 seed=1129] SUCCESS steps=398 ret=159.6 phi=3.96 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 131 seed=1130] SUCCESS steps=414 ret=164.7 phi=3.95 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 132 seed=1131] SUCCESS steps=385 ret=165.5 phi=3.94 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 133 seed=1132] SUCCESS steps=392 ret=165.8 phi=3.94 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 134 seed=1133] SUCCESS steps=388 ret=160.3 phi=3.95 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 135 seed=1134] SUCCESS steps=387 ret=160.9 phi=3.96 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 136 seed=1135] SUCCESS steps=393 ret=165.0 phi=3.97 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 137 seed=1136] SUCCESS steps=407 ret=155.7 phi=3.97 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 138 seed=1137] SUCCESS steps=390 ret=161.3 phi=3.95 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 139 seed=1138] SUCCESS steps=911 ret=44.5 phi=3.96 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 140 seed=1139] SUCCESS steps=386 ret=160.8 phi=3.96 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 141 seed=1140] SUCCESS steps=405 ret=164.5 phi=3.95 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 142 seed=1141] SUCCESS steps=403 ret=155.2 phi=3.95 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 143 seed=1142] SUCCESS steps=394 ret=165.4 phi=3.94 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 144 seed=1143] SUCCESS steps=390 ret=156.1 phi=3.96 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 145 seed=1144] SUCCESS steps=392 ret=160.3 phi=3.95 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 146 seed=1145] SUCCESS steps=391 ret=165.7 phi=3.94 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 147 seed=1146] SUCCESS steps=391 ret=155.7 phi=3.96 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 148 seed=1147] SUCCESS steps=386 ret=151.0 phi=3.94 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 149 seed=1148] SUCCESS steps=408 ret=164.8 phi=3.95 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 150 seed=1149] SUCCESS steps=381 ret=151.3 phi=3.97 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 151 seed=1150] SUCCESS steps=394 ret=165.3 phi=3.96 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 152 seed=1151] SUCCESS steps=389 ret=160.9 phi=3.96 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 153 seed=1152] SUCCESS steps=381 ret=161.3 phi=3.95 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 154 seed=1153] SUCCESS steps=393 ret=165.4 phi=3.95 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[demo 155 seed=1154] SUCCESS steps=405 ret=165.1 phi=3.95 fail=None ms=['grasp', 'lift', 'orient', 'place']
+[bc] demos 150/155 successful, 60636 transitions, 326s
+[bc] obs norm fitted: mean/std over 60636 transitions (frozen)
+[bc actor] epoch   0 huber 0.2259
+[bc actor] epoch  20 huber 0.0542
+[bc actor] epoch  40 huber 0.0459
+[bc actor] epoch  60 huber 0.0418
+[bc actor] epoch  80 huber 0.0406
+[bc actor] epoch 100 huber 0.0368
+[bc actor] epoch 119 huber 0.0351
+[bc actor] best train loss 0.0351
+[bc critic] epoch   0 mse 90.0
+[bc critic] epoch  20 mse 6.3
+[bc critic] epoch  40 mse 2.9
+[bc critic] epoch  59 mse 1.7
+  [eval  1 seed=70000] fail steps=119 ret=-88.7 phi=0.54 fail=crush ms=['grasp']
+  [eval  2 seed=70001] fail steps=1200 ret=-675.2 phi=0.46 fail=timeout ms=[]
+  [eval  3 seed=70002] fail steps=1200 ret=-451.6 phi=0.17 fail=timeout ms=[]
+  [eval  4 seed=70003] fail steps=1200 ret=-565.1 phi=0.54 fail=timeout ms=['grasp']
+  [eval  5 seed=70004] fail steps=94 ret=-36.0 phi=0.58 fail=crush ms=['grasp']
+  [eval  6 seed=70005] fail steps=1200 ret=-854.2 phi=0.26 fail=timeout ms=[]
+  [eval  7 seed=70006] fail steps=178 ret=-114.5 phi=0.50 fail=crush ms=[]
+  [eval  8 seed=70007] fail steps=347 ret=-189.4 phi=0.56 fail=crush ms=['grasp']
+  [eval  9 seed=70008] fail steps=1200 ret=-554.5 phi=0.22 fail=timeout ms=[]
+  [eval 10 seed=70009] fail steps=1200 ret=-633.8 phi=0.33 fail=timeout ms=['grasp']
+  [eval 11 seed=70010] fail steps=169 ret=-57.4 phi=0.54 fail=fell ms=[]
+  [eval 12 seed=70011] fail steps=168 ret=-68.9 phi=0.59 fail=crush ms=['grasp']
+[dagger] BC policy closed-loop eval (n=12) succ=0.00 placed=0.00 grasp=0.50 phi=0.44 ret=-357.5
+[demo  1 seed=5000] fail steps=169 ret=-35.0 phi=0.44 fail=crush ms=[]
+[demo  2 seed=5001] fail steps=180 ret=1.7 phi=1.54 fail=crush ms=['drop', 'grasp', 'lift', 'orient']
+[demo  3 seed=5002] fail steps=1200 ret=-80.9 phi=2.35 fail=timeout ms=['grasp', 'lift', 'orient', 'place']
+[demo  4 seed=5003] fail steps=1200 ret=-201.1 phi=2.16 fail=timeout ms=['grasp', 'lift', 'orient', 'place']
+[demo  5 seed=5004] fail steps=293 ret=-14.2 phi=0.79 fail=crush ms=['grasp']
+[demo  6 seed=5005] fail steps=766 ret=-97.1 phi=1.72 fail=crush ms=['drop', 'grasp', 'lift', 'orient']
+[demo  7 seed=5006] SUCCESS steps=1192 ret=75.7 phi=3.89 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo  8 seed=5007] fail steps=875 ret=-132.3 phi=2.09 fail=crush ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo  9 seed=5008] fail steps=1008 ret=30.6 phi=2.34 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 10 seed=5009] fail steps=181 ret=6.3 phi=1.39 fail=crush ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 11 seed=5010] fail steps=1200 ret=-109.9 phi=2.89 fail=timeout ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 12 seed=5011] fail steps=1200 ret=-356.4 phi=2.32 fail=timeout ms=['grasp', 'lift', 'orient', 'place']
+[dagger 1] policy_prob=0.20 1/12 successful, dataset 70100, 64s
+[dagger1 actor] epoch   0 huber 0.1534
+[dagger1 actor] epoch  20 huber 0.0566
+[dagger1 actor] epoch  40 huber 0.0466
+[dagger1 actor] epoch  59 huber 0.0418
+[dagger1 actor] best train loss 0.0417
+[dagger1 critic] epoch   0 mse 8.7
+[dagger1 critic] epoch  20 mse 0.7
+[dagger1 critic] epoch  29 mse 0.6
+  [eval  1 seed=70000] fail steps=1200 ret=-592.5 phi=0.41 fail=timeout ms=[]
+  [eval  2 seed=70001] fail steps=334 ret=-129.2 phi=1.05 fail=crush ms=['grasp', 'lift', 'orient']
+  [eval  3 seed=70002] fail steps=60 ret=-29.9 phi=0.38 fail=crush ms=[]
+  [eval  4 seed=70003] fail steps=187 ret=-131.1 phi=0.20 fail=fell ms=[]
+  [eval  5 seed=70004] fail steps=148 ret=-27.9 phi=0.33 fail=crush ms=[]
+  [eval  6 seed=70005] fail steps=1200 ret=-397.6 phi=0.30 fail=timeout ms=[]
+  [eval  7 seed=70006] fail steps=1200 ret=-848.3 phi=0.28 fail=timeout ms=[]
+  [eval  8 seed=70007] fail steps=1200 ret=-90.9 phi=0.91 fail=timeout ms=['drop', 'grasp', 'lift', 'orient', 'place']
+  [eval  9 seed=70008] fail steps=1200 ret=-319.8 phi=0.64 fail=timeout ms=['drop', 'grasp', 'lift']
+  [eval 10 seed=70009] fail steps=1200 ret=-500.8 phi=0.33 fail=timeout ms=[]
+  [eval 11 seed=70010] fail steps=114 ret=-16.5 phi=0.60 fail=crush ms=['grasp']
+  [eval 12 seed=70011] fail steps=175 ret=-29.7 phi=0.49 fail=crush ms=[]
+[dagger 1] closed-loop eval (n=12) succ=0.00 placed=0.08 grasp=0.33 phi=0.49 ret=-259.5 lift=0.25 (best placed=0.00 succ=0.00 lift=0.00)
+[dagger 1] accepted (new best)
+[demo  1 seed=6000] fail steps=510 ret=6.5 phi=1.66 fail=crush ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo  2 seed=6001] fail steps=71 ret=-13.7 phi=0.64 fail=crush ms=['grasp']
+[demo  3 seed=6002] fail steps=1200 ret=-341.2 phi=0.43 fail=timeout ms=[]
+[demo  4 seed=6003] fail steps=1200 ret=-473.3 phi=0.74 fail=timeout ms=['grasp']
+[demo  5 seed=6004] fail steps=103 ret=-14.6 phi=0.63 fail=crush ms=['grasp']
+[demo  6 seed=6005] fail steps=358 ret=-22.5 phi=0.92 fail=fell ms=['drop', 'grasp', 'lift', 'orient']
+[demo  7 seed=6006] SUCCESS steps=764 ret=135.9 phi=3.80 fail=None ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo  8 seed=6007] fail steps=583 ret=9.4 phi=1.64 fail=fell ms=['grasp', 'lift', 'orient', 'place']
+[demo  9 seed=6008] fail steps=139 ret=-16.4 phi=0.64 fail=crush ms=['grasp']
+[demo 10 seed=6009] fail steps=1200 ret=-141.9 phi=1.64 fail=timeout ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo 11 seed=6010] fail steps=370 ret=-124.0 phi=0.82 fail=crush ms=['grasp']
+[demo 12 seed=6011] fail steps=1200 ret=-25.9 phi=2.34 fail=timeout ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[dagger 2] policy_prob=0.32 1/12 successful, dataset 77798, 61s
+[dagger2 actor] epoch   0 huber 0.1067
+[dagger2 actor] epoch  20 huber 0.0664
+[dagger2 actor] epoch  40 huber 0.0587
+[dagger2 actor] epoch  59 huber 0.0543
+[dagger2 actor] best train loss 0.0543
+[dagger2 critic] epoch   0 mse 2.4
+[dagger2 critic] epoch  20 mse 0.6
+[dagger2 critic] epoch  29 mse 0.5
+  [eval  1 seed=70000] fail steps=80 ret=-34.8 phi=0.38 fail=crush ms=[]
+  [eval  2 seed=70001] fail steps=124 ret=-50.3 phi=0.57 fail=crush ms=['grasp']
+  [eval  3 seed=70002] fail steps=116 ret=-29.6 phi=0.37 fail=crush ms=[]
+  [eval  4 seed=70003] fail steps=1200 ret=-493.7 phi=0.15 fail=timeout ms=[]
+  [eval  5 seed=70004] fail steps=1200 ret=-233.1 phi=0.52 fail=timeout ms=[]
+  [eval  6 seed=70005] fail steps=96 ret=-27.1 phi=0.36 fail=crush ms=[]
+  [eval  7 seed=70006] fail steps=1200 ret=-248.8 phi=0.14 fail=timeout ms=[]
+  [eval  8 seed=70007] fail steps=1200 ret=-319.6 phi=0.31 fail=timeout ms=[]
+  [eval  9 seed=70008] fail steps=495 ret=-202.8 phi=0.35 fail=crush ms=[]
+  [eval 10 seed=70009] fail steps=1200 ret=-535.2 phi=0.56 fail=timeout ms=['grasp']
+  [eval 11 seed=70010] fail steps=1200 ret=-588.1 phi=0.24 fail=timeout ms=[]
+  [eval 12 seed=70011] fail steps=1200 ret=-552.0 phi=0.32 fail=timeout ms=[]
+[dagger 2] closed-loop eval (n=12) succ=0.00 placed=0.00 grasp=0.17 phi=0.35 ret=-276.3 lift=0.00 (best placed=0.08 succ=0.00 lift=0.25)
+[dagger 2] rejected -> rolled back to best policy
+[demo  1 seed=7000] fail steps=1200 ret=-611.6 phi=0.67 fail=timeout ms=['grasp']
+[demo  2 seed=7001] fail steps=1200 ret=-208.9 phi=1.64 fail=timeout ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[demo  3 seed=7002] fail steps=680 ret=-119.8 phi=0.81 fail=crush ms=['grasp']
+[demo  4 seed=7003] fail steps=482 ret=10.2 phi=1.34 fail=crush ms=['grasp', 'lift', 'orient', 'place']
+[demo  5 seed=7004] fail steps=470 ret=-54.7 phi=0.57 fail=crush ms=['grasp']
+[demo  6 seed=7005] fail steps=1200 ret=-34.2 phi=0.74 fail=timeout ms=['grasp']
+[demo  7 seed=7006] fail steps=1200 ret=-171.6 phi=0.80 fail=timeout ms=['grasp']
+[demo  8 seed=7007] fail steps=308 ret=-25.0 phi=0.57 fail=crush ms=['grasp']
+[demo  9 seed=7008] fail steps=335 ret=-44.9 phi=0.47 fail=crush ms=[]
+[demo 10 seed=7009] fail steps=1200 ret=-346.6 phi=0.76 fail=timeout ms=['grasp']
+[demo 11 seed=7010] fail steps=81 ret=-14.1 phi=0.64 fail=crush ms=['grasp']
+[demo 12 seed=7011] fail steps=1200 ret=-114.9 phi=1.66 fail=timeout ms=['drop', 'grasp', 'lift', 'orient', 'place']
+[dagger 3] policy_prob=0.44 0/12 successful, dataset 87354, 65s
+[dagger3 actor] epoch   0 huber 0.2122
+[dagger3 actor] epoch  20 huber 0.1131
+[dagger3 actor] epoch  40 huber 0.0963
+[dagger3 actor] epoch  59 huber 0.0883
+[dagger3 actor] best train loss 0.0883
+[dagger3 critic] epoch   0 mse 2.4
+[dagger3 critic] epoch  20 mse 0.6
+[dagger3 critic] epoch  29 mse 0.5
+Traceback (most recent call last):
+  File "E:\具身智能项目、\matrix_pharmacy\scripts\train_clutter_rl.py", line 1284, in <module>
+    main()
+    ~~~~^^
+  File "E:\具身智能项目、\matrix_pharmacy\scripts\train_clutter_rl.py", line 1154, in main
+    score, ev, est = _quick_eval(70000 + args.seed * 10)
+                     ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\具身智能项目、\matrix_pharmacy\scripts\train_clutter_rl.py", line 1101, in _quick_eval
+    _, _, _, _, _, _, st = ppo_rollout(env, agent, max(1, args.dagger_eval_episodes), seed0,
+                           ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                       args.curriculum, args.max_steps,
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                       np.random.default_rng(args.seed + 321), live=live,
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                       deterministic=True)
+                                       ^^^^^^^^^^^^^^^^^^^
+  File "E:\具身智能项目、\matrix_pharmacy\scripts\train_clutter_rl.py", line 924, in ppo_rollout
+    results[sd] = _rollout_episode(env, agent, sd, curriculum, max_steps, rng, deterministic,
+                  ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+                                   live=live, live_curve_out=live_curve_out)
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\具身智能项目、\matrix_pharmacy\scripts\train_clutter_rl.py", line 62, in _rollout_episode
+    obs, r, done, info = env.step(a_exec)
+                         ~~~~~~~~^^^^^^^^
+  File "E:\具身智能项目、\matrix_pharmacy\scripts\clutter_env.py", line 1058, in step
+    self.model.step(self.data)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^
+RuntimeError: simulation step failed with numerical status 1; reset failed states before reuse; pass result to receive 
+per-environment status codes

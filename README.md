@@ -93,6 +93,16 @@ T-02 独立评估（run23 PPO checkpoint，报告见 `01_文档/03_评估报告_
 
 **默认全量训练（在 PPO 17/80 次更新时按用户要求手动提前停止）**：BC 150/150 演示成功；DAgger 10 轮仅第 6 轮被接受（抓取 0.60、放置均值 0.10、φ 0.36、return −76.0）；PPO 17 次更新仅 1 次 rollback（上轮 33/60），`kl_ref` 0.028→0.086（上轮漂到 1.41），β=0.5 有效抑制漂移，但 eval 抓取 0.15–0.40、抬起 ≤0.10、放置 ≤0.05、success 恒 0；最终 `ckpt_best_overall.npz` 与 `ckpt_dagger_6.npz` MD5 一致。第 5 步 held-out 100 局因提前停止未执行，验收口径（success ≥30%、crush ≤5%、峰值力均值 ≤30 N）仍未达标。核心瓶颈仍是 **lift → orient → place**，且 KL 锚把策略锁在了只会「抓」的弱参考附近。
 
+### 3.5 第四轮 v4：混合架构、泛化改造与 4 盒 Pose-oracle 修复
+
+完整说明见 `01_文档/13_第四轮v4混合架构与泛化改造.md` 与 `01_文档/14_给本地AI的任务说明-v4.md`，提交骨架见 `competition_submission/`。按比赛初赛口径修订：MotrixSim **0.10.0**，从备货区抓取 4 盒药（退热贴 / 999感冒灵颗粒 / 感冒灵颗粒 / 创可贴）放入 4 个指定收纳格，每场景限时 180 s 仿真时间、3 个隐藏场景平均，模型必须参与抓取/转运/放置决策或控制（仅识别定位的模型项计 0 分）；允许读取药盒位姿，禁止修改位姿/吸附/焊接。
+
+**v4 路线**：专家状态机做主干 + 预测式力控安全层（用力的变化率向前投影 3 步提前限闭合，非对称夹爪限速）+ 几何感知通用化（按实测三轴尺寸分类、YOLO 无检出时纯几何聚类降级、无绿色标记时几何推断 front、力限按尺寸缩放）+ 专家加固（滑脱/掉落回 select 重抓、无目标重扫）+ 训练降本（默认关 GUI、max_steps 600→400、DAgger 10×16→6×12、PPO 80→60、DAgger 数据质量门控）。学习策略继续迭代但不再是唯一交付物。
+
+**最新 4-box / Pose-oracle 更新（`9559224`）**：`03_matrix_pharmacy/assets/visual/textures/` 下换成 4 类药盒贴图（保留 `_orig_medbox/` 原图），`pharmacy_clutter.json` 与 1–4 号收纳槽映射同步（c0 用 class0+2）；`clutter_env.py` / `clutter_expert.py` / `train_clutter_rl.py` 修复：锁定轮式底座、放慢 reorient、BC 只用成功演示、仿真失败保护，并新增 `--init-from` 课程热启动。
+
+**Pose-oracle 文本结果**：`03_matrix_pharmacy/logs/clutter_rl/run_pose_oracle_{c0_v1,c1,c1_v2,c1_v3}/` 与 6 组 `diag_expert_*` / `v4_pose_oracle_*` 评估；例如 `v4_pose_oracle_c0_heldout20`（20 局、c0_noperc）抓取 0.95、抬起 0.20、定向 0.20、放置 0、success 0，crush 10/20、p95 峰值力 1688 N——抓取已稳定，抬升与放置仍是主要瓶颈。
+
 ---
 
 ## 4. 仓库内容（原样目录结构）
@@ -102,27 +112,30 @@ README.md                              本文件（背景 / 目标 / 问题 / �
 00_README_迁移说明.md                   迁移与目录说明
 AGENTS.md, CLAUDE.md                    协作 agent 说明
 01_文档/                                设计、Sprint 0 审计、环境配置、接入指南、
-                                        03/04/06/07/08/09/10/11/12 各阶段评估与回传报告
+                                        03/04/06/07/08/09/10/11/12/13/14 各阶段评估与回传报告
+competition_submission/                 比赛提交骨架（run_control / run_model、src 适配层与文档）
 03_matrix_pharmacy/
   README.md, CREDITS.md                 场景说明与素材来源
+  assets/visual/textures/               4 类药盒贴图（含 _orig_medbox/ 原图）
   mjcf/                                 MJCF/XML 场景定义（含 pharmacy_clutter、G1 场景）
   scripts/                              核心实现：
     clutter_env.py                      50 Hz 双臂杂乱抓取环境、观测/奖励/事件
-    clutter_expert.py                   专家策略
+    clutter_expert.py                   专家状态机（重抓、重扫与 v4 加固）
     perception_yolo.py                  双腕 RGB-D + YOLO + 深度反投影 + 形状拟合 + 融合
     ppo_numpy.py                        NumPy PPO（含 KL 锚与 rollback 保护）
     anti_collapse_cfg.py, test_anti_collapse.py
-                                        防塌缩参数集中配置与 35 项合成自检
+                                        防塌缩/预测式力控参数集中配置与合成自检
     train_clutter_rl.py                 BC / DAgger / PPO 主训练流水线
     rl_workers.py, yolo_gpu_worker.py   并行 worker 与 GPU 推理 worker
     eval_clutter.py, eval_clutter_policy.py, eval_perception_accuracy.py, eval_metrics.py
                                         100 局 held-out、策略评估、感知精度评估与统一口径统计
     diag_policy_rollout.py, traj_recorder.py, jepa_latent_mvp.py
                                         轨迹诊断、Phase B/C 轨迹记录与 latent dynamics MVP
-  logs/                                 防塌缩 run_20261228_144044_anti_collapse 与
-    v3 run_20261229_012602_v3_stopped_at_ppo17 文本产物
-    （config.json / metrics.csv / console.log），以及三份 anti_collapse 与六份
-    v3_ctrl_* 对照评估的 eval.csv / eval_summary.json / .log
+  logs/                                 防塌缩 run_20261228_144044_anti_collapse、
+    v3 run_20261229_012602_v3_stopped_at_ppo17 与 4 个
+    run_pose_oracle_* 文本产物（config.json / metrics.csv / console.log），以及
+    anti_collapse / v3_ctrl_* / diag_expert_* / v4_pose_oracle_* 对照评估的
+    eval.csv / eval_summary.json / .log
 04_medicine_yolo/
   README.md, requirements.txt           视觉模块说明与依赖
   configs/                              数据与训练配置（含 160 张隔离集 data_clutter_holdout.yaml）
@@ -153,6 +166,6 @@ AGENTS.md, CLAUDE.md                    协作 agent 说明
 - `.claude/settings.local.json`（含 `SWITCHBOARD_CLONE_TOKEN`）
 - `07_switchboard/HUB_INFO.md`（含 Hub 加入密钥）
 
-其余所有文件（含 `.switchboard/config.json`、`hook.mjs`、IDE 与 MCP 配置、环境配置与接入指南、协作说明）均按原样保留；这些配置中的鉴权字段均使用环境变量占位符，不含真实密钥。模型权重（`.npz` / `.pt` / `.torchscript` / `.onnx`）、采集数据集与其余历史训练日志因体积原因未上传；`03_matrix_pharmacy/logs/` 下仅公开了防塌缩与 v3 两轮的文本指标与逐局评估结果。
+其余所有文件（含 `.switchboard/config.json`、`hook.mjs`、IDE 与 MCP 配置、环境配置与接入指南、协作说明）均按原样保留；这些配置中的鉴权字段均使用环境变量占位符，不含真实密钥。模型权重（`.npz` / `.pt` / `.torchscript` / `.onnx`）、采集数据集与其余历史训练日志因体积原因未上传；`03_matrix_pharmacy/logs/` 下仅公开了防塌缩、v3 与 v4 pose-oracle 的文本指标与逐局评估结果。
 
 > 本仓库用于技术交流与问题讨论，未附加开源许可证；未经作者许可请勿商用或再分发。若你希望复现实验或讨论上述瓶颈，欢迎通过 GitHub Issue 交流。

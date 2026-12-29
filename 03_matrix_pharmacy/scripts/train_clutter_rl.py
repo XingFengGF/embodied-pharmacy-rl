@@ -223,7 +223,7 @@ def stop_workers(pool):
 # ---------------------------------------------------------------------- demos
 def collect_demos(env, expert, episodes, seed0=1000, curriculum=2, noise=0.0, agent=None,
                   policy_prob=0.0, max_steps=1600, min_success=0, max_episodes=None, live=None,
-                  pool=None):
+                  pool=None, success_only=False):
     """Run the expert (optionally mixed with the policy for DAgger).  If min_success > 0 keep
     going past `episodes` (up to max_episodes) until enough successful episodes are collected,
     because only successful episodes give a return-to-go for the critic.  With a worker pool the
@@ -261,9 +261,12 @@ def collect_demos(env, expert, episodes, seed0=1000, curriculum=2, noise=0.0, ag
         for k, sd in enumerate(seeds):
             res = results[sd]
             st = res['stat']
-            data['obs'] += list(res['obs']); data['cobs'] += list(res['cobs'])
-            data['act'] += list(res['act']); data['ret'] += list(res['ret'])
-            data['rew'] += [0.0] * len(res['obs'])
+            # failed expert episodes end in a timeout on a stuck/tilted box; their transitions
+            # teach the policy the stuck loop rather than a return-to-go, so BC can drop them
+            if (not success_only) or st['success']:
+                data['obs'] += list(res['obs']); data['cobs'] += list(res['cobs'])
+                data['act'] += list(res['act']); data['ret'] += list(res['ret'])
+                data['rew'] += [0.0] * len(res['obs'])
             data['stats'].append(st)
             n_ok += int(st['success'])
             print('[demo %2d seed=%d] %s steps=%s ret=%.1f phi=%.2f fail=%s ms=%s' % (
@@ -985,6 +988,9 @@ def main():
     ap.add_argument('--no-gui', action='store_true', help='kept for compatibility; GUI is off by default')
     ap.add_argument('--no-monitor', action='store_true', help='kept for compatibility')
     ap.add_argument('--no-gpu-yolo', action='store_true', help='use the CPU onnxruntime instead of the CUDA worker')
+    ap.add_argument('--pose-oracle', action='store_true',
+                    help='use ground-truth medicine-box poses (allowed by competition rules) instead of '
+                         'wrist cameras / YOLO; trains pose-input policies that migrate directly to the official scene')
     ap.add_argument('--yolo-py', type=str, default='',
                     help='python.exe of the CUDA-capable YOLO venv (overrides YOLO_PY / YOLO_VENV / auto-probe)')
     ap.add_argument('--yolo-port', type=int, default=47811)
@@ -992,6 +998,9 @@ def main():
                     help='parallel env processes: 1 main env (live view) + N-1 background workers '
                          '(RAM/VRAM bound: ~1.7 GB RAM + ~0.9 GB VRAM per env -> 5-6 max on 16 GB)')
     ap.add_argument('--resume', type=str, default='')
+    ap.add_argument('--init-from', type=str, default='',
+                    help='load policy weights as the starting point but still run BC/DAgger '
+                         '(curriculum warm start, e.g. c0 policy -> c1 fine-tune)')
     ap.add_argument('--no-force-shield', action='store_true',
                     help='disable the round-2 controller-layer force shield (ablation only)')
     args = ap.parse_args()
@@ -1004,10 +1013,11 @@ def main():
     print('[run] out_dir =', out_dir, flush=True)
 
     gpu_worker = None
-    if not args.no_gpu_yolo:
+    use_perc = not args.pose_oracle
+    if not args.no_gpu_yolo and use_perc:
         gpu_worker = start_yolo_gpu(os.path.join(PROJ, 'models', 'yolo', 'med4_det.torchscript'),
                                     args.yolo_port, args.yolo_py or None)
-    env = ClutterEnv(seed=args.seed, curriculum=args.curriculum, use_perception=True,
+    env = ClutterEnv(seed=args.seed, curriculum=args.curriculum, use_perception=use_perc,
                      perception_every=args.perception_every, max_steps=args.max_steps,
                      render_gui=bool(args.gui and not args.no_gui), force_shield=not args.no_force_shield)
     print('[run] force_shield=%s lr=%g kl_ref=%g eval=%d eps every %d (fixed seeds %d+)'
@@ -1020,11 +1030,14 @@ def main():
     agent = PPOAgent(OBS_DIM, ACT_DIM, hidden=args.hidden, lr=args.lr, gamma=args.gamma, lam=args.lam,
                      log_std_init=args.log_std_init, seed=args.seed, critic_obs_dim=CRITIC_OBS_DIM)
     agent.kl_ref_beta = float(args.kl_ref)
+    if args.init_from and os.path.isfile(args.init_from):
+        agent.load(args.init_from)
+        print('[run] initialized policy from', args.init_from, flush=True)
     pool = []
     if args.workers > 1:
         pool = start_workers(
             args.workers - 1,
-            dict(seed=args.seed, curriculum=args.curriculum, use_perception=True,
+            dict(seed=args.seed, curriculum=args.curriculum, use_perception=use_perc,
                  perception_every=args.perception_every, max_steps=args.max_steps,
                  render_gui=False, force_shield=not args.no_force_shield),
             dict(obs_dim=OBS_DIM, act_dim=ACT_DIM, hidden=args.hidden, lr=args.lr,
@@ -1070,7 +1083,7 @@ def main():
         demos = collect_demos(env, expert, args.bc_episodes, seed0=1000 + args.seed * 100,
                               curriculum=args.curriculum, max_steps=args.max_steps,
                               min_success=args.bc_min_success, max_episodes=args.bc_max_episodes,
-                              live=live, pool=pool)
+                              live=live, pool=pool, success_only=True)
         n_ok = sum(1 for s in demos['stats'] if s['success'])
         print('[bc] demos %d/%d successful, %d transitions, %.0fs' % (
             n_ok, len(demos['stats']), len(demos['obs']), time.time() - t0), flush=True)

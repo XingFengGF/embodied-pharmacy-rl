@@ -131,7 +131,11 @@
           0.025,
           0.05
         ],
-        "mass": 0.1985
+        "mass": 0.1985,
+        "drug_name": "退热贴",
+        "class_id": 0,
+        "slot": 1,
+        "target_pad": "left_0"
       },
       {
         "name": "clutter_box_02",
@@ -142,7 +146,11 @@
           0.025,
           0.05
         ],
-        "mass": 0.0973
+        "mass": 0.0973,
+        "drug_name": "999感冒灵颗粒",
+        "class_id": 1,
+        "slot": 2,
+        "target_pad": "left_1"
       },
       {
         "name": "clutter_box_03",
@@ -153,7 +161,11 @@
           0.025,
           0.05
         ],
-        "mass": 0.1848
+        "mass": 0.1848,
+        "drug_name": "感冒灵颗粒",
+        "class_id": 2,
+        "slot": 3,
+        "target_pad": "right_0"
       },
       {
         "name": "clutter_box_04",
@@ -164,7 +176,11 @@
           0.025,
           0.05
         ],
-        "mass": 0.0575
+        "mass": 0.0575,
+        "drug_name": "创可贴",
+        "class_id": 3,
+        "slot": 4,
+        "target_pad": "right_1"
       },
       {
         "name": "clutter_box_05",

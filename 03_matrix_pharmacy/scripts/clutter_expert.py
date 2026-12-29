@@ -150,7 +150,7 @@ class _ArmExpert:
         for k, v in kw.items():
             setattr(self, k, v)
 
-    def _servo(self, env, pos_des, R_des, cmd, pos_step=ACT_POS, rot_step=ACT_ROT):
+    def _servo(self, env, pos_des, R_des, cmd, pos_step=ACT_POS, rot_step=ACT_ROT, rot_scale=1.0):
         s = self.side
         a = np.zeros(7)
         tgt_p = env.tgt_pos[s]
@@ -173,7 +173,7 @@ class _ArmExpert:
         a_w = tgt_R @ B_l[:, 0]
         c_w = tgt_R @ B_l[:, 1]
         d = np.array([float(er @ a_w), float(er @ c_w), float(er[2])]) / rs
-        a[3:6] = np.clip(d, -1.0, 1.0)
+        a[3:6] = np.clip(d, -1.0, 1.0) * float(rot_scale)
         a[6] = 2.0 * float(np.clip(cmd, 0.0, 1.0)) - 1.0
         return a
 
@@ -685,7 +685,8 @@ class _ArmExpert:
             return a
 
         if self.phase == 'reorient':
-            a = self._servo(env, self.air_point, self.R_final, cmd_hold, pos_step=0.006)
+            # rotate slower while holding in the air: fast wrist torque made the box slip out
+            a = self._servo(env, self.air_point, self.R_final, cmd_hold, pos_step=0.006, rot_scale=0.55)
             re = self._rot_err(env, self.R_final)
             if re < 0.04 or self.t_phase > 160:
                 self._note('reorient done err=%.3f' % re)

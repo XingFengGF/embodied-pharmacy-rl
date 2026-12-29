@@ -458,7 +458,7 @@ class ClutterEnv:
         cols_x = [self.ix0 + 0.088, self.ix1 - 0.088]
         rows_y = [self.iy0 + 0.030, self.bin_center[1], self.iy1 - 0.030]
         if curriculum <= 0:
-            light = sorted(boxes, key=lambda o: float(o.get('mass', 0.1)))[:2]
+            light = [o for o in boxes if o.get('name') in ('clutter_box_01', 'clutter_box_03')]
             active = light
             assign = [('left', 0, light[0]), ('right', 0, light[1])]
             yaw_rng = 0.08
@@ -509,6 +509,12 @@ class ClutterEnv:
         if curriculum is not None:
             self.curriculum = int(curriculum)
         rng = self.rng
+        # clear any "failed" numerical status left by a previous episode's hard contact spike
+        # (MotrixSim requires resetting failed states before the data is reused)
+        try:
+            self.data.reset(self.model)
+        except Exception:
+            pass
         self._reset_robot()
         self._place_objects(rng, self.curriculum)
         self._hold_step(45)                 # let the pile settle
@@ -569,6 +575,8 @@ class ClutterEnv:
             for s in SIDES:
                 self.perc[s].tracker.reset()
             self._perceive()
+        else:
+            self._perceive_gt()
         self._update_focus()
         self.prev_phi = float(sum(self._phi_obj(n) for n in self.active))
         self.phi = self.prev_phi
@@ -748,6 +756,29 @@ class ClutterEnv:
                 continue
             keep.append(e)
         self.obj_map = keep
+
+    def _perceive_gt(self):
+        """Pose-oracle perception: read the active medicine-box poses directly (allowed by the
+        competition rules) and feed them into the same object map as the camera pipeline, so a
+        pose-input policy can be trained/evaluated without wrist cameras or YOLO."""
+        cx = 0.5 * (self.ix0 + self.ix1)
+        self.perc_objects_by_side = {s: [] for s in SIDES}
+        self.perc_raw_by_side = {s: 0 for s in SIDES}
+        for n in self.active:
+            p, R = self._obj_pose(n)
+            p = np.asarray(p, dtype=float)
+            R = np.asarray(R, dtype=float)
+            t = {'kind': self.kind.get(n, 'box'), 'center': p,
+                 'up': R[:, 2].copy(), 'front': (-R[:, 1]).copy(),
+                 'front_conf': 1.0, 'conf': 1.0, 'n_pts': 12, 'miss': 0,
+                 'geom_conf': 1.0, 'source': 'gt_pose', 'name': n}
+            side = 'left' if p[0] < cx else 'right'
+            self.perc_objects_by_side[side].append(t)
+            self.perc_raw_by_side[side] += 1
+        self.last_perc_step = self.steps
+        self._update_obj_map()
+        self.perc_objects = self.perc_objects_by_side['right']
+        self.perc_raw = self.perc_raw_by_side['right']
 
     # ------------------------------------------------------------------ focus / held
     def _pinch_point(self, side='right'):
@@ -1026,10 +1057,42 @@ class ClutterEnv:
             self.grip_act[side].set_ctrl(self.data, float(cmd) * GRIPPER_CMD_MAX)
 
         prev_tcp = {s: self.tcp[s].copy() for s in SIDES}
+        obs_prev = self.obs.copy()
+        bp_pin = self.sc['base_pose']
+        sim_failed = False
         for _ in range(self.ctrl_substeps):
             for wa in self.wheel_acts:
                 wa.set_ctrl(self.data, 0.0)
-            self.model.step(self.data)
+            try:
+                self.model.step(self.data)
+            except RuntimeError:
+                # MotrixSim numerical failure under a hard contact spike: end the episode as a
+                # failure instead of crashing the training/eval worker; reset() restores state
+                sim_failed = True
+                break
+            # pin the wheeled base at its fixed-base pose: contact reaction forces (over-force
+            # releases, shelf contact) otherwise push the free base away and the IK targets
+            # built in the initial base frame become unreachable
+            self.fb_base.set_translation(self.data, np.array([bp_pin[0], bp_pin[1], self.rest_base_z]))
+            self.fb_base.set_rotation(self.data, quat_from_yaw(bp_pin[2]))
+            self.fb_base.set_global_linear_velocity(self.data, np.zeros(3))
+            self.fb_base.set_global_angular_velocity(self.data, np.zeros(3))
+        if sim_failed:
+            self.steps += 1
+            self.done = True
+            info = {'success': False, 'steps': self.steps, 'fail': 'sim_unstable',
+                    'phi': float(getattr(self, 'phi', 0.0)), 'milestones': sorted(self.milestones),
+                    'focus': self.focus.get('right'), 'focus_left': self.focus.get('left'),
+                    'placed': sorted(self.placed), 'placed_by': dict(self.placed_by),
+                    'shield_level': list(self._shield_step),
+                    'shield_triggers': dict(self.shield_triggers),
+                    'shield_crush_triggers': dict(self.shield_crush_triggers)}
+            self.info = info
+            try:
+                self.data.reset(self.model)
+            except Exception:
+                pass
+            return obs_prev, 0.0, True, info
         self._update_proprio()
         for s in SIDES:
             self.tcp_vel[s] = (self.tcp[s] - prev_tcp[s]) / (self.ctrl_substeps * 0.004)
@@ -1045,9 +1108,11 @@ class ClutterEnv:
                         self.ever_grasped.add(n)
                     if self.gt[n][0][2] - self.z0[n] > 0.05:
                         self.ever_lifted.add(n)
-        # perception (decimated)
+        # perception (decimated); pose-oracle mode uses allowed medicine-box poses instead of cameras
         if self.use_perception and (self.steps - self.last_perc_step) >= self.perception_every:
             self._perceive()
+        elif not self.use_perception:
+            self._perceive_gt()
         for s in SIDES:
             self._update_held_est(s)
 
