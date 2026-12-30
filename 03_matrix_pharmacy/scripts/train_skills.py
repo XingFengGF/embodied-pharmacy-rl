@@ -173,6 +173,43 @@ def dispatch(pool, seeds, policy_prob, deterministic=False):
     return results
 
 
+def dispatch_many(pool_jobs, policy_prob, deterministic=False):
+    """Send episodes to ALL lines' pools concurrently; returns {skill: results}.
+
+    Calling dispatch() line by line blocks on one pool while the other lines'
+    workers sit idle; this keeps every pool fed at the same time so the skill
+    lines truly run in parallel."""
+    states = {}
+    remaining = 0
+    for s, (pool, seeds) in pool_jobs.items():
+        if not pool:
+            raise RuntimeError('empty worker pool')
+        states[s] = {'pool': pool, 'pending': list(enumerate(seeds)),
+                     'busy': {}, 'results': [None] * len(seeds)}
+        remaining += len(seeds)
+    while remaining > 0:
+        progressed = False
+        for s, st in states.items():
+            pool, pending, busy, results = st['pool'], st['pending'], st['busy'], st['results']
+            for wi, w in enumerate(pool):
+                if wi not in busy and pending:
+                    i, sd = pending.pop(0)
+                    w['conn'].send(('ep', int(sd), float(policy_prob), bool(deterministic)))
+                    busy[wi] = i
+                    progressed = True
+            for wi in list(busy):
+                if pool[wi]['conn'].poll(0.0):
+                    res = pool[wi]['conn'].recv()
+                    if isinstance(res, dict) and 'error' in res:
+                        raise RuntimeError(res['error'])
+                    results[busy.pop(wi)] = res
+                    remaining -= 1
+                    progressed = True
+        if not progressed:
+            time.sleep(0.01)
+    return {s: st['results'] for s, st in states.items()}
+
+
 # ---------------------------------------------------------------------- main
 def main():
     ap = argparse.ArgumentParser()
@@ -223,7 +260,7 @@ def main():
         for rnd in range(args.rounds):
             t0 = time.time()
             policy_prob = 0.0 if rnd == 0 else min(0.8, 0.2 + 0.2 * rnd)
-            # dispatch every line first so lines truly run in parallel
+            # dispatch every line at once so lines truly run in parallel
             jobs = {}
             for s in skills:
                 if s == 'full':
@@ -231,10 +268,10 @@ def main():
                 for w in pools[s]:
                     w['conn'].send(('weights', agents[s].get_weights()))
                 seeds = [args.seed + rnd * 10000 + i for i in range(args.episodes_per_round)]
-                jobs[s] = seeds
-            collected = {}
-            for s, seeds in jobs.items():
-                collected[s] = dispatch(pools[s], seeds, policy_prob)
+                jobs[s] = (pools[s], seeds)
+            collected = dispatch_many(jobs, policy_prob) if jobs else {}
+            line_stats = {}
+            eval_jobs = {}
             for s, results in collected.items():
                 stats = [r['stat'] for r in results]
                 usable = [r for r in results if r['stat']['preroll_ok']]
@@ -253,11 +290,15 @@ def main():
                                np.asarray(data[s]['ret'], dtype=float),
                                epochs=args.bc_epochs, seed=args.seed + rnd, tag=s)
                     agents[s].save(os.path.join(out_dir, 'ckpt_skill_%s.npz' % s))
-                # fixed-seed deterministic eval
+                line_stats[s] = (stats, collect_sr)
+                # fixed-seed deterministic eval: send weights now, evaluate all lines together
                 for w in pools[s]:
                     w['conn'].send(('weights', agents[s].get_weights()))
                 eval_seeds = [950000 + i for i in range(args.eval_episodes)]
-                ev = dispatch(pools[s], eval_seeds, 1.0, deterministic=True)
+                eval_jobs[s] = (pools[s], eval_seeds)
+            evals = dispatch_many(eval_jobs, 1.0, deterministic=True) if eval_jobs else {}
+            for s, (stats, collect_sr) in line_stats.items():
+                ev = evals[s]
                 ev_stats = [r['stat'] for r in ev]
                 eval_sr = float(np.mean([st['success'] for st in ev_stats]))
                 forces = np.array([st['peak_force'] for st in ev_stats], dtype=float)

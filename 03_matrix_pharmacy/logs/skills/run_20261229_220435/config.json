@@ -1,0 +1,100 @@
+{
+  "args": {
+    "workers": 11,
+    "skills": "grasp,orient,lift_carry,place,full",
+    "rounds": 4,
+    "episodes_per_round": 48,
+    "eval_episodes": 20,
+    "bc_epochs": 80,
+    "hidden": 256,
+    "seed": 0,
+    "perception": false,
+    "no_force_shield": false,
+    "no_hard_clamp": false,
+    "out_dir": "logs\\skills\\run_20261229_220435"
+  },
+  "allocation": {
+    "grasp": 3,
+    "orient": 2,
+    "lift_carry": 2,
+    "place": 2,
+    "full": 2
+  },
+  "skill_specs": {
+    "grasp": {
+      "max_steps": 200,
+      "curriculum": 0,
+      "target": 0.95,
+      "start": "random_pose",
+      "yaw_range": 0.45,
+      "tilt_range": 0.1,
+      "start_noise": {
+        "yaw": 0.1,
+        "pos_m": 0.01
+      },
+      "success": "grasped_and_force_ok",
+      "desc": "approach + pinch with force control, random pose"
+    },
+    "orient": {
+      "max_steps": 250,
+      "curriculum": 0,
+      "target": 0.9,
+      "start": "abnormal_pose",
+      "yaw_range": 0.45,
+      "tilt_range": 0.1,
+      "abnormal": [
+        "inverted",
+        "side",
+        "tilted"
+      ],
+      "start_noise": {
+        "yaw": 0.1,
+        "pos_m": 0.01
+      },
+      "success": "upright_front",
+      "desc": "inverted/side/tilted box -> upright, front facing -Y"
+    },
+    "lift_carry": {
+      "max_steps": 250,
+      "curriculum": 1,
+      "target": 0.95,
+      "start": "expert_preroll:lift",
+      "yaw_range": 0.2,
+      "tilt_range": 0.05,
+      "start_noise": {
+        "yaw": 0.06,
+        "pos_m": 0.008
+      },
+      "success": "lifted_no_drop",
+      "desc": "starts grasped, lift + transport without dropping"
+    },
+    "place": {
+      "max_steps": 250,
+      "curriculum": 1,
+      "target": 0.95,
+      "start": "expert_preroll:carry",
+      "yaw_range": 0.2,
+      "tilt_range": 0.05,
+      "start_noise": {
+        "yaw": 0.06,
+        "pos_m": 0.008
+      },
+      "success": "placed",
+      "desc": "starts in carry, align + release + retreat on the slot"
+    },
+    "full": {
+      "max_steps": 900,
+      "curriculum": 1,
+      "target": 0.8,
+      "start": "episode_reset",
+      "yaw_range": 0.2,
+      "tilt_range": 0.05,
+      "start_noise": {
+        "yaw": 0.0,
+        "pos_m": 0.0
+      },
+      "success": "all_placed",
+      "desc": "whole-task chained evaluation (contest-like scoring)"
+    }
+  }
+}

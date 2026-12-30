@@ -1,0 +1,38 @@
+﻿python.exe : Motphys profiler initialized: disabled
+所在位置 行:15 字符: 2143
++ ... | Out-Null; & 'D:\matrix sim\motrixsim\.venv\Scripts\python.exe' -u ' ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Motphys profiler initialized: disabled:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[eval] out_dir = E:\具身智能项目、\matrix_pharmacy\logs\eval_clutter\v5_expert_c1_20
+[c1_noperc] ep 1/20 seed=950000 success=1 fail=success steps=388 placed=4/4 6.8s
+[c1_noperc] ep 2/20 seed=950001 success=1 fail=success steps=382 placed=4/4 5.8s
+[c1_noperc] ep 3/20 seed=950002 success=1 fail=success steps=386 placed=4/4 6.8s
+[c1_noperc] ep 4/20 seed=950003 success=1 fail=success steps=383 placed=4/4 6.7s
+[c1_noperc] ep 5/20 seed=950004 success=1 fail=success steps=530 placed=4/4 8.3s
+[c1_noperc] ep 6/20 seed=950005 success=1 fail=success steps=395 placed=4/4 6.9s
+[c1_noperc] ep 7/20 seed=950006 success=1 fail=success steps=409 placed=4/4 7.5s
+[c1_noperc] ep 8/20 seed=950007 success=1 fail=success steps=467 placed=4/4 6.8s
+[c1_noperc] ep 9/20 seed=950008 success=1 fail=success steps=396 placed=4/4 7.3s
+[c1_noperc] ep 10/20 seed=950009 success=1 fail=success steps=395 placed=4/4 7.3s
+[c1_noperc] ep 11/20 seed=950010 success=1 fail=success steps=418 placed=4/4 7.1s
+[c1_noperc] ep 12/20 seed=950011 success=1 fail=success steps=387 placed=4/4 6.9s
+[c1_noperc] ep 13/20 seed=950012 success=1 fail=success steps=405 placed=4/4 6.1s
+[c1_noperc] ep 14/20 seed=950013 success=1 fail=success steps=398 placed=4/4 8.7s
+[c1_noperc] ep 15/20 seed=950014 success=1 fail=success steps=407 placed=4/4 10.3s
+[c1_noperc] ep 16/20 seed=950015 success=1 fail=success steps=382 placed=4/4 8.7s
+[c1_noperc] ep 17/20 seed=950016 success=1 fail=success steps=381 placed=4/4 9.2s
+[c1_noperc] ep 18/20 seed=950017 success=1 fail=success steps=394 placed=4/4 9.6s
+[c1_noperc] ep 19/20 seed=950018 success=1 fail=success steps=486 placed=4/4 7.0s
+[c1_noperc] ep 20/20 seed=950019 success=1 fail=success steps=386 placed=4/4 5.6s
+
+=== per cell ===
+cell       curriculum  perception  episodes  success_rate  ci95_low  ci95_high  grasp_rate  lift_rate  place_rate  steps_mean
+c1_noperc  1           0           20        1             0.8389    1          1           1          1           408.8     
+
+  c1_noperc/1/0          fail_classes={'success': 20}  placed=1.00  force_p95=45.2  jerk=0.189
+=== overall ===
+episodes=20 success=20 (100.00%, 95% CI 83.89-100.00%) grasp=100.0% lift=100.0% place=100.0% steps=409
+fail classes: {'success': 20}
+[eval] wrote E:\具身智能项目、\matrix_pharmacy\logs\eval_clutter\v5_expert_c1_20\eval.csv and E:\具身智能项目、\matrix_pharmacy\logs\eval_clutter\v5_expert_c1_20\eval_summary.json

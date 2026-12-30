@@ -1,0 +1,41 @@
+﻿python.exe : Motphys profiler initialized: disabled
+所在位置 行:15 字符: 2144
++ ... | Out-Null; & 'D:\matrix sim\motrixsim\.venv\Scripts\python.exe' -u ' ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Motphys profiler initialized: disabled:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[run] out_dir=E:\具身智能项目、\matrix_pharmacy\logs\skills\ablation_no_hard_clamp allocation={'grasp': 11}
+Motphys profiler initialized: disabled
+[pool] grasp worker 1/11 ready
+Motphys profiler initialized: disabled
+[pool] grasp worker 2/11 ready
+Motphys profiler initialized: disabled
+[pool] grasp worker 3/11 ready
+Motphys profiler initialized: disabled
+[pool] grasp worker 4/11 ready
+Motphys profiler initialized: disabled
+[pool] grasp worker 5/11 ready
+Motphys profiler initialized: disabled
+[pool] grasp worker 6/11 ready
+Motphys profiler initialized: disabled
+[pool] grasp worker 7/11 ready
+Motphys profiler initialized: disabled
+[pool] grasp worker 8/11 ready
+Motphys profiler initialized: disabled
+[pool] grasp worker 9/11 ready
+Motphys profiler initialized: disabled
+[pool] grasp worker 10/11 ready
+Motphys profiler initialized: disabled
+[pool] grasp worker 11/11 ready
+[grasp actor] epoch   0 huber 1.1612
+[grasp actor] epoch  20 huber 0.0906
+[grasp actor] epoch  40 huber 0.0591
+[grasp actor] epoch  60 huber 0.0451
+[grasp actor] epoch  79 huber 0.0404
+[grasp actor] best train loss 0.0370
+[grasp critic] epoch   0 mse 314415.7
+[grasp critic] epoch  20 mse 225707.3
+[grasp critic] epoch  39 mse 163021.8
+[grasp round 0] collect=0.29 eval=0.00 (target 0.95) peakF mean=80.0 p95=179.2 crush=0.10
+[run] done -> E:\具身智能项目、\matrix_pharmacy\logs\skills\ablation_no_hard_clamp

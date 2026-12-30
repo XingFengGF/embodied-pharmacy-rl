@@ -1,0 +1,31 @@
+﻿python.exe : Motphys profiler initialized: disabled
+所在位置 行:15 字符: 2272
++ ... "OUT=$out"; & 'D:\matrix sim\motrixsim\.venv\Scripts\python.exe' -u ' ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Motphys profiler initialized: disabled:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[run] out_dir=logs\skills\run_full_20261229_224335 allocation={'full': 11}
+Motphys profiler initialized: disabled
+[pool] full worker 1/11 ready
+Motphys profiler initialized: disabled
+[pool] full worker 2/11 ready
+Motphys profiler initialized: disabled
+[pool] full worker 3/11 ready
+Motphys profiler initialized: disabled
+[pool] full worker 4/11 ready
+Motphys profiler initialized: disabled
+[pool] full worker 5/11 ready
+Motphys profiler initialized: disabled
+[pool] full worker 6/11 ready
+Motphys profiler initialized: disabled
+[pool] full worker 7/11 ready
+Motphys profiler initialized: disabled
+[pool] full worker 8/11 ready
+Motphys profiler initialized: disabled
+[pool] full worker 9/11 ready
+Motphys profiler initialized: disabled
+[pool] full worker 10/11 ready
+Motphys profiler initialized: disabled
+[pool] full worker 11/11 ready
+[run] done -> logs\skills\run_full_20261229_224335

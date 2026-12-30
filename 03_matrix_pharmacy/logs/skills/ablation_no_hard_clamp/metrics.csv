@@ -1,0 +1,2 @@
+skill,round,episodes,collect_success,eval_success,eval_peak_force_mean,eval_peak_force_p95,crush_rate,policy_prob,time_s
+grasp,0,24,0.292,0.0,79.97,179.2,0.1,0.0,33.5

@@ -1,0 +1,182 @@
+﻿python.exe : Motphys profiler initialized: disabled
+所在位置 行:15 字符: 2262
++ ... "OUT=$out"; & 'D:\matrix sim\motrixsim\.venv\Scripts\python.exe' -u ' ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Motphys profiler initialized: disabled:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[run] out_dir=logs\skills\run_20261229_225117 allocation={'grasp': 3, 'orient': 2, 'lift_carry': 2, 'place': 2, 'full': 2}
+Motphys profiler initialized: disabled
+[pool] grasp worker 1/3 ready
+Motphys profiler initialized: disabled
+[pool] grasp worker 2/3 ready
+Motphys profiler initialized: disabled
+[pool] grasp worker 3/3 ready
+Motphys profiler initialized: disabled
+[pool] orient worker 1/2 ready
+Motphys profiler initialized: disabled
+[pool] orient worker 2/2 ready
+Motphys profiler initialized: disabled
+[pool] lift_carry worker 1/2 ready
+Motphys profiler initialized: disabled
+[pool] lift_carry worker 2/2 ready
+Motphys profiler initialized: disabled
+[pool] place worker 1/2 ready
+Motphys profiler initialized: disabled
+[pool] place worker 2/2 ready
+Motphys profiler initialized: disabled
+[pool] full worker 1/2 ready
+Motphys profiler initialized: disabled
+[pool] full worker 2/2 ready
+[grasp actor] epoch   0 huber 0.7169
+[grasp actor] epoch  20 huber 0.0770
+[grasp actor] epoch  40 huber 0.0554
+[grasp actor] epoch  60 huber 0.0409
+[grasp actor] epoch  79 huber 0.0363
+[grasp actor] best train loss 0.0349
+[grasp critic] epoch   0 mse 312188.8
+[grasp critic] epoch  20 mse 144021.0
+[grasp critic] epoch  39 mse 54868.2
+[lift_carry actor] epoch   0 huber 1.4999
+[lift_carry actor] epoch  20 huber 0.0948
+[lift_carry actor] epoch  40 huber 0.0703
+[lift_carry actor] epoch  60 huber 0.0548
+[lift_carry actor] epoch  79 huber 0.0526
+[lift_carry actor] best train loss 0.0478
+[lift_carry critic] epoch   0 mse 441026.5
+[lift_carry critic] epoch  20 mse 306094.6
+[lift_carry critic] epoch  39 mse 213428.3
+[place actor] epoch   0 huber 2.3749
+[place actor] epoch  20 huber 0.0750
+[place actor] epoch  40 huber 0.0422
+[place actor] epoch  60 huber 0.0310
+[place actor] epoch  79 huber 0.0237
+[place actor] best train loss 0.0237
+[place critic] epoch   0 mse 187582.5
+[place critic] epoch  20 mse 148243.8
+[place critic] epoch  39 mse 117384.9
+[grasp round 0] collect=0.33 eval=0.00 (target 0.95) peakF mean=102.0 p95=182.8 crush=0.20
+[orient round 0] collect=0.00 eval=0.00 (target 0.90) peakF mean=0.0 p95=0.0 crush=0.00
+[lift_carry round 0] collect=0.29 eval=0.20 (target 0.95) peakF mean=31.6 p95=89.0 crush=0.05
+[place round 0] collect=0.96 eval=0.80 (target 0.95) peakF mean=49.1 p95=196.9 crush=0.05
+[grasp actor] epoch   0 huber 0.3315
+[grasp actor] epoch  20 huber 0.0612
+[grasp actor] epoch  40 huber 0.0404
+[grasp actor] epoch  60 huber 0.0343
+[grasp actor] epoch  79 huber 0.0284
+[grasp actor] best train loss 0.0277
+[grasp critic] epoch   0 mse 47053.1
+[grasp critic] epoch  20 mse 10899.1
+[grasp critic] epoch  39 mse 8409.4
+[orient actor] epoch   0 huber 1.6517
+[orient actor] epoch  20 huber 0.0820
+[orient actor] epoch  40 huber 0.0404
+[orient actor] epoch  60 huber 0.0291
+[orient actor] epoch  79 huber 0.0237
+[orient actor] best train loss 0.0210
+[orient critic] epoch   0 mse 85896.2
+[orient critic] epoch  20 mse 63275.4
+[orient critic] epoch  39 mse 48826.4
+[lift_carry actor] epoch   0 huber 0.1828
+[lift_carry actor] epoch  20 huber 0.0441
+[lift_carry actor] epoch  40 huber 0.0394
+[lift_carry actor] epoch  60 huber 0.0329
+[lift_carry actor] epoch  79 huber 0.0314
+[lift_carry actor] best train loss 0.0297
+[lift_carry critic] epoch   0 mse 190358.0
+[lift_carry critic] epoch  20 mse 118371.5
+[lift_carry critic] epoch  39 mse 69418.0
+[place actor] epoch   0 huber 0.6428
+[place actor] epoch  20 huber 0.0869
+[place actor] epoch  40 huber 0.0497
+[place actor] epoch  60 huber 0.0310
+[place actor] epoch  79 huber 0.0260
+[place actor] best train loss 0.0254
+[place critic] epoch   0 mse 168484.1
+[place critic] epoch  20 mse 79139.1
+[place critic] epoch  39 mse 44355.0
+[grasp round 1] collect=0.10 eval=0.05 (target 0.95) peakF mean=98.8 p95=318.4 crush=0.45
+[orient round 1] collect=0.06 eval=0.00 (target 0.90) peakF mean=95.3 p95=246.3 crush=0.00
+[lift_carry round 1] collect=0.17 eval=0.30 (target 0.95) peakF mean=19.4 p95=86.0 crush=0.05
+[place round 1] collect=0.88 eval=0.95 (target 0.95) peakF mean=10.7 p95=13.8 crush=0.00
+[grasp actor] epoch   0 huber 0.2627
+[grasp actor] epoch  20 huber 0.0562
+[grasp actor] epoch  40 huber 0.0427
+[grasp actor] epoch  60 huber 0.0331
+[grasp actor] epoch  79 huber 0.0311
+[grasp actor] best train loss 0.0299
+[grasp critic] epoch   0 mse 16532.5
+[grasp critic] epoch  20 mse 5913.9
+[grasp critic] epoch  39 mse 5399.4
+[orient actor] epoch   0 huber 0.3073
+[orient actor] epoch  20 huber 0.0216
+[orient actor] epoch  40 huber 0.0147
+[orient actor] epoch  60 huber 0.0120
+[orient actor] epoch  79 huber 0.0125
+[orient actor] best train loss 0.0108
+[orient critic] epoch   0 mse 48409.7
+[orient critic] epoch  20 mse 34635.1
+[orient critic] epoch  39 mse 26179.9
+[lift_carry actor] epoch   0 huber 0.1265
+[lift_carry actor] epoch  20 huber 0.0328
+[lift_carry actor] epoch  40 huber 0.0302
+[lift_carry actor] epoch  60 huber 0.0269
+[lift_carry actor] epoch  79 huber 0.0285
+[lift_carry actor] best train loss 0.0237
+[lift_carry critic] epoch   0 mse 68118.2
+[lift_carry critic] epoch  20 mse 29096.0
+[lift_carry critic] epoch  39 mse 12845.9
+[place actor] epoch   0 huber 0.2689
+[place actor] epoch  20 huber 0.0445
+[place actor] epoch  40 huber 0.0313
+[place actor] epoch  60 huber 0.0250
+[place actor] epoch  79 huber 0.0274
+[place actor] best train loss 0.0194
+[place critic] epoch   0 mse 39478.0
+[place critic] epoch  20 mse 9001.5
+[place critic] epoch  39 mse 2966.3
+[grasp round 2] collect=0.12 eval=0.15 (target 0.95) peakF mean=185.0 p95=488.3 crush=0.40
+[orient round 2] collect=0.00 eval=0.00 (target 0.90) peakF mean=102.1 p95=373.5 crush=0.05
+[lift_carry round 2] collect=0.08 eval=0.25 (target 0.95) peakF mean=31.2 p95=109.9 crush=0.10
+[place round 2] collect=0.96 eval=1.00 (target 0.95) peakF mean=5.1 p95=8.2 crush=0.00
+[grasp actor] epoch   0 huber 0.1224
+[grasp actor] epoch  20 huber 0.0382
+[grasp actor] epoch  40 huber 0.0310
+[grasp actor] epoch  60 huber 0.0274
+[grasp actor] epoch  79 huber 0.0239
+[grasp actor] best train loss 0.0239
+[grasp critic] epoch   0 mse 7151.0
+[grasp critic] epoch  20 mse 4589.4
+[grasp critic] epoch  39 mse 4171.0
+[orient actor] epoch   0 huber 0.2602
+[orient actor] epoch  20 huber 0.0113
+[orient actor] epoch  40 huber 0.0093
+[orient actor] epoch  60 huber 0.0093
+[orient actor] epoch  79 huber 0.0088
+[orient actor] best train loss 0.0064
+[orient critic] epoch   0 mse 25970.6
+[orient critic] epoch  20 mse 18594.3
+[orient critic] epoch  39 mse 13806.7
+[lift_carry actor] epoch   0 huber 0.7787
+[lift_carry actor] epoch  20 huber 0.0458
+[lift_carry actor] epoch  40 huber 0.0332
+[lift_carry actor] epoch  60 huber 0.0274
+[lift_carry actor] epoch  79 huber 0.0263
+[lift_carry actor] best train loss 0.0232
+[lift_carry critic] epoch   0 mse 19523.2
+[lift_carry critic] epoch  20 mse 1371.6
+[lift_carry critic] epoch  39 mse 515.1
+[place actor] epoch   0 huber 0.2847
+[place actor] epoch  20 huber 0.0484
+[place actor] epoch  40 huber 0.0309
+[place actor] epoch  60 huber 0.0232
+[place actor] epoch  79 huber 0.0190
+[place actor] best train loss 0.0190
+[place critic] epoch   0 mse 6878.0
+[place critic] epoch  20 mse 1271.8
+[place critic] epoch  39 mse 635.6
+[grasp round 3] collect=0.04 eval=0.35 (target 0.95) peakF mean=74.4 p95=100.3 crush=0.25
+[orient round 3] collect=0.00 eval=0.00 (target 0.90) peakF mean=208.2 p95=311.9 crush=0.10
+[lift_carry round 3] collect=0.21 eval=0.10 (target 0.95) peakF mean=58.5 p95=100.2 crush=0.00
+[place round 3] collect=0.98 eval=1.00 (target 0.95) peakF mean=5.5 p95=8.5 crush=0.00
+[run] done -> logs\skills\run_20261229_225117

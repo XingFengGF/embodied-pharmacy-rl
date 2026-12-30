@@ -1,0 +1,35 @@
+{
+  "args": {
+    "workers": 11,
+    "skills": "grasp",
+    "rounds": 1,
+    "episodes_per_round": 24,
+    "eval_episodes": 20,
+    "bc_epochs": 80,
+    "hidden": 256,
+    "seed": 0,
+    "perception": false,
+    "no_force_shield": false,
+    "no_hard_clamp": true,
+    "out_dir": "E:\\具身智能项目、\\matrix_pharmacy\\logs\\skills\\ablation_no_hard_clamp"
+  },
+  "allocation": {
+    "grasp": 11
+  },
+  "skill_specs": {
+    "grasp": {
+      "max_steps": 200,
+      "curriculum": 0,
+      "target": 0.95,
+      "start": "random_pose",
+      "yaw_range": 0.45,
+      "tilt_range": 0.1,
+      "start_noise": {
+        "yaw": 0.1,
+        "pos_m": 0.01
+      },
+      "success": "grasped_and_force_ok",
+      "desc": "approach + pinch with force control, random pose"
+    }
+  }
+}

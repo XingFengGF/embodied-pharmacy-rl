@@ -103,6 +103,26 @@ T-02 独立评估（run23 PPO checkpoint，报告见 `01_文档/03_评估报告_
 
 **Pose-oracle 文本结果**：`03_matrix_pharmacy/logs/clutter_rl/run_pose_oracle_{c0_v1,c1,c1_v2,c1_v3}/` 与 6 组 `diag_expert_*` / `v4_pose_oracle_*` 评估；例如 `v4_pose_oracle_c0_heldout20`（20 局、c0_noperc）抓取 0.95、抬起 0.20、定向 0.20、放置 0、success 0，crush 10/20、p95 峰值力 1688 N——抓取已稳定，抬升与放置仍是主要瓶颈。
 
+### 3.6 第五轮 v5：多线技能训练、惩罚重做与力控硬限幅（本地回传）
+
+完整说明见 `01_文档/15_v5多线技能训练与惩罚重做.md`、`01_文档/16_给本地AI的任务说明-v5.md` 与 `01_文档/17_v5多线技能训练本地回传结果.md`。v5 把整任务拆成 `grasp / orient / lift_carry / place / full` 五条技能线（`skill_cfg.py` / `skill_env.py` / `train_skills.py`），重做 crush/过力/抬升/抓后未抬惩罚，并新增夹爪硬限幅（实测力 ≥ `F_safe` 冻结闭合、≥0.75×`F_crush` 接触急停）；合成自检扩到 **96 项全过**。
+
+**本地执行（11 worker，pose-oracle，force_shield + hard_clamp 默认 ON，主训练 35.8 分钟，无 OOM）**：
+
+| 技能（round 3，最终） | eval 成功率 | 目标 | crush | 峰值力 p95 (N) | 目标 |
+|---|---|---|---|---|---|
+| grasp | 0.15 | ≥0.95 | 0.20 | 438.49 | ≤30 N |
+| orient | 0.00 | ≥0.90 | 0.00 | 162.71 | ≤30 N |
+| lift_carry | 0.05 | ≥0.95 | 0.00 | 993.74 | ≤30 N |
+| place | 0.95 | ≥0.95 | 0.05 | 148.28 | ≤30 N |
+
+- 仅 `place` 达成功率目标（95%），crush 与峰值力全线未达标；round 0 纯专家 collect 成功率异常偏低（grasp 0.312 / orient 0.000 / lift_carry 0.292 / place 0.938），与整任务专家 100% 反差明显。
+- 硬限幅消融（grasp，`--no-hard-clamp`，24 局）：eval peakF mean/p95 = 79.97/179.20 N、crush 0.10，反而低于主训练 round 0 的 3251.52/3335.40 N、crush 0.15（两轮 BC 数据量 48 vs 24 不同，非严格同策略对照，未能验证硬限幅抑制力尖峰）。
+- 整任务专家对照（c1，20 局，`v5_expert_c1_20`）：**20/20 = 100%**、crush 0、峰值力均值 17.67 N（≤20 N）、平均 408.8 步——专家线未退化。
+- full 串联线：`run_full_20261229_224335` 的 `metrics.csv` 为空——`train_skills.py` 把 `full` 排除在 dispatch 之外且没有独立评估分支（bug，已回传未自行修改）。
+- **并行修复重跑（`run_20261229_225117`，15.5 分钟，对比串行 35.8 分钟）**：`train_skills.py` 新增 `dispatch_many()`，同一轮同时向四条线的 worker 池派发并回收（评估阶段也并发），实测 9 个 worker 同时满负荷（grasp 3 + orient 2 + lift_carry 2 + place 2）。最终轮：grasp eval 0.35 / crush 0.25 / p95 100.3 N；orient 0 / 0.10 / 311.9 N；lift_carry 0.10 / 0.00 / 100.2 N；**place 1.00 / 0.00 / 8.55 N（全部达标）**。自检仍 96 项全过。
+- 环境备注：参赛环境 `E:\envs\motrixsim-0.10.0-py312` 缺少 Pillow，`import perception_yolo` 即失败，本次训练使用开发 venv（Python 3.13 / MotrixSim 1.0.0）完成。
+
 ---
 
 ## 4. 仓库内容（原样目录结构）
@@ -135,7 +155,8 @@ competition_submission/                 比赛提交骨架（run_control / run_m
     v3 run_20261229_012602_v3_stopped_at_ppo17 与 4 个
     run_pose_oracle_* 文本产物（config.json / metrics.csv / console.log），以及
     anti_collapse / v3_ctrl_* / diag_expert_* / v4_pose_oracle_* 对照评估的
-    eval.csv / eval_summary.json / .log
+    eval.csv / eval_summary.json / .log；v5 技能线 logs/skills/run_20261229_220435、
+    ablation_no_hard_clamp、run_full_20261229_224335 与 v5_expert_c1_20 专家对照
 04_medicine_yolo/
   README.md, requirements.txt           视觉模块说明与依赖
   configs/                              数据与训练配置（含 160 张隔离集 data_clutter_holdout.yaml）
