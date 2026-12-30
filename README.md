@@ -132,6 +132,15 @@ T-02 独立评估（run23 PPO checkpoint，报告见 `01_文档/03_评估报告_
 - 专家 c1 100 局双口径（判定块种子 970000）：开发 venv placed **100/100**、力口径 **99/100**、平均峰值力 10.9 N / p95 11.88 N；参赛 MotrixSim 0.10.0 placed **99/100**、力口径 **98/100**、p95 11.83 N。两组 `crush` 均为 0，专家主干未退化。
 - 门槛 A/B 诊断中发现并修复两处接线 bug：`train_skills.py` 的 `use_policy` 被 `deterministic=True` 覆盖导致跑成随机初始化 PPO，`skill_env.py` 的 `placed_success` 只置局部 `done` 未写回 `self.env.done` 导致 worker 继续跑到整任务超时。修复后最终 `diagnose_v10_gate.json`（2619.8 s）：快照恢复 `lift_carry` / `place` 均 20/20 PASS；门槛 A `grasp` 1.000、`lift_carry` 1.000、`place` 1.000（预滚失败 3% > 2% 未过）；门槛 B `lift_carry` / `place` 1.000 PASS，`grasp` 力口径 0.770 FAIL；**`orient` 三场景专家自身大面积失败**（倒置 crush 86%/40%、侧放几乎全 timeout、倾斜 fell/crush 多），是当前最大短板。门槛未全过，按文档停在第 2 步，未启动第 3 步训练。
 
+### 3.8 第十二轮 v12：orient 相位诊断、分段 reorient 与力尖峰制动
+
+完整说明见 `01_文档/29_orient诊断与修改方案.md` 至 `01_文档/32_v12小样本相位复跑本地回传结果.md`。v12 放宽 orient 时域（1880 步）、增加相位直方图日志与分段 reorient、grasp 力尖峰制动及 preroll 预算；15 组自检共 **508 项全过**。
+
+**第 0–1 步小样本相位复跑（各 20 局/格，11 worker，`diagnose_v12_orient20` / `diagnose_v12_grasp20`）**：
+- 门槛 A `orient` 仍为 inverted 0.000 / side 0.000 / tilted 0.050，crush 0.15 / 0.05 / 0.00，>18N 率 50% / 80% / 60%。相位直方图定位到两类不同失效：倒置的 crush 并不集中在 close（仅 1 局），而分散在 select/done/carry/reorient，主因是 reorient/carry 掉盒（fell 9/20）与超时（8/20）；侧放/倾斜的峰值集中在 descend（fmin 中位 0、fmax 中位 27–33 N，单指压盒），失败相位集中在 done/select（专家提前判失败）。各场景 `preroll_fail_rate=0`。
+- 门槛 B `grasp` normal 小样本 placed 0.900 / force 0.850（v10 的 100 局为 0.96 / 0.77，小样本仅作定位）；力尖峰 16/20 在 close，fmax 中位 4.69 N，少数局尖峰拉高 p95。
+- v12 修复未对症 orient 主因，按 31 号文档停在第 1 步回传，未跑 100 局门槛、未进第 3 步训练。当前核心瓶颈仍是 **orient 专家策略本身**。
+
 ---
 
 ## 4. 仓库内容（原样目录结构）
@@ -141,7 +150,7 @@ README.md                              本文件（背景 / 目标 / 问题 / �
 00_README_迁移说明.md                   迁移与目录说明
 AGENTS.md, CLAUDE.md                    协作 agent 说明
 01_文档/                                设计、Sprint 0 审计、环境配置、接入指南、
-                                        03/04/06/07/08/09/10/11/12/13/14/15–28 各阶段评估与回传报告
+                                        03/04/06/07/08/09/10/11/12/13/14/15–32 各阶段评估与回传报告
 competition_submission/                 比赛提交骨架（run_control / run_model、src 适配层与文档）
 03_matrix_pharmacy/
   README.md, CREDITS.md                 场景说明与素材来源
@@ -166,8 +175,9 @@ competition_submission/                 比赛提交骨架（run_control / run_m
     anti_collapse / v3_ctrl_* / diag_expert_* / v4_pose_oracle_* 对照评估的
     eval.csv / eval_summary.json / .log；v5 技能线 logs/skills/run_20261229_220435、
     ablation_no_hard_clamp、run_full_20261229_224335 与 v5_expert_c1_20 专家对照；
-    v9 专家 c1 100 局双口径 v9_expert_c1_100_{dev,comp} 及 v10 门槛 A/B 诊断
-    diagnose_v10_gate*.{json,log}
+    v9 专家 c1 100 局双口径 v9_expert_c1_100_{dev,comp}、v10 门槛 A/B 诊断
+    diagnose_v10_gate*.{json,log} 及 v12 小样本相位复跑
+    diagnose_v12_{orient,grasp}20.{json,log}
 04_medicine_yolo/
   README.md, requirements.txt           视觉模块说明与依赖
   configs/                              数据与训练配置（含 160 张隔离集 data_clutter_holdout.yaml）
@@ -198,6 +208,6 @@ competition_submission/                 比赛提交骨架（run_control / run_m
 - `.claude/settings.local.json`（含 `SWITCHBOARD_CLONE_TOKEN`）
 - `07_switchboard/HUB_INFO.md`（含 Hub 加入密钥）
 
-其余所有文件（含 `.switchboard/config.json`、`hook.mjs`、IDE 与 MCP 配置、环境配置与接入指南、协作说明）均按原样保留；这些配置中的鉴权字段均使用环境变量占位符，不含真实密钥。模型权重（`.npz` / `.pt` / `.torchscript` / `.onnx`）、采集数据集与其余历史训练日志因体积原因未上传；`03_matrix_pharmacy/logs/` 下仅公开了防塌缩、v3、v4 pose-oracle、v5 技能线与 v9/v10 专家门槛诊断的文本指标与逐局评估结果。
+其余所有文件（含 `.switchboard/config.json`、`hook.mjs`、IDE 与 MCP 配置、环境配置与接入指南、协作说明）均按原样保留；这些配置中的鉴权字段均使用环境变量占位符，不含真实密钥。模型权重（`.npz` / `.pt` / `.torchscript` / `.onnx`）、采集数据集与其余历史训练日志因体积原因未上传；`03_matrix_pharmacy/logs/` 下仅公开了防塌缩、v3、v4 pose-oracle、v5 技能线与 v9/v10/v12 专家门槛诊断的文本指标与逐局评估结果。
 
 > 本仓库用于技术交流与问题讨论，未附加开源许可证；未经作者许可请勿商用或再分发。若你希望复现实验或讨论上述瓶颈，欢迎通过 GitHub Issue 交流。
