@@ -30,7 +30,10 @@ from clutter_expert import ClutterExpert  # noqa: E402
 from g1_dual_arm_ik import axis_angle, rot_z  # noqa: E402
 from skill_cfg import SKILLS, skill_success  # noqa: E402
 
-_PREROLL_PHASE = {'lift_carry': ('lift', 'air'), 'place': ('carry', 'lower')}
+# v6: stop AT the entry phase only. Stopping at air/lower meant the skill
+# success predicate (ever_lifted / placed progress) was already partly true
+# at handover and the demo distribution skipped the stage being trained.
+_PREROLL_PHASE = {'lift_carry': ('lift',), 'place': ('carry',)}
 _PREROLL_MAX_STEPS = 600
 
 
@@ -38,7 +41,8 @@ class SkillEnv:
     """ClutterEnv restricted to one skill; same obs/action/info contract."""
 
     def __init__(self, skill, seed=0, use_perception=False, perception_every=6,
-                 force_shield=True, hard_clamp=True):
+                 force_shield=True, hard_clamp=True, randomize_scale=1.0,
+                 abnormal_mode=None):
         if skill not in SKILLS:
             raise ValueError('unknown skill %r' % (skill,))
         self.skill = skill
@@ -49,7 +53,11 @@ class SkillEnv:
                               max_steps=self.spec['max_steps'],
                               render_gui=False, force_shield=force_shield,
                               hard_clamp=hard_clamp)
-        self.expert = ClutterExpert(self.env)
+        # orient demos need an expert that will grasp abnormal boxes (v6);
+        # every other line keeps the whole-task candidate filter
+        self.expert = ClutterExpert(self.env, allow_abnormal=(skill == 'orient'))
+        self.randomize_scale = float(randomize_scale)   # 0 = no randomization (diagnosis)
+        self.abnormal_mode = abnormal_mode              # force one abnormal mode
         self.rng = np.random.default_rng(seed + 4242)
         self.peak_force = 0.0
         self.dropped = False
@@ -80,27 +88,39 @@ class SkillEnv:
         """Extra yaw/tilt (and abnormal orientations) on the active boxes."""
         env, rng = self.env, self.rng
         noise = self.spec.get('start_noise') or {}
+        scale = self.randomize_scale
         for n in env.active:
             p, _R = env._obj_pose(n)
-            yaw = float(rng.uniform(-self.spec['yaw_range'], self.spec['yaw_range']))
+            yaw = float(rng.uniform(-self.spec['yaw_range'], self.spec['yaw_range'])) * scale
             R = rot_z(yaw)
             if abnormal:
-                mode = str(rng.choice(self.spec.get('abnormal', ('tilted',))))
+                mode = self.abnormal_mode or str(rng.choice(self.spec.get('abnormal', ('tilted',))))
                 if mode == 'inverted':
                     R = axis_angle([1, 0, 0], np.pi) @ R
                 elif mode == 'side':
                     R = axis_angle([1, 0, 0], np.pi / 2) @ R
                 else:  # tilted
-                    R = axis_angle([1, 0, 0], float(rng.uniform(0.3, 0.7))) @ R
+                    ang = float(rng.uniform(0.3, 0.7)) if scale > 0 else 0.5  # gate-A fixed tilt
+                    R = axis_angle([1, 0, 0], ang) @ R
             else:
-                tilt = self.spec.get('tilt_range', 0.0)
+                tilt = self.spec.get('tilt_range', 0.0) * scale
                 R = axis_angle([1, 0, 0], float(rng.uniform(-tilt, tilt))) @ \
                     axis_angle([0, 1, 0], float(rng.uniform(-tilt, tilt))) @ R
             pos = np.asarray(p, dtype=float).copy()
-            pos[0] += float(rng.normal(0.0, noise.get('pos_m', 0.0)))
-            pos[1] += float(rng.normal(0.0, noise.get('pos_m', 0.0)))
-            # lift inverted/side boxes so they rest on the bin floor, not inside it
-            pos[2] = env.floor_top + env.half_h[n] + (0.03 if abnormal else 0.002)
+            pos[0] += float(rng.normal(0.0, noise.get('pos_m', 0.0) * scale))
+            pos[1] += float(rng.normal(0.0, noise.get('pos_m', 0.0) * scale))
+            # v6: rest height from the ROTATED half-extent. The old
+            # floor+half_h+0.002 penetrated the floor for tilted boxes (pop-out
+            # force spike) and floor+half_h+0.03 dropped abnormal boxes 3-4 cm
+            # (bounce/tip before the episode even started).
+            size = np.asarray(env.obj_by_name[n]['size'], dtype=float)
+            half = 0.5 * size
+            ext = np.abs(R) @ half
+            pos[0] = float(np.clip(pos[0], env.ix0 + ext[0] + 0.002,
+                                   env.ix1 - ext[0] - 0.002))
+            pos[1] = float(np.clip(pos[1], env.iy0 + ext[1] + 0.002,
+                                   env.iy1 - ext[1] - 0.002))
+            pos[2] = env.floor_top + float(ext[2]) + 0.002
             b = env.obj_fb[n]
             b.set_translation(env.data, pos)
             b.set_rotation(env.data, rot_to_quat_xyzw(R))
@@ -109,6 +129,19 @@ class SkillEnv:
         env._hold_step(30)  # settle
         env._reset_robot()
         env._hold_step(8)
+        # v6: resync every cached quantity the teleport/settle invalidated.
+        # Stale obj_map entries from env.reset() merged with the randomized
+        # pose (median-of-samples centre biased toward the pre-randomization
+        # position); stale tgt/forces made step 1 act on a phantom state.
+        env._update_proprio()
+        env.tgt_pos = {s_: env.tcp[s_].copy() for s_ in SIDES}
+        env.tgt_R = {s_: env.Rtcp[s_].copy() for s_ in SIDES}
+        env.q_cmd = {s_: env._q_arm(s_) for s_ in SIDES}
+        env.prev_action = np.zeros(14)
+        env.obj_map = []
+        env.perc_objects_by_side = {s_: [] for s_ in SIDES}
+        env.ever_grasped, env.ever_lifted, env.placed = set(), set(), set()
+        env.held, env.held_by = set(), {s_: set() for s_ in SIDES}
         env.gt = {n: env._obj_pose(n) for n in env.active}
         env.z0 = {n: float(env.gt[n][0][2]) for n in env.active}
         env._assign_slots()
@@ -153,6 +186,12 @@ class SkillEnv:
             for _ in range(int(self.rng.integers(0, 4))):
                 if not self.env.done:
                     self.env.step(self.rng.normal(0.0, 0.05, 14))
+        # skill success must be earned inside the skill, not inherited from
+        # pre-roll milestones (ever_lifted was already set at air handover)
+        self.env.ever_grasped, self.env.ever_lifted = set(), set()
+        if self.skill != 'place':
+            self.env.placed = set()
+        self._was_held = bool(self.env.held)
         self.env.steps = 0
         self.env.done = False
         info = dict(self.env.info)
@@ -164,9 +203,15 @@ class SkillEnv:
     def _state(self):
         env = self.env
         held_names = [n for n in env.active if n in env.held]
-        up_z = cos_front = 0.0
-        if held_names:
-            _p, R = env.gt[held_names[0]]
+        # up/front of the held box, else of the focus/target box (the selector
+        # decide step needs the target pose BEFORE grasping; v5 returned 0/0,
+        # which reads as maximally abnormal)
+        name = held_names[0] if held_names else next(
+            (env.focus[s] for s in SIDES if env.focus.get(s) in env.gt),
+            env.active[0] if env.active else None)
+        up_z, cos_front = 1.0, 1.0
+        if name is not None:
+            _p, R = env.gt[name]
             up_z = float(R[2, 2])
             cos_front = float(R[1, 1])
         return {
@@ -179,6 +224,7 @@ class SkillEnv:
             'peak_force': self.peak_force,
             'f_crush': min(env.F_crush[env.kind[n]] for n in env.active) if env.active else 18.0,
             'up_z': up_z, 'cos_front': cos_front,
+            'placed_count': len(env.placed), 'active_count': len(env.active),
         }
 
     def step(self, action):

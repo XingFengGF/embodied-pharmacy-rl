@@ -56,10 +56,13 @@ def wrap_half_pi(a):
 class _ArmExpert:
     """State machine of one arm (sensor-only: uses this arm's wrist perception)."""
 
-    def __init__(self, env, side):
+    def __init__(self, env, side, allow_abnormal=False):
         self.env = env
         self.side = side
         self.peer = None
+        # v6: orient-skill demos need the expert to grasp inverted/side boxes.
+        # Default off: whole-task behaviour is unchanged (up_z<0.80 rejected).
+        self.allow_abnormal = bool(allow_abnormal)
         self.reset()
 
     def reset(self):
@@ -211,10 +214,13 @@ class _ArmExpert:
                 continue
             if (c[0] < cx) != (s == 'left'):
                 continue
-            if c[2] > env.floor_top + 0.12 or c[2] < env.floor_top + 0.01:
+            # side-lying box centre is only ~12.5 mm above the floor; the old
+            # +0.01 lower bound nearly filtered it out before up_z even ran
+            z_lo = env.floor_top + (0.004 if self.allow_abnormal else 0.01)
+            if c[2] > env.floor_top + 0.12 or c[2] < z_lo:
                 continue
             up_z = float(t['up'][2])
-            if up_z < 0.80:
+            if up_z < 0.80 and not self.allow_abnormal:
                 continue
             kind = t['kind']
             top_z = t.get('top_z')
@@ -244,9 +250,13 @@ class _ArmExpert:
                     break
             psi = math.atan2(float(t['front'][0]), -float(t['front'][1]))
             # v4: unseen medicines have no front marker; a confident geometry
-            # classification with an inferred front is feasible enough to attempt
-            feas = (-math.radians(55.0) <= psi <= math.radians(32.0)) and \
-                (t['front_conf'] >= 0.35 or float(t.get('geom_conf', 0.0)) >= 0.6)
+            # classification with an inferred front is feasible enough to attempt.
+            # v6 abnormal mode: inverted psi~=180deg / side psi~=+-90deg by
+            # construction, so the azimuth window must not reject them (this
+            # plus the up_z filter made orient demos exactly 0%).
+            conf_ok = (t['front_conf'] >= 0.35 or float(t.get('geom_conf', 0.0)) >= 0.6)
+            feas = conf_ok and (self.allow_abnormal or
+                                -math.radians(55.0) <= psi <= math.radians(32.0))
             score = 2.0 * (1.0 if feas else 0.0) + 1.0 * t['front_conf'] + 0.4 * up_z + 0.3 * t['conf'] \
                 - 0.5 * abs(psi) + 0.6 * min(1.0, max(0.0, (c[2] - env.floor_top - 0.025) / 0.025)) \
                 - (3.0 if blocked else 0.0)
@@ -356,9 +366,12 @@ class _ArmExpert:
         # grasp height from the perceived TOP face (robust to centre-z bias):
         #   box: TCP = top - half_h + z_off,  bottle: TCP = top - half_h (centre of the cap)
         top_z = t.get('top_z')
-        if top_z is not None:
+        up_z = float(np.asarray(t.get('up', [0, 0, 1]), dtype=float)[2])
+        if top_z is not None and up_z >= 0.80:
             z = float(top_z) - env.obj_half_h[kind] + zoff
         else:
+            # abnormal pose: top-half_h assumes an upright box (side box would
+            # put the TCP ~7 mm below centre); pinch at centre height instead
             z = float(c[2]) + zoff
         if kind == 'bottle':
             # bottles stand in the back row, ~10 mm from the bin's 50 mm tall back wall
@@ -814,10 +827,11 @@ def env_iy(ex, env, hi=0):
 class ClutterExpert:
     """Both arms at once: two independent per-arm state machines, one 14-dim action out."""
 
-    def __init__(self, env, verbose=False):
+    def __init__(self, env, verbose=False, allow_abnormal=False):
         self.env = env
         self.verbose = verbose
-        self.arms = {s: _ArmExpert(env, s) for s in SIDES}
+        self.arms = {s: _ArmExpert(env, s, allow_abnormal=allow_abnormal)
+                     for s in SIDES}
         self.arms['right'].peer = self.arms['left']
         self.arms['left'].peer = self.arms['right']
         self.reset()
@@ -840,6 +854,22 @@ class ClutterExpert:
     @property
     def t_phase(self):
         return max(a.t_phase for a in self.arms.values())
+
+    def set_allow_abnormal(self, flag):
+        for a in self.arms.values():
+            a.allow_abnormal = bool(flag)
+
+    @property
+    def phases(self):
+        return {s: a.phase for s, a in self.arms.items()}
+
+    def snapshot(self):
+        return {s: a.snapshot() for s, a in self.arms.items()}
+
+    def restore(self, snap):
+        for s, a in self.arms.items():
+            if s in snap:
+                a.restore(snap[s])
 
     @property
     def phase(self):

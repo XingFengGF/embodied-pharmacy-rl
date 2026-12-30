@@ -342,7 +342,7 @@ def main():
     # ---- 16. v5: skill lines + worker allocation ----
     check('skill_specs_complete',
           set(sk.SKILLS) == {'grasp', 'orient', 'lift_carry', 'place', 'full'} and
-          all(sk.SKILLS[s]['max_steps'] <= 250 for s in sk.SKILL_ORDER[:-1]))
+          all(sk.SKILLS[s]['max_steps'] >= 300 for s in sk.SKILL_ORDER[:-1]))
     alloc = sk.allocate_workers(11)
     check('worker_alloc_sums', sum(alloc.values()) == 11 and all(v >= 1 for v in alloc.values()),
           str(alloc))

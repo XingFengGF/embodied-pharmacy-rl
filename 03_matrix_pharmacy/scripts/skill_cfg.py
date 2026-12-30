@@ -41,29 +41,29 @@ def default_workers(cpu_count=None):
 # end-state spread (interface alignment). target: acceptance success rate.
 SKILLS = {
     'grasp': {
-        'max_steps': 200, 'curriculum': 0, 'target': 0.95,
-        'start': 'random_pose', 'yaw_range': 0.45, 'tilt_range': 0.10,
+        'max_steps': 350, 'curriculum': 0, 'target': 0.95,
+        'start': 'random_pose', 'yaw_range': 0.30, 'tilt_range': 0.10,
         'start_noise': {'yaw': 0.10, 'pos_m': 0.01},
         'success': 'grasped_and_force_ok',
         'desc': 'approach + pinch with force control, random pose',
     },
     'orient': {
-        'max_steps': 250, 'curriculum': 0, 'target': 0.90,
-        'start': 'abnormal_pose', 'yaw_range': 0.45, 'tilt_range': 0.10,
+        'max_steps': 450, 'curriculum': 0, 'target': 0.90,
+        'start': 'abnormal_pose', 'yaw_range': 0.30, 'tilt_range': 0.10,
         'abnormal': ('inverted', 'side', 'tilted'),
         'start_noise': {'yaw': 0.10, 'pos_m': 0.01},
         'success': 'upright_front',
         'desc': 'inverted/side/tilted box -> upright, front facing -Y',
     },
     'lift_carry': {
-        'max_steps': 250, 'curriculum': 1, 'target': 0.95,
+        'max_steps': 300, 'curriculum': 1, 'target': 0.95,
         'start': 'expert_preroll:lift', 'yaw_range': 0.20, 'tilt_range': 0.05,
         'start_noise': {'yaw': 0.06, 'pos_m': 0.008},
         'success': 'lifted_no_drop',
         'desc': 'starts grasped, lift + transport without dropping',
     },
     'place': {
-        'max_steps': 250, 'curriculum': 1, 'target': 0.95,
+        'max_steps': 300, 'curriculum': 1, 'target': 0.95,
         'start': 'expert_preroll:carry', 'yaw_range': 0.20, 'tilt_range': 0.05,
         'start_noise': {'yaw': 0.06, 'pos_m': 0.008},
         'success': 'placed',
@@ -220,3 +220,34 @@ def chained_success_estimate(per_skill_rates):
     for s in ('grasp', 'lift_carry', 'place'):
         p *= float(per_skill_rates.get(s, 0.0))
     return p
+
+
+# ---- v6: expert-demo gate + abnormal-pose candidate rule ------------------
+# v5 round-0 (pure expert) collect_success was grasp 0.31 / orient 0.00 /
+# lift_carry 0.29 while the whole-task expert scored 20/20: the skill envs,
+# not the learner, were broken, yet BC trained on the bad demos anyway.
+# A line whose expert demos fall below this gate must not train.
+EXPERT_GATE = 0.90
+
+
+def expert_candidate_ok(up_z, psi_rad, front_conf, geom_conf=0.0,
+                        allow_abnormal=False):
+    """Pure form of the expert's candidate filter (clutter_expert._candidates).
+
+    Normal mode rejects up_z < 0.80 (inverted/side boxes are never selected --
+    this, not random-pose range, is why orient collect_success was exactly 0)
+    and requires the front azimuth psi in [-55, 32] deg with a confident front.
+    Abnormal mode (orient skill demos) accepts any up_z and any psi: an
+    inverted box has psi ~= 180 deg by construction, a side box psi ~= +-90.
+    """
+    import math
+    if not allow_abnormal and float(up_z) < 0.80:
+        return False
+    conf_ok = float(front_conf) >= 0.35 or float(geom_conf) >= 0.6
+    if allow_abnormal:
+        return conf_ok
+    return conf_ok and -math.radians(55.0) <= float(psi_rad) <= math.radians(32.0)
+
+
+def gate_pass(collect_success, gate=EXPERT_GATE):
+    return float(collect_success) >= float(gate)

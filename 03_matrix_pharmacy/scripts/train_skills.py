@@ -34,20 +34,32 @@ sys.path.insert(0, SCRIPTS)
 
 from clutter_env import ACT_DIM, CRITIC_OBS_DIM, OBS_DIM  # noqa: E402
 from ppo_numpy import PPOAgent  # noqa: E402
-from skill_cfg import SKILLS, SKILL_ORDER, allocate_workers, default_workers  # noqa: E402
+from skill_cfg import (EXPERT_GATE, SKILLS, SKILL_ORDER, allocate_workers,  # noqa: E402
+                       default_workers, gate_pass)
 from train_clutter_rl import fit_policy  # noqa: E402
 
 GAMMA = 0.99
 
 
 # ---------------------------------------------------------------------- worker
+_PREROLL_SKILLS = ('lift_carry', 'place')
+
+
 def _skill_episode(skill_env, expert, agent, seed, policy_prob, rng, deterministic=False):
     obs, info = skill_env.reset(seed=seed)
-    expert.reset()
-    # for pre-roll skills the expert state machine is mid-task; resync by letting
-    # it re-select from the current scene (it reads perception, not history)
+    # v6 ROOT CAUSE: expert must be skill_env.expert (the instance that ran
+    # pre-roll) and must NOT be reset for pre-roll skills. v5 created a second
+    # expert and reset() it to 'select' while the arm was holding the box;
+    # select servos to the observe pose with gripper cmd 0, i.e. it opened the
+    # gripper and dropped the box (lift_carry collect 0.29; place 0.94 only
+    # because the dropped box often landed on the pad).
+    expert = skill_env.expert
+    if skill_env.skill not in _PREROLL_SKILLS:
+        expert.reset()
     ep_obs, ep_cobs, ep_act, ep_rew = [], [], [], []
     peak = 0.0
+    peak_step = -1
+    first_forces = []
     while not skill_env.done:
         use_policy = agent is not None and (deterministic or rng.random() < policy_prob)
         if use_policy:
@@ -63,7 +75,11 @@ def _skill_episode(skill_env, expert, agent, seed, policy_prob, rng, determinist
         ep_act.append(np.clip(a_exp, -1.0, 1.0))
         obs, r, done, info = skill_env.step(a_exec)
         ep_rew.append(r)
-        peak = max(peak, float(info.get('peak_force', 0.0)))
+        f_now = float(max(skill_env.forces[s_].max() for s_ in skill_env.forces))
+        if len(first_forces) < 10:
+            first_forces.append(round(f_now, 2))
+        if f_now > peak:
+            peak, peak_step = f_now, len(ep_rew) - 1
     ok = bool(info.get('skill_success'))
     if ok:
         g, rs = 0.0, []
@@ -78,16 +94,17 @@ def _skill_episode(skill_env, expert, agent, seed, policy_prob, rng, determinist
             'stat': {'seed': seed, 'success': ok, 'steps': info.get('steps'),
                      'fail': info.get('fail'), 'peak_force': round(peak, 2),
                      'preroll_ok': bool(info.get('preroll_ok', True)),
+                     'peak_step': peak_step, 'first_forces': first_forces,
+                     'expert_phases': dict(expert.phases),
                      'return': round(float(sum(ep_rew)), 2)}}
 
 
 def _worker_main(conn, skill, env_kwargs, agent_kwargs):
     from skill_env import SkillEnv
-    from clutter_expert import ClutterExpert
     env = None
     try:
         env = SkillEnv(skill, **env_kwargs)
-        expert = ClutterExpert(env.env)
+        expert = env.expert   # v6: same instance that runs pre-roll
         agent = PPOAgent(**agent_kwargs)
         conn.send(('ready',))
         while True:
@@ -162,7 +179,8 @@ def dispatch(pool, seeds, policy_prob, deterministic=False):
         for wi, w in enumerate(pool):
             if wi not in busy and pending:
                 i, sd = pending.pop(0)
-                w['conn'].send(('ep', int(sd), float(policy_prob), bool(deterministic)))
+                prob = policy_prob[s] if isinstance(policy_prob, dict) else policy_prob
+                w['conn'].send(('ep', int(sd), float(prob), bool(deterministic)))
                 busy[wi] = i
         for wi in list(busy):
             if pool[wi]['conn'].poll(0.05):
@@ -174,6 +192,8 @@ def dispatch(pool, seeds, policy_prob, deterministic=False):
 
 
 def dispatch_many(pool_jobs, policy_prob, deterministic=False):
+    # policy_prob may be a scalar or {skill: prob} (full line evaluates the
+    # expert at 0.0 while skill lines evaluate the policy at 1.0)
     """Send episodes to ALL lines' pools concurrently; returns {skill: results}.
 
     Calling dispatch() line by line blocks on one pool while the other lines'
@@ -194,7 +214,8 @@ def dispatch_many(pool_jobs, policy_prob, deterministic=False):
             for wi, w in enumerate(pool):
                 if wi not in busy and pending:
                     i, sd = pending.pop(0)
-                    w['conn'].send(('ep', int(sd), float(policy_prob), bool(deterministic)))
+                    prob = policy_prob[s] if isinstance(policy_prob, dict) else policy_prob
+                    w['conn'].send(('ep', int(sd), float(prob), bool(deterministic)))
                     busy[wi] = i
                     progressed = True
             for wi in list(busy):
@@ -227,6 +248,11 @@ def main():
                     help='wrist-camera/YOLO perception instead of pose-oracle')
     ap.add_argument('--no-force-shield', action='store_true')
     ap.add_argument('--no-hard-clamp', action='store_true')
+    ap.add_argument('--expert-gate', type=float, default=EXPERT_GATE,
+                    help='round-0 expert collect_success gate; lines below it '
+                         'do not train (v6, default 0.90)')
+    ap.add_argument('--no-expert-gate', action='store_true',
+                    help='explicitly bypass the expert-demo gate (not recommended)')
     ap.add_argument('--out-dir', type=str, default='')
     args = ap.parse_args()
 
@@ -255,7 +281,9 @@ def main():
     mw = csv.writer(mf)
     mw.writerow(['skill', 'round', 'episodes', 'collect_success', 'eval_success',
                  'eval_peak_force_mean', 'eval_peak_force_p95', 'crush_rate',
-                 'policy_prob', 'time_s'])
+                 'policy_prob', 'time_s', 'gate_pass', 'preroll_fail_rate',
+                 'peak_step_median'])
+    blocked = set()
     try:
         for rnd in range(args.rounds):
             t0 = time.time()
@@ -263,8 +291,8 @@ def main():
             # dispatch every line at once so lines truly run in parallel
             jobs = {}
             for s in skills:
-                if s == 'full':
-                    continue  # full is evaluation-only
+                if s == 'full' or s in blocked:
+                    continue  # full is evaluation-only; blocked = gate failed
                 for w in pools[s]:
                     w['conn'].send(('weights', agents[s].get_weights()))
                 seeds = [args.seed + rnd * 10000 + i for i in range(args.episodes_per_round)]
@@ -282,7 +310,15 @@ def main():
                         data[s]['act'] += list(r['act'])
                         data[s]['ret'] += list(r['ret'])
                 collect_sr = float(np.mean([st['success'] for st in stats])) if stats else 0.0
-                if len(data[s]['obs']) >= 64:
+                # v6 expert-demo gate: round 0 is pure expert; if the expert
+                # cannot do the skill in this env, BC on its demos is poison.
+                if rnd == 0 and not args.no_expert_gate and \
+                        not gate_pass(collect_sr, args.expert_gate):
+                    blocked.add(s)
+                    print('[gate] %s BLOCKED: expert collect=%.3f < %.2f; '
+                          'line will not train. Run diagnose_skills.py.' %
+                          (s, collect_sr, args.expert_gate), flush=True)
+                if s not in blocked and len(data[s]['obs']) >= 64:
                     obs = np.asarray(data[s]['obs'], dtype=float)
                     agents[s].set_obs_norm(obs, np.asarray(data[s]['cobs'], dtype=float))
                     fit_policy(agents[s], obs, np.asarray(data[s]['cobs'], dtype=float),
@@ -291,13 +327,45 @@ def main():
                                epochs=args.bc_epochs, seed=args.seed + rnd, tag=s)
                     agents[s].save(os.path.join(out_dir, 'ckpt_skill_%s.npz' % s))
                 line_stats[s] = (stats, collect_sr)
+                if s in blocked:
+                    continue
                 # fixed-seed deterministic eval: send weights now, evaluate all lines together
                 for w in pools[s]:
                     w['conn'].send(('weights', agents[s].get_weights()))
                 eval_seeds = [950000 + i for i in range(args.eval_episodes)]
                 eval_jobs[s] = (pools[s], eval_seeds)
-            evals = dispatch_many(eval_jobs, 1.0, deterministic=True) if eval_jobs else {}
+            # v6: full line actually evaluated (expert chained whole task);
+            # v5 skipped it and metrics.csv came back header-only
+            eval_probs = {s: 1.0 for s in eval_jobs}
+            if 'full' in skills and pools.get('full'):
+                eval_jobs['full'] = (pools['full'],
+                                     [950000 + i for i in range(args.eval_episodes)])
+                eval_probs['full'] = 0.0
+            evals = dispatch_many(eval_jobs, eval_probs, deterministic=True) if eval_jobs else {}
+            if 'full' in evals:
+                fstats = [r['stat'] for r in evals['full']]
+                fsr = float(np.mean([st['success'] for st in fstats]))
+                fforces = np.array([st['peak_force'] for st in fstats], dtype=float)
+                mw.writerow(['full', rnd, len(fstats), round(fsr, 3), round(fsr, 3),
+                             round(float(fforces.mean()), 2),
+                             round(float(np.percentile(fforces, 95)), 2),
+                             round(float(np.mean([st['fail'] == 'crush'
+                                                  for st in fstats])), 3),
+                             0.0, round(time.time() - t0, 1), '', 0.0,
+                             int(np.median([st['peak_step'] for st in fstats]))])
+                mf.flush()
+                print('[full round %d] expert chained success=%.2f peakF p95=%.1f' %
+                      (rnd, fsr, np.percentile(fforces, 95)), flush=True)
             for s, (stats, collect_sr) in line_stats.items():
+                if s in blocked:
+                    mw.writerow([s, rnd, len(stats), round(collect_sr, 3), 0.0,
+                                 0.0, 0.0, 0.0, policy_prob,
+                                 round(time.time() - t0, 1), 0,
+                                 round(float(np.mean([not st['preroll_ok']
+                                                      for st in stats])), 3),
+                                 int(np.median([st['peak_step'] for st in stats]))])
+                    mf.flush()
+                    continue
                 ev = evals[s]
                 ev_stats = [r['stat'] for r in ev]
                 eval_sr = float(np.mean([st['success'] for st in ev_stats]))

@@ -686,8 +686,11 @@ class ClutterEnv:
                 if t.get('miss', 0) > 0:
                     continue
                 c0 = np.asarray(t['center'], dtype=float)
-                # ignore floor fragments and airborne (held) detections
-                if c0[2] < self.floor_top + 0.012 or c0[2] > self.floor_top + 0.10:
+                # ignore floor fragments and airborne (held) detections; pose-oracle
+                # entries are exact, and a side-lying box centre (~+12.5 mm) sits
+                # on the old +12 mm bound, so gt_pose bypasses the z filter (v6)
+                if t.get('source') != 'gt_pose' and \
+                        (c0[2] < self.floor_top + 0.012 or c0[2] > self.floor_top + 0.10):
                     continue
                 if any(float(np.linalg.norm(c0 - hc)) < 0.06 for hc in held_c0):
                     continue
@@ -767,7 +770,8 @@ class ClutterEnv:
                 continue
             if not (bx0 <= c[0] <= bx1 and by0 <= c[1] <= by1):
                 continue
-            if c[2] < self.floor_top + 0.012 or c[2] > self.floor_top + 0.10:
+            if e.get('source') != 'gt_pose' and \
+                    (c[2] < self.floor_top + 0.012 or c[2] > self.floor_top + 0.10):
                 continue
             if any(float(np.linalg.norm(c - hc)) < 0.045 for hc in held_c):
                 continue
@@ -789,10 +793,13 @@ class ClutterEnv:
             p, R = self._obj_pose(n)
             p = np.asarray(p, dtype=float)
             R = np.asarray(R, dtype=float)
+            size = np.asarray(self.obj_by_name[n]['size'], dtype=float)
+            extent_z = float(np.abs(R[2, :]) @ (0.5 * size))
             t = {'kind': self.kind.get(n, 'box'), 'center': p,
                  'up': R[:, 2].copy(), 'front': (-R[:, 1]).copy(),
                  'front_conf': 1.0, 'conf': 1.0, 'n_pts': 12, 'miss': 0,
-                 'geom_conf': 1.0, 'source': 'gt_pose', 'name': n}
+                 'geom_conf': 1.0, 'source': 'gt_pose', 'name': n,
+                 'top_z': float(p[2] + extent_z), 'dims': size.copy()}
             side = 'left' if p[0] < cx else 'right'
             self.perc_objects_by_side[side].append(t)
             self.perc_raw_by_side[side] += 1
