@@ -46,6 +46,7 @@ sys.path.insert(0, SCRIPTS)
 
 import motrixsim as mx
 import scene_discovery as SD
+import identity as _identity  # v10 pluggable drug-identity source
 # v9: safety-layer import failures must never be silent (v8 review #12:
 # except-Exception fallbacks could disable force control without a trace).
 # Every optional import records ok/error here; ClutterEnv refuses to start
@@ -188,7 +189,7 @@ class ClutterEnv:
     def __init__(self, seed=0, curriculum=2, use_perception=True, perception_every=5,
                  max_steps=1600, ctrl_substeps=CTRL_SUBSTEPS, det_conf=0.15,
                  hold_need=HOLD_NEED, xml=XML, manifest=MAN, render_gui=False,
-                 force_shield=None, hard_clamp=None):
+                 force_shield=None, hard_clamp=None, crush_terminates=True):
         self.xml, self.man = xml, manifest
         self.sc = SD.discover(xml, manifest)
         self.man_data = self.sc['manifest']
@@ -198,6 +199,13 @@ class ClutterEnv:
         self.use_perception = bool(use_perception)
         self.perception_every = int(perception_every)
         self.max_steps = int(max_steps)
+        # v10: crush_terminates=False (chained/full eval) records the spike
+        # for the force caliber but does not end the episode or drop the
+        # box: expert p95 peak is 45.2 N, so terminating on one held frame
+        # >F_crush made placed_count>=N unreachable on expert-grade
+        # trajectories. Training keeps True (terminal-penalty economics).
+        self.crush_terminates = bool(crush_terminates)
+        self._crush_penalized = set()
         self.ctrl_substeps = int(ctrl_substeps)
         self.hold_need = int(hold_need)
         self.seed = int(seed)
@@ -597,6 +605,7 @@ class ClutterEnv:
         self._hold_step(8)
         self.steps = 0
         self.done = False
+        self._crush_penalized = set()
         self.prev_action = np.zeros(ACT_DIM)
         self.ever_lifted = set()
         self.ever_grasped = set()
@@ -667,23 +676,35 @@ class ClutterEnv:
         return self.obs.copy(), self.info
 
     def _assign_slots(self, rng=None):
-        """Each active object gets its own target pad: the arm is fixed by the bin half the
-        object starts in (x < bin centre -> left arm, else right arm); objects of an arm are
-        sorted by bin y (row 0, 1, 2 from the front) and take that arm's pads in canonical
-        order (deepest first), so the front-row object picked first is placed on the deepest
-        pad -> placement order is always deep -> front (physically collision-free)."""
+        """Each active object gets its own target pad (v10 identity source).
+
+        Default 'position' (unchanged): arm by bin half, objects sorted by
+        bin y take that arm's pads in canonical order. Manifest identity
+        block {"identity": {"source": ..., "map": {...}}} switches to
+        manifest/scene_name/ocr assignment (identity.py) -- contest
+        scoring is by drug identity, so a shuffled hidden scene must not
+        be assigned by row. Non-position sources raise on unresolved
+        objects instead of silently falling back to position."""
         self.arm_of = {}
         self.slot_of = {}
         cx = 0.5 * (self.ix0 + self.ix1)
-        for s in SIDES:
-            pads = self.pads_by_arm[s]
-            objs = [n for n in self.active if ((self.gt[n][0][0] < cx) == (s == 'left'))]
-            objs.sort(key=lambda n: float(self.gt[n][0][1]))
-            for i, n in enumerate(objs):
-                if i >= len(pads):
-                    break
-                self.arm_of[n] = s
-                self.slot_of[n] = pads[i]
+        source, id_map = _identity.identity_config(
+            getattr(self, 'man_data', None),
+            override_source=getattr(self, 'identity_source', None),
+            override_map=getattr(self, 'identity_map', None))
+        self.identity_source_resolved = source
+        objects = [{'name': n, 'center': self.gt[n][0],
+                    'kind': self.kind.get(n),
+                    'drug_name': self.obj_by_name.get(n, {}).get('drug_name')}
+                   for n in self.active]
+        assigned = _identity.assign_slots(
+            objects, self.pads_by_arm, cx, source=source,
+            identity_map=id_map,
+            ocr_labels=getattr(self, 'ocr_labels', None),
+            all_pads=self.slots)
+        for n, (arm, pad) in assigned.items():
+            self.arm_of[n] = arm
+            self.slot_of[n] = pad
 
     # ------------------------------------------------------------------ perception
     def _perceive(self):
@@ -1335,10 +1356,26 @@ class ClutterEnv:
                     'clamp_level': list(self._clamp_step),
                     'hard_clamp_triggers': dict(self.hard_clamp_triggers)}
         # crush: a held object squeezed above its crush force by the arm holding it
-        for n in self.held:
-            for s in SIDES:
-                if n in self.held_by[s] and float(self.forces[s].max()) > self.F_crush[self.kind[n]]:
-                    fail = 'crush'
+        crush_now = [n for n in self.held for s in SIDES
+                     if n in self.held_by[s]
+                     and float(self.forces[s].max()) > self.F_crush[self.kind[n]]]
+        if crush_now:
+            info['crush'] = True
+            info['crush_objects'] = sorted(set(crush_now))
+            if self.crush_terminates:
+                fail = 'crush'
+            else:
+                # v10 chained: force caliber already failed via peak;
+                # charge the terminal penalty once per object, keep
+                # holding/placing so placed credit remains reachable
+                for n in sorted(set(crush_now)):
+                    if n not in self._crush_penalized:
+                        self._crush_penalized.add(n)
+                        r -= (R_CRUSH if _terminal_penalty is None else
+                              _terminal_penalty('crush', self.steps,
+                                                self.max_steps,
+                                                r_time=R_TIME,
+                                                r_no_grasp=R_NO_GRASP))
         if fail is None:
             for n in self.active:
                 p = self.gt[n][0]
@@ -1531,8 +1568,11 @@ class ClutterEnv:
         o[k] = self.bin_size[0] / 0.34; k += 1
         # --- prev action 14 ---
         o[k:k + ACT_DIM] = self.prev_action; k += ACT_DIM
-        # --- time 1 ---
-        o[k] = self.steps / float(self.max_steps); k += 1
+        # --- time 1 --- (index 85 = skill_cfg.TIME_OBS_INDEX; training:
+        # steps reset per skill, max_steps = skill horizon. Chained
+        # selector rewrites this dim skill-relative before policy act.)
+        assert k == 85, 'time obs index drifted: %d' % k
+        o[k] = min(1.0, self.steps / float(max(1, self.max_steps))); k += 1
         # --- tcp velocities 6 ---
         for s in SIDES:
             o[k:k + 3] = np.clip(self.tcp_vel[s] / 0.5, -2.0, 2.0); k += 3

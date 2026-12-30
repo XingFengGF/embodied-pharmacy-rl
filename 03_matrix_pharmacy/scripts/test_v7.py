@@ -315,8 +315,9 @@ with tempfile.TemporaryDirectory() as td:
     snap = SceneSnapshot(0.0, {}, {}, {'obs': np.zeros(6),
                                        'state': dict(base, peak_force=25.0)})
     cmd = pol2.act(snap)
-    check('model 25N aborts box', cmd['event'] == 'crush_abort'
-          and pol2.boxes_aborted == 1)
+    check('model 25N records force failure, box continues (v10)',
+          cmd['event'] == 'force_over_18' and pol2.boxes_aborted == 0
+          and pol2.selector.force_failed)
 mp_src = read(REPO, 'competition_submission', 'src', 'model_policy.py')
 check('model_policy no bare NotImplemented',
       'raise NotImplementedError' not in mp_src)

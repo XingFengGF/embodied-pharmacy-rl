@@ -21,9 +21,11 @@ episode finished by expert fallback is NOT a model success:
 model_only_force_success requires every box placed by the model.
 
 Cells: --curriculum 0 = 2 boxes (smoke / two-box test), 1 = 4 boxes
-(contest-like). Selector episodes are sequential per box, so the step
-budget is larger than the expert's parallel 900: default --max-steps 3600.
-On 2027-01-01 set it from 180 s x control frequency.
+(contest-like). v10 budget: 50 Hz x 180 s = 9000 steps for BOTH modes
+(skill_cfg.CHAINED_STEP_BUDGET); the serial selector's clean-path worst
+case is 4 x 1560 = 6240, so 9000 covers it plus retries, and the expert
+comparison runs on the same clock. SkillEnv.reset() must not overwrite
+this back to a spec horizon (v7-v9 bug: 3600 -> 900 in reset's finally).
 
 Run (sim venv python), from 03_matrix_pharmacy/:
   python scripts/eval_chained.py --mode selector --ckpt-dir logs/skills/run_v7 \
@@ -50,16 +52,18 @@ SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 PROJ = os.path.dirname(SCRIPTS)
 sys.path.insert(0, SCRIPTS)
 
-from skill_cfg import (DECISION_SEED_BASE, FORCE_LIMIT_N, dual_rates,  # noqa: E402
+from skill_cfg import (CHAINED_STEP_BUDGET, DECISION_SEED_BASE,  # noqa: E402
+                       FORCE_LIMIT_N, dual_rates,
                        peak_step_hist, seed_block_name)
-from skill_selector import SkillSelector, load_skill_agents  # noqa: E402
+from skill_selector import (SkillSelector, load_skill_agents,  # noqa: E402
+                            skill_agent_paths)
 
 CSV_FIELDS = [
     'mode', 'eval_mode', 'curriculum', 'episode', 'seed', 'steps',
     'placed_success', 'force_success', 'model_only_force_success',
     'placed_count', 'active_count', 'peak_force', 'peak_step',
     'first_frame_force', 'boxes_by_model', 'boxes_by_expert',
-    'boxes_aborted', 'expert_fallbacks', 'fail', 'wall_s',
+    'boxes_aborted', 'boxes_force_failed', 'expert_fallbacks', 'fail', 'wall_s',
 ]
 
 
@@ -188,6 +192,7 @@ def run_selector_episode(env, selector_factory, seed, max_steps):
         'boxes_by_model': summ['boxes_placed_by_model'],
         'boxes_by_expert': summ['boxes_finished_by_expert'],
         'boxes_aborted': summ['boxes_aborted'],
+        'boxes_force_failed': summ.get('boxes_force_failed', 0),
         'expert_fallbacks': int(fallbacks),
         'fail': fail, 'wall_s': round(time.time() - t0, 2),
         'events': [list(e) for e in summ['events']],
@@ -234,7 +239,8 @@ def run_expert_episode(env, seed, max_steps):
         'first_frame_force': first_forces[0] if first_forces else 0.0,
         'first_forces': first_forces,
         'boxes_by_model': 0, 'boxes_by_expert': placed_count,
-        'boxes_aborted': 0, 'expert_fallbacks': 0,
+        'boxes_aborted': 0, 'boxes_force_failed': int(peak > FORCE_LIMIT_N),
+        'expert_fallbacks': 0,
         'fail': fail, 'wall_s': round(time.time() - t0, 2),
         'events': [],
     }
@@ -287,15 +293,18 @@ class SimChainedEnv:
     """SkillEnv('full') behind the runner protocol (simulator imported
     lazily so this module stays importable for synthetic tests)."""
 
-    def __init__(self, curriculum=1, max_steps=3600, perception=False,
-                 force_shield=True, hard_clamp=True):
+    def __init__(self, curriculum=1, max_steps=CHAINED_STEP_BUDGET,
+                 perception=False, force_shield=True, hard_clamp=True):
         from clutter_expert import ClutterExpert
         from skill_env import SkillEnv
+        # v10: budget goes through SkillEnv(max_steps=...) so reset()
+        # restores 9000, not full's old 900; crush does not terminate
+        # chained episodes (force caliber recorded via peak instead)
+        self.max_steps = int(max_steps)
         self.skill_env = SkillEnv(
             'full', use_perception=perception, force_shield=force_shield,
-            hard_clamp=hard_clamp, curriculum=curriculum)
-        # sequential selector needs more steps than the parallel expert
-        self.skill_env.env.max_steps = int(max_steps)
+            hard_clamp=hard_clamp, curriculum=curriculum,
+            max_steps=self.max_steps, crush_terminates=False)
         # fallback expert must accept abnormal boxes or it cannot finish a
         # box the orient skill failed on; separate instance, reset per ep
         self.fallback_expert = ClutterExpert(self.skill_env.env,
@@ -318,6 +327,10 @@ class SimChainedEnv:
 
     def expert_action(self):
         return self.expert.act(self.skill_env.env)
+
+    def fallback_takeover(self, state):
+        # v10: adopt current box/phase/gripper; never restart in select
+        return self.fallback_expert.adopt(self.skill_env.env, state)
 
     def fallback_action(self, _obs):
         return self.fallback_expert.act(self.skill_env.env)
@@ -343,13 +356,16 @@ def main():
     ap.add_argument('--allow-selection-seeds', action='store_true',
                     help='explicitly allow selection-block seeds (smoke '
                          'only; result must not be reported as decision)')
-    ap.add_argument('--max-steps', type=int, default=3600,
-                    help='per-episode step budget (180 s x control Hz on '
-                         '2027-01-01; selector is sequential per box)')
+    ap.add_argument('--max-steps', type=int, default=CHAINED_STEP_BUDGET,
+                    help='per-episode step budget, both modes '
+                         '(default 50 Hz x 180 s = 9000)')
     ap.add_argument('--hidden', type=int, default=256)
     ap.add_argument('--perception', action='store_true')
     ap.add_argument('--no-force-shield', action='store_true')
     ap.add_argument('--no-hard-clamp', action='store_true')
+    ap.add_argument('--no-prefer-best', action='store_true',
+                    help='load ckpt_skill_<s>.npz (last round) instead of '
+                         'ckpt_skill_<s>_best.npz (default: best)')
     ap.add_argument('--no-expert-fallback', action='store_true',
                     help='selector retries exhausted -> abort box (pure '
                          'model measurement, no expert rescue)')
@@ -380,13 +396,16 @@ def main():
         agents = load_skill_agents(
             args.ckpt_dir,
             lambda: PPOAgent(OBS_DIM, ACT_DIM, hidden=args.hidden,
-                             critic_obs_dim=CRITIC_OBS_DIM, seed=0))
+                             critic_obs_dim=CRITIC_OBS_DIM, seed=0),
+            prefer_best=not args.no_prefer_best)
 
     def selector_factory(n_boxes):
         return SkillSelector(
             agents,
             expert_action=None if args.no_expert_fallback
             else env.fallback_action,
+            expert_takeover=None if args.no_expert_fallback
+            else env.fallback_takeover,
             n_boxes=n_boxes, total_step_budget=args.max_steps,
             confirm_steps=args.confirm_steps,
             max_retries_per_box=args.max_retries_per_box,
@@ -429,7 +448,12 @@ def main():
         'seed_base': args.seed_base,
         'seed_block': seed_block_name(args.seed_base),
         'max_steps': args.max_steps,
-        'ckpt_dir': args.ckpt_dir, 'expert_fallback': bool(
+        'ckpt_dir': args.ckpt_dir,
+        'ckpt_files': ({k: os.path.basename(v) for k, v in
+                        skill_agent_paths(args.ckpt_dir,
+                                          not args.no_prefer_best).items()}
+                       if args.mode == 'selector' else {}),
+        'expert_fallback': bool(
             args.mode == 'selector' and not args.no_expert_fallback),
         'episodes_detail': rows,
     })

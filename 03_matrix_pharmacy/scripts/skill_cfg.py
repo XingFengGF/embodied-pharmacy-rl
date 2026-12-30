@@ -164,7 +164,10 @@ SKILLS = {
         'desc': 'starts in carry, align + release + retreat on the slot',
     },
     'full': {
-        'max_steps': 900, 'curriculum': 1, 'target': 0.80,
+        # v10: contest clock 50 Hz x 180 s (CHAINED_STEP_BUDGET below).
+        # 900 was the parallel expert's horizon; the serial selector needs
+        # up to 6240 clean-path steps for 4 boxes and timed out at 900.
+        'max_steps': 9000, 'curriculum': 1, 'target': 0.80,
         'start': 'episode_reset', 'yaw_range': 0.20, 'tilt_range': 0.05,
         'start_noise': {'yaw': 0.0, 'pos_m': 0.0},
         'success': 'all_placed',
@@ -175,6 +178,25 @@ SKILL_ORDER = ('grasp', 'orient', 'lift_carry', 'place', 'full')
 # relative worker share per line when allocating a pool
 SKILL_WORKER_SHARE = {'grasp': 3, 'orient': 2, 'lift_carry': 2, 'place': 2, 'full': 2}
 
+# ---- v10: chained (selector) step budget = contest clock ------------------
+# The selector is SERIAL per box: one slow clean path is grasp 680 +
+# lift_carry 580 + place 300 = 1560 steps, four boxes 6240 worst case
+# (orient 450 substitutes for grasp, so abnormal boxes are cheaper).
+# v7-v9 chained eval defaulted to 3600 and SkillEnv.reset() then overwrote
+# it back to full's 900 anyway, so the selector timed out at 18 s while the
+# parallel expert (~409 steps) looked fine -- a pure budget artefact.
+# The contest budget is 180 s; at the 50 Hz control rate that is 9000
+# steps, which covers the 6240 clean-path worst case plus retries, and is
+# the ONLY budget either chained mode (selector or expert) may use, so the
+# two are measured on the same clock. Re-derive on 2027-01-01 if the
+# official control frequency differs from 50 Hz.
+CONTROL_HZ = 50
+CONTEST_TIME_LIMIT_S = 180
+CHAINED_STEP_BUDGET = CONTROL_HZ * CONTEST_TIME_LIMIT_S          # 9000
+SERIAL_BOX_WORST_STEPS = (SKILLS['grasp']['max_steps']
+                          + SKILLS['lift_carry']['max_steps']
+                          + SKILLS['place']['max_steps'])        # 1560
+SERIAL_WORST_STEPS_4BOX = 4 * SERIAL_BOX_WORST_STEPS             # 6240
 
 def allocate_workers(total, skills=SKILL_ORDER):
     """Split `total` env processes across skill lines by share, >=1 each if possible."""
@@ -794,3 +816,14 @@ def checkpoint_key(eval_force_success, eval_placed_success=0.0, crush_rate=0.0):
     compare lexicographically; larger is better."""
     return (float(eval_force_success), float(eval_placed_success),
             -float(crush_rate))
+
+# obs time-feature index in the 254-dim actor obs (clutter_env._build_obs:
+# 24 per-arm + 30 primary + 4 wrist + 12 static + 1 bin + 14 prev action).
+# Training writes steps/skill_horizon there; chained rewriting (v10) writes
+# skill_steps/skill_horizon so the policy sees the same distribution.
+TIME_OBS_INDEX = 85
+
+
+def time_feature(step, horizon):
+    """Skill-relative time feature, identical in training and chaining."""
+    return float(min(1.0, max(0.0, float(step) / max(1.0, float(horizon)))))

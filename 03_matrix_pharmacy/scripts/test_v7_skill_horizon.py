@@ -169,7 +169,8 @@ class FakeFB:
 class FakeEnv:
     def __init__(self, seed=0, curriculum=1, use_perception=False,
                  perception_every=6, max_steps=300, render_gui=False,
-                 force_shield=True, hard_clamp=True):
+                 force_shield=True, hard_clamp=True, crush_terminates=True):
+        self.crush_terminates = crush_terminates
         self.curriculum = curriculum
         self.use_perception = use_perception
         self.max_steps = max_steps

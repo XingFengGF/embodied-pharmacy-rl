@@ -89,10 +89,12 @@ sel, agents = make(n_boxes=2, confirm_steps=1, max_retries_per_box=0)
 drive(sel, BASE, SKILLS['grasp']['max_steps'] + 2)
 check('no expert: box aborted, next box starts', sel.boxes_aborted == 1 and sel.box == 1)
 
-# 6. crush guard aborts immediately
+# 6. v10: force over line records caliber failure, does NOT abort/release
 sel, agents = make(n_boxes=1)
 _, info = sel.step(np.zeros(254), dict(BASE, peak_force=25.0))
-check('crush force aborts box', info['event'] == 'crush_abort' and sel.boxes_aborted == 1)
+check('force over 18 recorded, box continues',
+      info['event'] == 'force_over_18' and sel.boxes_aborted == 0
+      and sel.force_failed and sel.box == 0)
 
 # 7. place timeout while still holding -> place retry before generic fail
 sel, agents = make(n_boxes=1, confirm_steps=1, place_retries=1)
@@ -156,28 +158,31 @@ check('box2 historic placed does not fake place',
 drive(sel, dict(stale, placed_count=2), 5)
 check('box2 placed_count increase finishes box', sel.boxes_done == 2 and sel.done)
 
-# 12. historic peak_force must not chain-abort later boxes; current force does
+# 12. v10: spike records force failure only; box stays placeable, gripper
+# not released, historic peak never blocks later boxes or confirmation
 sel, agents = make(n_boxes=2, confirm_steps=2)
 action, info = sel.step(np.zeros(254), dict(
-    CUR, held=True, held_side='right', cur_force=25.0, peak_force=25.0))
-check('current crush aborts and releases crushing gripper',
-      info['event'] == 'crush_abort' and sel.boxes_aborted == 1
-      and action[6] == -1.0)
-drive(sel, dict(CUR, peak_force=25.0, cur_force=5.0), 5)
-check('historic peak does not abort box2',
-      sel.skill == 'grasp' and sel.boxes_aborted == 1)
+    CUR, held=True, held_side='right', cur_force=25.0, peak_force=25.0,
+    cur_peak_force=25.0))
+check('current spike recorded, no abort, no release',
+      info['event'] == 'force_over_18' and sel.boxes_aborted == 0
+      and sel.box == 0 and action[6] != -1.0 and sel.force_failed)
+drive(sel, dict(CUR, peak_force=25.0, cur_force=5.0, cur_peak_force=25.0,
+                held=True, cur_grasped=True), 2)
+check('segment historic peak does not block confirmation (current force)',
+      sel.skill == 'lift_carry' and sel.boxes_aborted == 0)
 sel, agents = make(n_boxes=2, confirm_steps=2)
 sel.step(np.zeros(254), dict(BASE, peak_force=25.0))       # legacy-only state
 drive(sel, dict(BASE, peak_force=25.0), 3)
-check('legacy historic peak does not chain-abort',
-      sel.skill == 'grasp' and sel.boxes_aborted == 1)
+check('legacy historic peak does not abort',
+      sel.skill == 'grasp' and sel.boxes_aborted == 0 and sel.force_failed)
 _, info = sel.step(np.zeros(254), dict(BASE, peak_force=30.0))
-check('legacy new peak past baseline aborts',
-      info['event'] == 'crush_abort' and sel.boxes_aborted == 2)
+check('legacy new peak still only records',
+      sel.boxes_aborted == 0 and sel.box == 0)
 sel, agents = make(n_boxes=1)
 _, info = sel.step(np.zeros(254), dict(CUR, cur_force=25.0, peak_force=5.0))
-check('current force crushes despite low historic peak',
-      info['event'] == 'crush_abort' and sel.boxes_aborted == 1)
+check('current force over line recorded despite low historic peak',
+      info['event'] == 'force_over_18' and sel.boxes_aborted == 0)
 
 # 13. dropped -> re-grasp -> lift can succeed (dropped latch cleared)
 sel, agents = make(n_boxes=1, confirm_steps=2, max_retries_per_box=2)

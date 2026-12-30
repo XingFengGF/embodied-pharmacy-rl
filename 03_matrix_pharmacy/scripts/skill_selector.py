@@ -54,11 +54,18 @@ Design choices, each tied to a measured v3/v4 failure:
     motion control and 15 pts/box for model participation, so an expert
     finish banks the 10 instead of risking a crush that also ends the
     episode. Every fallback is logged -- MODEL.md must declare it.
-  * Crush guard: if the CURRENT force on the currently held object
-    (cur_force) crosses its crush limit (cur_f_crush) the selector aborts
-    the box immediately (gripper released, event logged). Historic
-    episode peak_force never aborts a later box. The hard clamp should
-    prevent this; the selector is the last line, not a substitute.
+  * Force caliber (v10): a held frame over min(18 N, cur_f_crush) records
+    a force-caliber failure for the box/episode (event force_over_18) but
+    does NOT abort the box or open the gripper. v7-v9 aborted + released
+    on one spike frame; expert successful episodes peak at p95 45.2 N, so
+    the selector destroyed expert-grade trajectories and made
+    placed_count >= n_boxes unreachable (abort eats a box slot). Placed
+    credit and force caliber are separate: the box can still be placed,
+    force_success/model_only_force_success already fail via peak.
+    Transition confirmation likewise uses CURRENT force, never the
+    segment historic peak (cur_peak_force), which blocked switching
+    forever after one spike. Sustained over-force is the hard clamp /
+    expert close-abort's job, not a one-frame selector abort.
   * Abnormal-pose routing matches the expert's candidate window
     (clutter_expert._candidates / skill_cfg.expert_candidate_ok):
     up_z >= 0.80 and front azimuth psi in [-55, 32] deg is graspable --
@@ -94,7 +101,8 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try:
-    from skill_cfg import FORCE_LIMIT_N, SKILLS, force_ok, skill_success
+    from skill_cfg import (FORCE_LIMIT_N, SKILLS, TIME_OBS_INDEX, force_ok,
+                       skill_success, time_feature)
 except ImportError:  # standalone use before the file lands in scripts/
     SKILLS = {
         'grasp': {'max_steps': 680}, 'orient': {'max_steps': 450},
@@ -102,6 +110,10 @@ except ImportError:  # standalone use before the file lands in scripts/
     }
 
     FORCE_LIMIT_N = 18.0
+    TIME_OBS_INDEX = 85
+
+    def time_feature(step, horizon):
+        return float(min(1.0, max(0.0, float(step) / max(1.0, float(horizon)))))
 
     def force_ok(state):
         peak = float(state.get('peak_force', 0.0) or 0.0)
@@ -152,13 +164,17 @@ class SkillSelector:
     def __init__(self, agents, expert_action=None, n_boxes=4,
                  total_step_budget=9000, confirm_steps=5,
                  max_retries_per_box=2, place_retries=1,
-                 min_steps_per_box=600, seed=0):
+                 min_steps_per_box=600, seed=0, expert_takeover=None):
         missing = [s for s in ('grasp', 'orient', 'lift_carry', 'place')
                    if s not in agents]
         if missing:
             raise ValueError('missing skill agents: %s' % missing)
         self.agents = agents
         self.expert_action = expert_action
+        # v10: called once with the selector state when fallback starts,
+        # so the expert adopts the current box/phase/gripper instead of
+        # restarting in select with cmd 0 and throwing the held box away
+        self.expert_takeover = expert_takeover
         self.n_boxes = int(n_boxes)
         self.total_step_budget = int(total_step_budget)
         self.confirm_steps = int(confirm_steps)
@@ -181,6 +197,10 @@ class SkillSelector:
         self.boxes_done = 0
         self.boxes_expert = 0
         self.boxes_aborted = 0
+        self.force_failed = False        # any box crossed the 18N line
+        self.box_force_failed = False    # current box crossed it
+        self.boxes_force_failed = 0
+        self._peak_increased = False
         self._last_action = np.zeros(14)
         # current-box baselines: cumulative counters only count as this
         # box's progress when they move past the value at box start
@@ -268,12 +288,12 @@ class SkillSelector:
         return bool(state.get('placed')) and not self._placed_bool_baseline
 
     def _crush_now(self, state):
-        """(is_crush, force, limit): current held-object force only.
+        """(is_over, force, limit): CURRENT held-object force over the line.
 
-        cur_force is the force on the currently held object right now
-        (0 when holding nothing), so a historic peak cannot abort later
-        boxes. Legacy peak_force fallback: abort only on a NEW peak past
-        the box-start baseline that also crosses the limit."""
+        v10: this only RECORDS a force-caliber failure; it never aborts
+        the box or releases the gripper (see module docstring). Legacy
+        peak_force fallback: only a NEW peak past the box-start baseline
+        counts as this box crossing."""
         limit = min(FORCE_LIMIT_N,
                     float(state.get('cur_f_crush',
                                     state.get('f_crush', np.inf))))
@@ -297,14 +317,15 @@ class SkillSelector:
                 not self._lifted_at_entry
         dropped = bool(state['cur_dropped']) if 'cur_dropped' in state \
             else bool(state.get('dropped'))
-        if state.get('cur_peak_force') is not None:
-            peak = float(state['cur_peak_force'])
-        elif state.get('cur_force') is not None:
+        # v10: confirmation force = CURRENT force. cur_peak_force / episode
+        # peak are historic: one spike frame must not block switching for
+        # the rest of the segment (force caliber is recorded separately).
+        if state.get('cur_force') is not None:
             peak = float(state['cur_force'])
-        else:
+        elif self._peak_increased:
             peak = float(state.get('peak_force', 0.0))
-            if peak <= self._peak_baseline:
-                peak = 0.0   # historic peak: not this box's force
+        else:
+            peak = 0.0
         return {
             'grasped': bool(state['cur_grasped']) if 'cur_grasped' in state
                        else bool(state.get('grasped')),
@@ -355,6 +376,9 @@ class SkillSelector:
             self.boxes_expert += 1
         else:
             self.boxes_aborted += 1
+        if self.box_force_failed:
+            self.boxes_force_failed += 1
+        self.box_force_failed = False
         self._log('box_done', how)
         self.box += 1
         self.skill = None
@@ -377,6 +401,9 @@ class SkillSelector:
             self.skill = None      # re-decide next step (pose may have changed)
             return
         if self.expert_action is not None:
+            if self.expert_takeover is not None:
+                self.expert_takeover(dict(state, skill=self.skill,
+                                          box=self.box))
             self._enter('expert', 'retries exhausted', state)
         else:
             self._next_box('aborted')
@@ -399,26 +426,28 @@ class SkillSelector:
         pc = state.get('placed_count')
         self._seen_placed_count = int(pc) if pc is not None else None
         self._seen_placed_bool = bool(state.get('placed'))
-        self._seen_peak_force = float(state.get('peak_force', 0.0))
         if self._budget_left_for_box() <= 0 and self.skill != 'expert':
             self._log('fail', 'box budget exhausted')
             self._next_box('aborted')
             info.update(event='box_budget_exhausted')
             return self._hold_action(), info
 
-        # crush/force guard: current held-object force vs min(18N line,
-        # cur_f_crush) -- never the historic episode peak, which would
-        # chain-abort later boxes for box 1's spike (the whole-episode
-        # force caliber is already lost then, but later boxes can still
-        # bank placed credit; dual reporting keeps calibers separate).
-        # Legacy peak-only states abort on a NEW peak past the baseline.
-        crush, force, limit = self._crush_now(state)
-        if crush:
-            self._log('crush_abort', 'cur_force=%.1fN limit=%.1fN'
-                      % (force, limit))
-            self._next_box('aborted')
-            info.update(event='crush_abort')
-            return self._release_action(state), info
+        # v10 force caliber: record, never abort/release on one frame.
+        # Placed credit stays reachable; force_success already fails via
+        # the evaluator's episode peak. Event fires once per box.
+        self._peak_increased = float(state.get('peak_force', 0.0)) > \
+            self._seen_peak_force
+        over, force, limit = self._crush_now(state)
+        if over and not self.box_force_failed:
+            self.box_force_failed = True
+            self.force_failed = True
+            self._log('force_over_18', 'cur_force=%.1fN limit=%.1fN '
+                      '(recorded, box continues)' % (force, limit))
+            info['event'] = 'force_over_18'
+        self._seen_peak_force = max(self._seen_peak_force,
+                                    float(state.get('peak_force', 0.0)))
+        info['force_failed'] = bool(self.force_failed)
+        info['box_force_failed'] = bool(self.box_force_failed)
 
         if self.skill is None:
             self._decide(state)
@@ -478,6 +507,14 @@ class SkillSelector:
                 self._next_box('expert')
                 info['event'] = 'expert_placed'
         else:
+            # v10: obs time feature must match training distribution:
+            # skill-relative steps / skill horizon (training resets steps
+            # per skill), not chained cumulative steps / episode budget
+            obs = np.asarray(obs, dtype=float).copy()
+            if obs.size > TIME_OBS_INDEX:
+                obs[TIME_OBS_INDEX] = time_feature(
+                    max(0, self.skill_steps - 1),
+                    SKILLS[self.skill]['max_steps'])
             action = np.asarray(
                 self.agents[self.skill].act(obs, deterministic=True,
                                             rng=self.rng)[0], dtype=float)
@@ -492,21 +529,40 @@ class SkillSelector:
             'boxes_placed_by_model': self.boxes_done,
             'boxes_finished_by_expert': self.boxes_expert,
             'boxes_aborted': self.boxes_aborted,
+            'force_failed': bool(self.force_failed),
+            'boxes_force_failed': self.boxes_force_failed,
             'total_steps': self.total_steps,
             'events': list(self.events),
         }
 
 
-def load_skill_agents(ckpt_dir, agent_factory):
-    """Load ckpt_skill_<name>.npz files written by train_skills.py.
+def skill_agent_paths(ckpt_dir, prefer_best=True):
+    """{skill: path} train_skills checkpoints, best first (v10).
+
+    train_skills overwrites ckpt_skill_<s>.npz every round and keeps the
+    force-caliber best in ckpt_skill_<s>_best.npz; v7-v9 chained eval
+    loaded the overwritten last round (v5 lift_carry's good weights were
+    clobbered exactly this way). Default is best, plain as fallback."""
+    paths = {}
+    for name in ('grasp', 'orient', 'lift_carry', 'place'):
+        cands = []
+        if prefer_best:
+            cands.append(os.path.join(ckpt_dir,
+                                      'ckpt_skill_%s_best.npz' % name))
+        cands.append(os.path.join(ckpt_dir, 'ckpt_skill_%s.npz' % name))
+        paths[name] = next((c for c in cands if os.path.exists(c)), cands[0])
+    return paths
+
+
+def load_skill_agents(ckpt_dir, agent_factory, prefer_best=True):
+    """Load skill checkpoints written by train_skills.py (best by default).
 
     agent_factory() must return a fresh agent with .load(path) (PPOAgent).
     Raises with the missing names instead of silently chaining a stale or
     partial set -- a missing orient weight must be a loud error on
     2027-01-01, not a zero on the model item."""
     agents, missing = {}, []
-    for name in ('grasp', 'orient', 'lift_carry', 'place'):
-        path = os.path.join(ckpt_dir, 'ckpt_skill_%s.npz' % name)
+    for name, path in skill_agent_paths(ckpt_dir, prefer_best).items():
         if not os.path.exists(path):
             missing.append(path)
             continue

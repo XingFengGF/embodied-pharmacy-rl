@@ -44,6 +44,7 @@ sys.path.insert(0, SCRIPTS)
 from g1_dual_arm_ik import axis_angle, rot_err, rot_z
 from clutter_env import ClutterEnv, ACT_DIM, ACT_POS, ACT_ROT, GRIPPER_CMD_MAX, SIDES
 from skill_cfg import grasp_z as _grasp_z
+import identity as _identity  # v10 pluggable drug-identity source
 
 
 def wrap_pi(a):
@@ -289,6 +290,36 @@ class _ArmExpert:
         s = self.side
         cx = 0.5 * (env.ix0 + env.ix1)
         pads = env.pads_by_arm[s]
+        # v10: identity-based assignment when configured. Object-map
+        # entries may carry name/drug_name/ocr_text (pose-oracle / scene
+        # naming / OCR pipeline fills them 2027-01-01); unresolved entries
+        # are skipped with a log, never silently row-assigned, because a
+        # wrong-slot placement scores 0 however good the motion is.
+        _src, _id_map = _identity.identity_config(
+            getattr(env, 'man_data', None),
+            override_source=getattr(env, 'identity_source', None),
+            override_map=getattr(env, 'identity_map', None))
+        if _src != 'position':
+            tasks = []
+            for t in env.obj_map:
+                c = np.asarray(t['center'], dtype=float)
+                if not (env.ix0 - 0.02 <= c[0] <= env.ix1 + 0.02
+                        and env.iy0 - 0.02 <= c[1] <= env.iy1 + 0.02):
+                    continue
+                pad = _identity.resolve_pad(
+                    t, env.slots, _src, _id_map,
+                    getattr(env, 'ocr_labels', None))
+                if pad is None:
+                    self._note('identity unresolved for %r, skipping task'
+                               % (t.get('name') or t.get('kind'),))
+                    continue
+                if pad.get('arm', 'right') != s:
+                    continue
+                tasks.append({'kind': t['kind'], 'center': c, 'slot': pad,
+                              'done': pad['name'] in self.done_pads,
+                              'row': 0, 'name': t.get('name')})
+            self.tasks = tasks
+            return tasks
         rows = self._rows_y(env)
         best_by_row = {}
         for t in env.obj_map:
@@ -877,6 +908,96 @@ class ClutterExpert:
         if all(a.phase == 'done' for a in self.arms.values()):
             return 'done'
         return next((a.phase for a in self.arms.values() if a.phase != 'done'), 'select')
+
+
+    def adopt(self, env, state=None, phase_hint=None):
+        """Take over mid-box from the skill selector (v10 fallback fix).
+
+        v7-v9 fallback was a second ClutterExpert reset() at episode start
+        in 'select': select servos back to the observe pose with gripper
+        cmd 0 (fully open), so switching to it while holding a box threw
+        the box away -- the v5 pre-roll reset bug on the fallback path.
+        adopt() instead synchronises each arm from CURRENT env state:
+          held box  -> task/slot from env.slot_of, gripper cmd preserved
+                       from current closure, phase lift (or carry/lower
+                       when phase_hint says the box is already carried);
+                       never select, never cmd 0 while holding.
+          empty arm -> select (cmd 0 is correct empty-handed), done_pads
+                       synced from env.placed so finished pads stay done.
+        state: optional selector state dict (held_name/held_side/skill)
+        used as a hint; env.held_by is authoritative when present.
+        Returns {side: phase} after adoption."""
+        state = state or {}
+        hint = phase_hint or state.get('skill')
+        placed_slots = {env.slot_of[n]['name'] for n in getattr(env, 'placed', ())
+                        if n in getattr(env, 'slot_of', {})}
+        for side in SIDES:
+            arm = self.arms[side]
+            arm.done_pads = set(placed_slots)
+            arm.failed = False
+            arm.fail_reason = None
+            arm.attempts = 0
+            arm.drop_cnt = 0
+            arm.retreat_wait = False
+            held = [n for n in getattr(env, 'held_by', {}).get(side, ())
+                    if n not in getattr(env, 'placed', ())]
+            if not held and state.get('held_side') == side \
+                    and state.get('held_name'):
+                held = [state['held_name']]
+            if not held:
+                arm.task = None
+                arm.target = None
+                arm.slot = None
+                arm.cmd = 0.0
+                arm._goto('done' if arm._all_done(env) else 'select')
+                continue
+            name = held[0]
+            slot = getattr(env, 'slot_of', {}).get(name)
+            kind = getattr(env, 'kind', {}).get(name, 'box')
+            center = None
+            if name in getattr(env, 'gt', {}):
+                center = np.asarray(env.gt[name][0], dtype=float)
+            else:  # sensor map fallback: nearest entry of the same kind
+                cands = [t for t in getattr(env, 'obj_map', [])
+                         if t.get('kind') == kind]
+                if cands:
+                    center = np.asarray(cands[0]['center'], dtype=float)
+            if center is None:
+                center = np.asarray(env.tcp[side], dtype=float)
+            arm.task = {'kind': kind, 'center': center, 'slot': slot,
+                        'done': False, 'name': name}
+            arm.tasks = [arm.task]
+            arm.target = {'kind': kind, 'center': center.copy()}
+            arm.target_kind = kind
+            arm.slot = slot
+            arm.grasp_center = center.copy()
+            # preserve gripper closure: cmd is 0..1 closure, grip_q is the
+            # joint opening in actuator units (GRIPPER_CMD_MAX at cmd 1)
+            closure = float(np.clip(
+                float(env.grip_q[side]) / max(GRIPPER_CMD_MAX, 1e-6),
+                0.0, 1.0))
+            arm.cmd = max(closure, 0.15)
+            arm.R_grasp = np.asarray(env.tgt_R[side], dtype=float).copy()
+            arm.R_final = arm.R_grasp.copy()
+            arm.lift_goal = np.asarray(env.tcp[side], dtype=float) + \
+                np.array([0.0, 0.0, 0.10])
+            arm.air_point = np.array(
+                [env.bin_center[0] + (0.0 if side == 'right' else -0.15),
+                 env.bin_center[1] - 0.10, env.floor_top + 0.21])
+            arm.place_pos = None
+            arm.place_high = None
+            arm.retreat_pos = None
+            arm.hold_cnt = 0
+            if hint in ('carry', 'place', 'lower') and slot is not None:
+                arm._compute_place(env)
+                arm._goto('lower' if hint == 'lower' else 'carry')
+            elif hint in ('air', 'reorient'):
+                arm._goto('air')
+            else:
+                arm._goto('lift')
+            arm._note('adopt held %s phase=%s cmd=%.2f' % (name, arm.phase,
+                                                           arm.cmd))
+        return {s_: a.phase for s_, a in self.arms.items()}
 
     def act(self, env, advance=True):
         """advance=False: compute the expert action at the current state without mutating any

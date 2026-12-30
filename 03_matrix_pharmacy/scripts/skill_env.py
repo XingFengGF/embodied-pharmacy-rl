@@ -53,7 +53,8 @@ class SkillEnv:
 
     def __init__(self, skill, seed=0, use_perception=False, perception_every=6,
                  force_shield=True, hard_clamp=True, randomize_scale=1.0,
-                 abnormal_mode=None, curriculum=None):
+                 abnormal_mode=None, curriculum=None, max_steps=None,
+                 crush_terminates=None):
         if skill not in SKILLS:
             raise ValueError('unknown skill %r' % (skill,))
         self.skill = skill
@@ -62,10 +63,25 @@ class SkillEnv:
         # before the 4-box cell (1) without editing the skill spec
         self.curriculum = self.spec['curriculum'] if curriculum is None \
             else int(curriculum)
+        # v10: episode budget is explicit and sticky. Chained eval passes
+        # the contest budget (9000); reset/preroll/restore must restore
+        # THIS value, never spec['max_steps'] (v7-v9 reset() finally wrote
+        # full's 900 back over eval_chained's --max-steps, so the serial
+        # selector timed out at 18 s). Default: the skill spec horizon.
+        self.episode_max_steps = int(self.spec['max_steps']
+                                     if max_steps is None else max_steps)
+        # v10: chained/full episodes do not terminate on a force spike:
+        # >18 N fails the force caliber for the whole episode (evaluator
+        # peak), but the box must still be placeable for placed credit.
+        # Skill training keeps crush termination (reward economics).
+        if crush_terminates is None:
+            crush_terminates = skill != 'full'
+        self.crush_terminates = bool(crush_terminates)
         self.env = ClutterEnv(seed=seed, curriculum=self.curriculum,
                               use_perception=use_perception,
                               perception_every=perception_every,
-                              max_steps=self.spec['max_steps'],
+                              max_steps=self.episode_max_steps,
+                              crush_terminates=self.crush_terminates,
                               render_gui=False, force_shield=force_shield,
                               hard_clamp=hard_clamp)
         # orient demos need an expert that will grasp abnormal boxes (v6);
@@ -289,7 +305,7 @@ class SkillEnv:
             return bool(self.expert.phase in phases and self.env.held
                         and not self.env.done)
         finally:
-            self.env.max_steps = int(self.spec['max_steps'])
+            self.env.max_steps = int(self.episode_max_steps)
             self._force_phase = 'env_reset_hold'
 
     def reset(self, seed=None):
@@ -343,7 +359,9 @@ class SkillEnv:
                         self.preroll_ok = False
         finally:
             self.env._hold_step = orig_hold
-            self.env.max_steps = int(self.spec['max_steps'])
+            # v10: restore the EPISODE budget, not the spec horizon --
+            # this line used to clobber chained eval's 3600/9000 to 900
+            self.env.max_steps = int(self.episode_max_steps)
         self._finish_reset_trace()
         # skill success must be earned inside the skill, not inherited from
         # pre-roll milestones: baseline them (env sets stay intact, see
@@ -846,7 +864,7 @@ def restore_state(skill_env, snap):
     skill_env._cur_peak_by_name = {
         n: skill_env._held_force(n)[0] for n in env.held}
     skill_env._placed_baseline = len(env.placed)
-    env.max_steps = int(skill_env.spec['max_steps'])
+    env.max_steps = int(skill_env.episode_max_steps)
     env.steps = 0
     env.done = False
     env._build_obs()
