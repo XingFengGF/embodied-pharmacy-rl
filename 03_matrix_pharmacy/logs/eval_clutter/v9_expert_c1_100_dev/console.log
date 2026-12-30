@@ -1,0 +1,120 @@
+﻿python.exe : Motphys profiler initialized: disabled
+所在位置 行:15 字符: 2119
++ ... | Out-Null; & 'D:\matrix sim\motrixsim\.venv\Scripts\python.exe' -u ' ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Motphys profiler initialized: disabled:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[eval] out_dir = E:\具身智能项目、\matrix_pharmacy\logs\eval_clutter\v9_expert_c1_100_dev
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[c1_noperc] ep 1/100 seed=970000 placed_ok=1 force_ok=1 peakF=10.5 peak_step=63 fail=success steps=395 placed=4/4 5.5s
+[c1_noperc] ep 2/100 seed=970001 placed_ok=1 force_ok=1 peakF=10.5 peak_step=322 fail=success steps=398 placed=4/4 5.2s
+[c1_noperc] ep 3/100 seed=970002 placed_ok=1 force_ok=1 peakF=10.8 peak_step=109 fail=success steps=406 placed=4/4 5.3s
+[c1_noperc] ep 4/100 seed=970003 placed_ok=1 force_ok=1 peakF=11.0 peak_step=234 fail=success steps=409 placed=4/4 5.3s
+[c1_noperc] ep 5/100 seed=970004 placed_ok=1 force_ok=1 peakF=10.7 peak_step=187 fail=success steps=404 placed=4/4 5.0s
+[c1_noperc] ep 6/100 seed=970005 placed_ok=1 force_ok=1 peakF=10.8 peak_step=93 fail=success steps=407 placed=4/4 5.1s
+[c1_noperc] ep 7/100 seed=970006 placed_ok=1 force_ok=1 peakF=11.2 peak_step=133 fail=success steps=413 placed=4/4 5.3s
+[c1_noperc] ep 8/100 seed=970007 placed_ok=1 force_ok=1 peakF=10.9 peak_step=325 fail=success steps=404 placed=4/4 5.0s
+[c1_noperc] ep 9/100 seed=970008 placed_ok=1 force_ok=1 peakF=11.1 peak_step=95 fail=success steps=404 placed=4/4 5.1s
+[c1_noperc] ep 10/100 seed=970009 placed_ok=1 force_ok=1 peakF=10.3 peak_step=79 fail=success steps=400 placed=4/4 5.4s
+[c1_noperc] ep 11/100 seed=970010 placed_ok=1 force_ok=1 peakF=10.4 peak_step=125 fail=success steps=391 placed=4/4 6.5s
+[c1_noperc] ep 12/100 seed=970011 placed_ok=1 force_ok=1 peakF=14.1 peak_step=116 fail=success steps=416 placed=4/4 6.9s
+[c1_noperc] ep 13/100 seed=970012 placed_ok=1 force_ok=1 peakF=11.0 peak_step=267 fail=success steps=414 placed=4/4 7.0s
+[c1_noperc] ep 14/100 seed=970013 placed_ok=1 force_ok=1 peakF=10.3 peak_step=120 fail=success steps=400 placed=4/4 8.5s
+[c1_noperc] ep 15/100 seed=970014 placed_ok=1 force_ok=1 peakF=10.6 peak_step=125 fail=success steps=389 placed=4/4 7.8s
+[c1_noperc] ep 16/100 seed=970015 placed_ok=1 force_ok=1 peakF=10.9 peak_step=121 fail=success steps=390 placed=4/4 6.5s
+[c1_noperc] ep 17/100 seed=970016 placed_ok=1 force_ok=1 peakF=10.6 peak_step=122 fail=success steps=403 placed=4/4 8.4s
+[c1_noperc] ep 18/100 seed=970017 placed_ok=1 force_ok=1 peakF=11.0 peak_step=92 fail=success steps=398 placed=4/4 6.0s
+[c1_noperc] ep 19/100 seed=970018 placed_ok=1 force_ok=1 peakF=11.0 peak_step=102 fail=success steps=432 placed=4/4 7.4s
+[c1_noperc] ep 20/100 seed=970019 placed_ok=1 force_ok=1 peakF=11.0 peak_step=88 fail=success steps=393 placed=4/4 7.0s
+[c1_noperc] ep 21/100 seed=970020 placed_ok=1 force_ok=1 peakF=10.6 peak_step=127 fail=success steps=400 placed=4/4 8.9s
+[c1_noperc] ep 22/100 seed=970021 placed_ok=1 force_ok=1 peakF=10.4 peak_step=65 fail=success steps=403 placed=4/4 7.8s
+[c1_noperc] ep 23/100 seed=970022 placed_ok=1 force_ok=1 peakF=11.1 peak_step=87 fail=success steps=409 placed=4/4 8.0s
+[c1_noperc] ep 24/100 seed=970023 placed_ok=1 force_ok=1 peakF=10.3 peak_step=239 fail=success steps=391 placed=4/4 6.7s
+[c1_noperc] ep 25/100 seed=970024 placed_ok=1 force_ok=1 peakF=11.3 peak_step=122 fail=success steps=405 placed=4/4 6.9s
+[c1_noperc] ep 26/100 seed=970025 placed_ok=1 force_ok=1 peakF=10.6 peak_step=320 fail=success steps=396 placed=4/4 6.6s
+[c1_noperc] ep 27/100 seed=970026 placed_ok=1 force_ok=1 peakF=10.9 peak_step=170 fail=success steps=417 placed=4/4 7.0s
+[c1_noperc] ep 28/100 seed=970027 placed_ok=1 force_ok=1 peakF=11.0 peak_step=146 fail=success steps=407 placed=4/4 6.9s
+[c1_noperc] ep 29/100 seed=970028 placed_ok=1 force_ok=1 peakF=10.4 peak_step=130 fail=success steps=401 placed=4/4 6.9s
+[c1_noperc] ep 30/100 seed=970029 placed_ok=1 force_ok=1 peakF=10.3 peak_step=66 fail=success steps=394 placed=4/4 6.6s
+[c1_noperc] ep 31/100 seed=970030 placed_ok=1 force_ok=1 peakF=11.0 peak_step=138 fail=success steps=405 placed=4/4 6.8s
+[c1_noperc] ep 32/100 seed=970031 placed_ok=1 force_ok=1 peakF=11.2 peak_step=131 fail=success steps=405 placed=4/4 6.8s
+[c1_noperc] ep 33/100 seed=970032 placed_ok=1 force_ok=1 peakF=10.8 peak_step=84 fail=success steps=412 placed=4/4 6.9s
+[c1_noperc] ep 34/100 seed=970033 placed_ok=1 force_ok=1 peakF=11.1 peak_step=68 fail=success steps=405 placed=4/4 6.8s
+[c1_noperc] ep 35/100 seed=970034 placed_ok=1 force_ok=1 peakF=10.3 peak_step=67 fail=success steps=398 placed=4/4 6.8s
+[c1_noperc] ep 36/100 seed=970035 placed_ok=1 force_ok=1 peakF=10.5 peak_step=67 fail=success steps=399 placed=4/4 6.7s
+[c1_noperc] ep 37/100 seed=970036 placed_ok=1 force_ok=1 peakF=11.3 peak_step=145 fail=success steps=406 placed=4/4 7.1s
+[c1_noperc] ep 38/100 seed=970037 placed_ok=1 force_ok=1 peakF=10.7 peak_step=123 fail=success steps=400 placed=4/4 6.7s
+[c1_noperc] ep 39/100 seed=970038 placed_ok=1 force_ok=1 peakF=10.8 peak_step=384 fail=success steps=431 placed=4/4 7.3s
+[c1_noperc] ep 40/100 seed=970039 placed_ok=1 force_ok=1 peakF=11.2 peak_step=95 fail=success steps=401 placed=4/4 6.7s
+[c1_noperc] ep 41/100 seed=970040 placed_ok=1 force_ok=1 peakF=10.5 peak_step=231 fail=success steps=405 placed=4/4 6.9s
+[c1_noperc] ep 42/100 seed=970041 placed_ok=1 force_ok=1 peakF=11.1 peak_step=95 fail=success steps=407 placed=4/4 6.9s
+[c1_noperc] ep 43/100 seed=970042 placed_ok=1 force_ok=1 peakF=11.1 peak_step=304 fail=success steps=393 placed=4/4 6.7s
+[c1_noperc] ep 44/100 seed=970043 placed_ok=1 force_ok=1 peakF=11.1 peak_step=96 fail=success steps=394 placed=4/4 6.7s
+[c1_noperc] ep 45/100 seed=970044 placed_ok=1 force_ok=1 peakF=10.4 peak_step=69 fail=success steps=411 placed=4/4 7.2s
+[c1_noperc] ep 46/100 seed=970045 placed_ok=1 force_ok=1 peakF=10.8 peak_step=329 fail=success steps=404 placed=4/4 7.1s
+[c1_noperc] ep 47/100 seed=970046 placed_ok=1 force_ok=1 peakF=11.0 peak_step=120 fail=success steps=447 placed=4/4 7.5s
+[c1_noperc] ep 48/100 seed=970047 placed_ok=1 force_ok=1 peakF=10.9 peak_step=122 fail=success steps=400 placed=4/4 6.8s
+[c1_noperc] ep 49/100 seed=970048 placed_ok=1 force_ok=1 peakF=11.2 peak_step=204 fail=success steps=415 placed=4/4 7.0s
+[c1_noperc] ep 50/100 seed=970049 placed_ok=1 force_ok=1 peakF=11.2 peak_step=146 fail=success steps=426 placed=4/4 7.1s
+[c1_noperc] ep 51/100 seed=970050 placed_ok=1 force_ok=1 peakF=10.3 peak_step=148 fail=success steps=402 placed=4/4 6.6s
+[c1_noperc] ep 52/100 seed=970051 placed_ok=1 force_ok=1 peakF=11.6 peak_step=186 fail=success steps=410 placed=4/4 6.9s
+[c1_noperc] ep 53/100 seed=970052 placed_ok=1 force_ok=1 peakF=10.6 peak_step=133 fail=success steps=405 placed=4/4 6.8s
+[c1_noperc] ep 54/100 seed=970053 placed_ok=1 force_ok=1 peakF=11.3 peak_step=132 fail=success steps=402 placed=4/4 6.8s
+[c1_noperc] ep 55/100 seed=970054 placed_ok=1 force_ok=1 peakF=10.7 peak_step=129 fail=success steps=396 placed=4/4 6.9s
+[c1_noperc] ep 56/100 seed=970055 placed_ok=1 force_ok=1 peakF=10.6 peak_step=181 fail=success steps=395 placed=4/4 6.6s
+[c1_noperc] ep 57/100 seed=970056 placed_ok=1 force_ok=1 peakF=10.5 peak_step=96 fail=success steps=405 placed=4/4 6.9s
+[c1_noperc] ep 58/100 seed=970057 placed_ok=1 force_ok=1 peakF=10.6 peak_step=172 fail=success steps=412 placed=4/4 6.9s
+[c1_noperc] ep 59/100 seed=970058 placed_ok=1 force_ok=1 peakF=10.2 peak_step=95 fail=success steps=394 placed=4/4 6.5s
+[c1_noperc] ep 60/100 seed=970059 placed_ok=1 force_ok=1 peakF=11.2 peak_step=279 fail=success steps=410 placed=4/4 6.9s
+[c1_noperc] ep 61/100 seed=970060 placed_ok=1 force_ok=1 peakF=11.2 peak_step=262 fail=success steps=400 placed=4/4 6.8s
+[c1_noperc] ep 62/100 seed=970061 placed_ok=1 force_ok=1 peakF=10.8 peak_step=94 fail=success steps=399 placed=4/4 6.7s
+[c1_noperc] ep 63/100 seed=970062 placed_ok=1 force_ok=1 peakF=10.9 peak_step=160 fail=success steps=414 placed=4/4 7.2s
+[c1_noperc] ep 64/100 seed=970063 placed_ok=1 force_ok=1 peakF=10.3 peak_step=127 fail=success steps=391 placed=4/4 6.7s
+[c1_noperc] ep 65/100 seed=970064 placed_ok=1 force_ok=1 peakF=10.5 peak_step=123 fail=success steps=400 placed=4/4 6.7s
+[c1_noperc] ep 66/100 seed=970065 placed_ok=1 force_ok=1 peakF=10.6 peak_step=315 fail=success steps=398 placed=4/4 6.7s
+[c1_noperc] ep 67/100 seed=970066 placed_ok=1 force_ok=1 peakF=12.3 peak_step=200 fail=success steps=412 placed=4/4 6.8s
+[c1_noperc] ep 68/100 seed=970067 placed_ok=1 force_ok=1 peakF=11.2 peak_step=86 fail=success steps=403 placed=4/4 6.7s
+[c1_noperc] ep 69/100 seed=970068 placed_ok=1 force_ok=1 peakF=10.7 peak_step=248 fail=success steps=395 placed=4/4 6.8s
+[c1_noperc] ep 70/100 seed=970069 placed_ok=1 force_ok=1 peakF=10.3 peak_step=328 fail=success steps=407 placed=4/4 7.2s
+[c1_noperc] ep 71/100 seed=970070 placed_ok=1 force_ok=1 peakF=11.7 peak_step=80 fail=success steps=416 placed=4/4 7.4s
+[c1_noperc] ep 72/100 seed=970071 placed_ok=1 force_ok=1 peakF=11.7 peak_step=95 fail=success steps=408 placed=4/4 7.5s
+[c1_noperc] ep 73/100 seed=970072 placed_ok=1 force_ok=1 peakF=14.6 peak_step=192 fail=success steps=408 placed=4/4 7.0s
+[c1_noperc] ep 74/100 seed=970073 placed_ok=1 force_ok=1 peakF=10.7 peak_step=96 fail=success steps=406 placed=4/4 7.3s
+[c1_noperc] ep 75/100 seed=970074 placed_ok=1 force_ok=1 peakF=11.0 peak_step=84 fail=success steps=393 placed=4/4 7.8s
+[c1_noperc] ep 76/100 seed=970075 placed_ok=1 force_ok=1 peakF=10.4 peak_step=346 fail=success steps=413 placed=4/4 9.3s
+[c1_noperc] ep 77/100 seed=970076 placed_ok=1 force_ok=1 peakF=11.1 peak_step=355 fail=success steps=428 placed=4/4 9.7s
+[c1_noperc] ep 78/100 seed=970077 placed_ok=1 force_ok=1 peakF=10.6 peak_step=154 fail=success steps=403 placed=4/4 8.5s
+[c1_noperc] ep 79/100 seed=970078 placed_ok=1 force_ok=1 peakF=11.4 peak_step=163 fail=success steps=416 placed=4/4 9.7s
+[c1_noperc] ep 80/100 seed=970079 placed_ok=1 force_ok=1 peakF=10.9 peak_step=130 fail=success steps=401 placed=4/4 9.7s
+[c1_noperc] ep 81/100 seed=970080 placed_ok=1 force_ok=1 peakF=10.8 peak_step=142 fail=success steps=419 placed=4/4 9.2s
+[c1_noperc] ep 82/100 seed=970081 placed_ok=1 force_ok=1 peakF=10.4 peak_step=266 fail=success steps=403 placed=4/4 7.8s
+[c1_noperc] ep 83/100 seed=970082 placed_ok=1 force_ok=1 peakF=11.3 peak_step=210 fail=success steps=411 placed=4/4 8.0s
+[c1_noperc] ep 84/100 seed=970083 placed_ok=1 force_ok=1 peakF=10.3 peak_step=66 fail=success steps=396 placed=4/4 8.6s
+[c1_noperc] ep 85/100 seed=970084 placed_ok=1 force_ok=1 peakF=11.3 peak_step=134 fail=success steps=404 placed=4/4 9.0s
+[c1_noperc] ep 86/100 seed=970085 placed_ok=1 force_ok=1 peakF=11.9 peak_step=254 fail=success steps=413 placed=4/4 10.8s
+[c1_noperc] ep 87/100 seed=970086 placed_ok=1 force_ok=1 peakF=10.6 peak_step=130 fail=success steps=401 placed=4/4 9.2s
+[c1_noperc] ep 88/100 seed=970087 placed_ok=1 force_ok=1 peakF=10.7 peak_step=303 fail=success steps=391 placed=4/4 9.9s
+[c1_noperc] ep 89/100 seed=970088 placed_ok=1 force_ok=0 peakF=103.2 peak_step=287 fail=force_over_18 steps=529 placed=4/4 10.5s
+[c1_noperc] ep 90/100 seed=970089 placed_ok=1 force_ok=1 peakF=11.1 peak_step=87 fail=success steps=406 placed=4/4 7.9s
+[c1_noperc] ep 91/100 seed=970090 placed_ok=1 force_ok=1 peakF=12.6 peak_step=129 fail=success steps=420 placed=4/4 7.6s
+[c1_noperc] ep 92/100 seed=970091 placed_ok=1 force_ok=1 peakF=10.4 peak_step=86 fail=success steps=400 placed=4/4 7.2s
+[c1_noperc] ep 93/100 seed=970092 placed_ok=1 force_ok=1 peakF=10.5 peak_step=93 fail=success steps=411 placed=4/4 7.8s
+[c1_noperc] ep 94/100 seed=970093 placed_ok=1 force_ok=1 peakF=11.8 peak_step=196 fail=success steps=413 placed=4/4 7.4s
+[c1_noperc] ep 95/100 seed=970094 placed_ok=1 force_ok=1 peakF=10.5 peak_step=123 fail=success steps=413 placed=4/4 7.4s
+[c1_noperc] ep 96/100 seed=970095 placed_ok=1 force_ok=1 peakF=11.4 peak_step=199 fail=success steps=416 placed=4/4 7.7s
+[c1_noperc] ep 97/100 seed=970096 placed_ok=1 force_ok=1 peakF=10.3 peak_step=84 fail=success steps=398 placed=4/4 7.2s
+[c1_noperc] ep 98/100 seed=970097 placed_ok=1 force_ok=1 peakF=10.8 peak_step=254 fail=success steps=399 placed=4/4 7.2s
+[c1_noperc] ep 99/100 seed=970098 placed_ok=1 force_ok=1 peakF=10.3 peak_step=135 fail=success steps=407 placed=4/4 7.5s
+[c1_noperc] ep 100/100 seed=970099 placed_ok=1 force_ok=1 peakF=11.3 peak_step=141 fail=success steps=417 placed=4/4 7.5s
+
+=== per cell ===
+cell       curriculum  perception  episodes  placed_success_rate  force_success_rate  ci95_low  ci95_high  grasp_rate  lift_rate  place_rate  steps_mean
+c1_noperc  1           0           100       1                    0.99                0.963     1          1           1          1           406.6     
+
+  c1_noperc/1/0          fail_classes={'force_over_18': 1, 'success': 99}  placed=1.00  force_p95=11.9  peak_step={'0-2': 0, '3-10': 0, '11-50': 0, '>50': 100, 'unknown': 0} firstF_max=0.0 jerk=0.192
+=== overall ===
+episodes=100 placed_success=100.00% (95% CI 96.30-100.00%) force_success(<=18N)=99.00% (95% CI 94.55-99.82%) placed_but_force_fail=1 grasp=100.0% lift=100.0% place=100.0% steps=407
+peak_step_hist={'0-2': 0, '3-10': 0, '11-50': 0, '>50': 100, 'unknown': 0} first_frame_force_max=0.0
+fail classes: {'force_over_18': 1, 'success': 99}
+[eval] wrote E:\具身智能项目、\matrix_pharmacy\logs\eval_clutter\v9_expert_c1_100_dev\eval.csv and E:\具身智能项目、\matrix_pharmacy\logs\eval_clutter\v9_expert_c1_100_dev\eval_summary.json

@@ -123,6 +123,15 @@ T-02 独立评估（run23 PPO checkpoint，报告见 `01_文档/03_评估报告_
 - **并行修复重跑（`run_20261229_225117`，15.5 分钟，对比串行 35.8 分钟）**：`train_skills.py` 新增 `dispatch_many()`，同一轮同时向四条线的 worker 池派发并回收（评估阶段也并发），实测 9 个 worker 同时满负荷（grasp 3 + orient 2 + lift_carry 2 + place 2）。最终轮：grasp eval 0.35 / crush 0.25 / p95 100.3 N；orient 0 / 0.10 / 311.9 N；lift_carry 0.10 / 0.00 / 100.2 N；**place 1.00 / 0.00 / 8.55 N（全部达标）**。自检仍 96 项全过。
 - 环境备注：参赛环境 `E:\envs\motrixsim-0.10.0-py312` 缺少 Pillow，`import perception_yolo` 即失败，本次训练使用开发 venv（Python 3.13 / MotrixSim 1.0.0）完成。
 
+### 3.7 第六至十轮 v6–v10：选择器串联、18N 力判据与专家门槛 A/B
+
+完整说明见 `01_文档/18_v6技能环境修复与诊断.md` 至 `01_文档/28_v10第0-2步本地回传结果.md`。v6–v10 依次完成技能环境修复与诊断、选择器串联、奖励对齐 18N 力判据、独立决策种子与 PPO 门控、串联 9000 步预算 / 18N 记录制 / 专家接管 adopt / 最佳 checkpoint / 时间特征对齐 / 提交选择器一致性 / 身份抽象；13 组自检共 **477 项全过**。
+
+**第 0–2 步本地回传（`28_v10第0-2步本地回传结果.md`）**：
+- 参赛环境补装 `mujoco 4.2.0`、`pillow 13.0.0`；`competition_submission` dry-run 退出码 2（符合预期，仅缺官方资产 `scene_mjcf/scene.xml`、`robot_description/`）。
+- 专家 c1 100 局双口径（判定块种子 970000）：开发 venv placed **100/100**、力口径 **99/100**、平均峰值力 10.9 N / p95 11.88 N；参赛 MotrixSim 0.10.0 placed **99/100**、力口径 **98/100**、p95 11.83 N。两组 `crush` 均为 0，专家主干未退化。
+- 门槛 A/B 诊断中发现并修复两处接线 bug：`train_skills.py` 的 `use_policy` 被 `deterministic=True` 覆盖导致跑成随机初始化 PPO，`skill_env.py` 的 `placed_success` 只置局部 `done` 未写回 `self.env.done` 导致 worker 继续跑到整任务超时。修复后最终 `diagnose_v10_gate.json`（2619.8 s）：快照恢复 `lift_carry` / `place` 均 20/20 PASS；门槛 A `grasp` 1.000、`lift_carry` 1.000、`place` 1.000（预滚失败 3% > 2% 未过）；门槛 B `lift_carry` / `place` 1.000 PASS，`grasp` 力口径 0.770 FAIL；**`orient` 三场景专家自身大面积失败**（倒置 crush 86%/40%、侧放几乎全 timeout、倾斜 fell/crush 多），是当前最大短板。门槛未全过，按文档停在第 2 步，未启动第 3 步训练。
+
 ---
 
 ## 4. 仓库内容（原样目录结构）
@@ -132,7 +141,7 @@ README.md                              本文件（背景 / 目标 / 问题 / �
 00_README_迁移说明.md                   迁移与目录说明
 AGENTS.md, CLAUDE.md                    协作 agent 说明
 01_文档/                                设计、Sprint 0 审计、环境配置、接入指南、
-                                        03/04/06/07/08/09/10/11/12/13/14 各阶段评估与回传报告
+                                        03/04/06/07/08/09/10/11/12/13/14/15–28 各阶段评估与回传报告
 competition_submission/                 比赛提交骨架（run_control / run_model、src 适配层与文档）
 03_matrix_pharmacy/
   README.md, CREDITS.md                 场景说明与素材来源
@@ -156,7 +165,9 @@ competition_submission/                 比赛提交骨架（run_control / run_m
     run_pose_oracle_* 文本产物（config.json / metrics.csv / console.log），以及
     anti_collapse / v3_ctrl_* / diag_expert_* / v4_pose_oracle_* 对照评估的
     eval.csv / eval_summary.json / .log；v5 技能线 logs/skills/run_20261229_220435、
-    ablation_no_hard_clamp、run_full_20261229_224335 与 v5_expert_c1_20 专家对照
+    ablation_no_hard_clamp、run_full_20261229_224335 与 v5_expert_c1_20 专家对照；
+    v9 专家 c1 100 局双口径 v9_expert_c1_100_{dev,comp} 及 v10 门槛 A/B 诊断
+    diagnose_v10_gate*.{json,log}
 04_medicine_yolo/
   README.md, requirements.txt           视觉模块说明与依赖
   configs/                              数据与训练配置（含 160 张隔离集 data_clutter_holdout.yaml）
@@ -187,6 +198,6 @@ competition_submission/                 比赛提交骨架（run_control / run_m
 - `.claude/settings.local.json`（含 `SWITCHBOARD_CLONE_TOKEN`）
 - `07_switchboard/HUB_INFO.md`（含 Hub 加入密钥）
 
-其余所有文件（含 `.switchboard/config.json`、`hook.mjs`、IDE 与 MCP 配置、环境配置与接入指南、协作说明）均按原样保留；这些配置中的鉴权字段均使用环境变量占位符，不含真实密钥。模型权重（`.npz` / `.pt` / `.torchscript` / `.onnx`）、采集数据集与其余历史训练日志因体积原因未上传；`03_matrix_pharmacy/logs/` 下仅公开了防塌缩、v3 与 v4 pose-oracle 的文本指标与逐局评估结果。
+其余所有文件（含 `.switchboard/config.json`、`hook.mjs`、IDE 与 MCP 配置、环境配置与接入指南、协作说明）均按原样保留；这些配置中的鉴权字段均使用环境变量占位符，不含真实密钥。模型权重（`.npz` / `.pt` / `.torchscript` / `.onnx`）、采集数据集与其余历史训练日志因体积原因未上传；`03_matrix_pharmacy/logs/` 下仅公开了防塌缩、v3、v4 pose-oracle、v5 技能线与 v9/v10 专家门槛诊断的文本指标与逐局评估结果。
 
 > 本仓库用于技术交流与问题讨论，未附加开源许可证；未经作者许可请勿商用或再分发。若你希望复现实验或讨论上述瓶颈，欢迎通过 GitHub Issue 交流。

@@ -105,7 +105,11 @@ def _skill_episode(skill_env, expert, agent, seed, policy_prob, rng, determinist
     peak_step = -1
     first_forces = []
     while not skill_env.done:
-        use_policy = agent is not None and (deterministic or rng.random() < policy_prob)
+        # policy_prob == 0 means expert-only (e.g. diagnose_skills gates pass
+        # deterministic=True with policy_prob=0.0); never let deterministic
+        # override an explicit zero policy probability
+        use_policy = agent is not None and policy_prob > 0.0 and (
+            deterministic or rng.random() < policy_prob)
         if use_policy:
             a_pol, _, _ = agent.act(obs, deterministic=deterministic, rng=rng,
                                     critic_obs=skill_env.critic_obs)

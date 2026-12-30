@@ -1,0 +1,431 @@
+{
+  "episodes_per_cell": 100,
+  "gates": {
+    "a": {
+      "grasp": {
+        "normal": {
+          "episodes": 100,
+          "usable": 100,
+          "expert_success": 1.0,
+          "expert_placed_success": 1.0,
+          "expert_force_success": 1.0,
+          "placed_but_force_fail": 0,
+          "force_over_limit_rate": 0.0,
+          "force_limit_n": 18.0,
+          "placed_count_mean": 0.0,
+          "preroll_fail_rate": 0.0,
+          "peak_force_p95": 7.58,
+          "crush_rate": 0.0,
+          "peak_step_hist": {
+            "reset(<0)": 0,
+            "0-2": 0,
+            "3-10": 0,
+            "11-50": 1,
+            ">50": 99
+          },
+          "peak_phase_hist": {
+            "skill": 100
+          },
+          "first_frame_force_max": 0.0,
+          "fail_classes": {
+            "None": 100
+          },
+          "target": 0.98,
+          "pass": true
+        }
+      },
+      "orient": {
+        "inverted": {
+          "episodes": 100,
+          "usable": 100,
+          "expert_success": 0.0,
+          "expert_placed_success": 0.0,
+          "expert_force_success": 0.0,
+          "placed_but_force_fail": 0,
+          "force_over_limit_rate": 0.9,
+          "force_limit_n": 18.0,
+          "placed_count_mean": 0.0,
+          "preroll_fail_rate": 0.0,
+          "peak_force_p95": 63.36,
+          "crush_rate": 0.86,
+          "peak_step_hist": {
+            "reset(<0)": 0,
+            "0-2": 0,
+            "3-10": 0,
+            "11-50": 0,
+            ">50": 100
+          },
+          "peak_phase_hist": {
+            "skill": 100
+          },
+          "first_frame_force_max": 0.0,
+          "fail_classes": {
+            "crush": 86,
+            "fell": 6,
+            "timeout": 8
+          },
+          "target": 0.98,
+          "pass": false
+        },
+        "side": {
+          "episodes": 100,
+          "usable": 100,
+          "expert_success": 0.0,
+          "expert_placed_success": 0.0,
+          "expert_force_success": 0.0,
+          "placed_but_force_fail": 0,
+          "force_over_limit_rate": 1.0,
+          "force_limit_n": 18.0,
+          "placed_count_mean": 0.0,
+          "preroll_fail_rate": 0.0,
+          "peak_force_p95": 215.51,
+          "crush_rate": 0.01,
+          "peak_step_hist": {
+            "reset(<0)": 0,
+            "0-2": 0,
+            "3-10": 0,
+            "11-50": 0,
+            ">50": 100
+          },
+          "peak_phase_hist": {
+            "skill": 100
+          },
+          "first_frame_force_max": 0.0,
+          "fail_classes": {
+            "crush": 1,
+            "fell": 2,
+            "timeout": 97
+          },
+          "target": 0.98,
+          "pass": false
+        },
+        "tilted": {
+          "episodes": 100,
+          "usable": 100,
+          "expert_success": 0.0,
+          "expert_placed_success": 0.01,
+          "expert_force_success": 0.0,
+          "placed_but_force_fail": 1,
+          "force_over_limit_rate": 0.38,
+          "force_limit_n": 18.0,
+          "placed_count_mean": 0.0,
+          "preroll_fail_rate": 0.0,
+          "peak_force_p95": 60.08,
+          "crush_rate": 0.04,
+          "peak_step_hist": {
+            "reset(<0)": 0,
+            "0-2": 0,
+            "3-10": 0,
+            "11-50": 0,
+            ">50": 100
+          },
+          "peak_phase_hist": {
+            "skill": 100
+          },
+          "first_frame_force_max": 0.0,
+          "fail_classes": {
+            "crush": 4,
+            "fell": 29,
+            "force_over_18": 1,
+            "timeout": 66
+          },
+          "target": 0.98,
+          "pass": false
+        }
+      },
+      "lift_carry": {
+        "normal": {
+          "episodes": 100,
+          "usable": 100,
+          "expert_success": 1.0,
+          "expert_placed_success": 1.0,
+          "expert_force_success": 1.0,
+          "placed_but_force_fail": 0,
+          "force_over_limit_rate": 0.0,
+          "force_limit_n": 18.0,
+          "placed_count_mean": 1.0,
+          "preroll_fail_rate": 0.0,
+          "peak_force_p95": 13.74,
+          "crush_rate": 0.0,
+          "peak_step_hist": {
+            "reset(<0)": 72,
+            "0-2": 7,
+            "3-10": 6,
+            "11-50": 15,
+            ">50": 0
+          },
+          "peak_phase_hist": {
+            "jitter": 20,
+            "preroll": 52,
+            "skill": 28
+          },
+          "first_frame_force_max": 0.0,
+          "fail_classes": {
+            "None": 100
+          },
+          "target": 0.98,
+          "pass": true
+        }
+      },
+      "place": {
+        "normal": {
+          "episodes": 100,
+          "usable": 97,
+          "expert_success": 1.0,
+          "expert_placed_success": 1.0,
+          "expert_force_success": 1.0,
+          "placed_but_force_fail": 0,
+          "force_over_limit_rate": 0.0,
+          "force_limit_n": 18.0,
+          "placed_count_mean": 1.99,
+          "preroll_fail_rate": 0.03,
+          "peak_force_p95": 11.67,
+          "crush_rate": 0.0,
+          "peak_step_hist": {
+            "reset(<0)": 91,
+            "0-2": 1,
+            "3-10": 2,
+            "11-50": 6,
+            ">50": 0
+          },
+          "peak_phase_hist": {
+            "preroll": 91,
+            "skill": 9
+          },
+          "first_frame_force_max": 0.0,
+          "fail_classes": {
+            "None": 97,
+            "preroll_failed": 3
+          },
+          "target": 0.98,
+          "pass": false
+        }
+      }
+    },
+    "b": {
+      "grasp": {
+        "normal": {
+          "episodes": 100,
+          "usable": 100,
+          "expert_success": 0.77,
+          "expert_placed_success": 0.96,
+          "expert_force_success": 0.77,
+          "placed_but_force_fail": 19,
+          "force_over_limit_rate": 0.23,
+          "force_limit_n": 18.0,
+          "placed_count_mean": 0.0,
+          "preroll_fail_rate": 0.0,
+          "peak_force_p95": 59.06,
+          "crush_rate": 0.0,
+          "peak_step_hist": {
+            "reset(<0)": 0,
+            "0-2": 0,
+            "3-10": 0,
+            "11-50": 25,
+            ">50": 75
+          },
+          "peak_phase_hist": {
+            "skill": 100
+          },
+          "first_frame_force_max": 0.0,
+          "fail_classes": {
+            "None": 77,
+            "force_over_18": 19,
+            "timeout": 4
+          },
+          "target": 0.9,
+          "pass": false
+        }
+      },
+      "orient": {
+        "inverted": {
+          "episodes": 100,
+          "usable": 100,
+          "expert_success": 0.0,
+          "expert_placed_success": 0.0,
+          "expert_force_success": 0.0,
+          "placed_but_force_fail": 0,
+          "force_over_limit_rate": 0.85,
+          "force_limit_n": 18.0,
+          "placed_count_mean": 0.0,
+          "preroll_fail_rate": 0.0,
+          "peak_force_p95": 88.38,
+          "crush_rate": 0.4,
+          "peak_step_hist": {
+            "reset(<0)": 0,
+            "0-2": 0,
+            "3-10": 0,
+            "11-50": 10,
+            ">50": 90
+          },
+          "peak_phase_hist": {
+            "skill": 100
+          },
+          "first_frame_force_max": 0.0,
+          "fail_classes": {
+            "crush": 40,
+            "fell": 19,
+            "timeout": 41
+          },
+          "target": 0.9,
+          "pass": false
+        },
+        "side": {
+          "episodes": 100,
+          "usable": 100,
+          "expert_success": 0.0,
+          "expert_placed_success": 0.0,
+          "expert_force_success": 0.0,
+          "placed_but_force_fail": 0,
+          "force_over_limit_rate": 0.99,
+          "force_limit_n": 18.0,
+          "placed_count_mean": 0.0,
+          "preroll_fail_rate": 0.0,
+          "peak_force_p95": 309.25,
+          "crush_rate": 0.03,
+          "peak_step_hist": {
+            "reset(<0)": 0,
+            "0-2": 0,
+            "3-10": 0,
+            "11-50": 28,
+            ">50": 72
+          },
+          "peak_phase_hist": {
+            "skill": 100
+          },
+          "first_frame_force_max": 0.0,
+          "fail_classes": {
+            "crush": 3,
+            "fell": 1,
+            "timeout": 96
+          },
+          "target": 0.9,
+          "pass": false
+        },
+        "tilted": {
+          "episodes": 100,
+          "usable": 100,
+          "expert_success": 0.33,
+          "expert_placed_success": 0.43,
+          "expert_force_success": 0.33,
+          "placed_but_force_fail": 10,
+          "force_over_limit_rate": 0.54,
+          "force_limit_n": 18.0,
+          "placed_count_mean": 0.0,
+          "preroll_fail_rate": 0.0,
+          "peak_force_p95": 63.91,
+          "crush_rate": 0.11,
+          "peak_step_hist": {
+            "reset(<0)": 1,
+            "0-2": 0,
+            "3-10": 0,
+            "11-50": 21,
+            ">50": 78
+          },
+          "peak_phase_hist": {
+            "skill": 100
+          },
+          "first_frame_force_max": 0.0,
+          "fail_classes": {
+            "None": 33,
+            "crush": 11,
+            "fell": 6,
+            "force_over_18": 10,
+            "timeout": 40
+          },
+          "target": 0.9,
+          "pass": false
+        }
+      },
+      "lift_carry": {
+        "normal": {
+          "episodes": 100,
+          "usable": 99,
+          "expert_success": 1.0,
+          "expert_placed_success": 1.0,
+          "expert_force_success": 1.0,
+          "placed_but_force_fail": 0,
+          "force_over_limit_rate": 0.0,
+          "force_limit_n": 18.0,
+          "placed_count_mean": 1.0,
+          "preroll_fail_rate": 0.01,
+          "peak_force_p95": 12.78,
+          "crush_rate": 0.0,
+          "peak_step_hist": {
+            "reset(<0)": 75,
+            "0-2": 5,
+            "3-10": 5,
+            "11-50": 14,
+            ">50": 1
+          },
+          "peak_phase_hist": {
+            "jitter": 26,
+            "preroll": 49,
+            "skill": 25
+          },
+          "first_frame_force_max": 0.0,
+          "fail_classes": {
+            "None": 99,
+            "preroll_failed": 1
+          },
+          "target": 0.9,
+          "pass": true
+        }
+      },
+      "place": {
+        "normal": {
+          "episodes": 100,
+          "usable": 99,
+          "expert_success": 1.0,
+          "expert_placed_success": 1.0,
+          "expert_force_success": 1.0,
+          "placed_but_force_fail": 0,
+          "force_over_limit_rate": 0.0,
+          "force_limit_n": 18.0,
+          "placed_count_mean": 2.0,
+          "preroll_fail_rate": 0.01,
+          "peak_force_p95": 11.7,
+          "crush_rate": 0.0,
+          "peak_step_hist": {
+            "reset(<0)": 81,
+            "0-2": 4,
+            "3-10": 3,
+            "11-50": 12,
+            ">50": 0
+          },
+          "peak_phase_hist": {
+            "jitter": 2,
+            "preroll": 79,
+            "skill": 19
+          },
+          "first_frame_force_max": 0.0,
+          "fail_classes": {
+            "None": 99,
+            "preroll_failed": 1
+          },
+          "target": 0.9,
+          "pass": true
+        }
+      }
+    }
+  },
+  "snapshot": {
+    "lift_carry": {
+      "episodes": 20,
+      "expert_success": 1.0,
+      "expert_placed_success": 1.0,
+      "expert_force_success": 1.0,
+      "target": 0.98,
+      "pass": true
+    },
+    "place": {
+      "episodes": 20,
+      "expert_success": 1.0,
+      "expert_placed_success": 1.0,
+      "expert_force_success": 1.0,
+      "target": 0.98,
+      "pass": true
+    }
+  },
+  "elapsed_s": 2619.8
+}

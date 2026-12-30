@@ -1,0 +1,79 @@
+{
+  "generated_at": "2026-12-29 22:43:19",
+  "policy": "expert",
+  "ckpt": "",
+  "episodes_per_cell": 20,
+  "seed_base": 950000,
+  "max_steps": 900,
+  "perception_every": 6,
+  "gpu_yolo": false,
+  "interrupted": null,
+  "cells": [
+    {
+      "cell": "c1_noperc",
+      "curriculum": 1,
+      "perception": 0,
+      "episodes": 20,
+      "success_n": 20,
+      "success_rate": 1.0,
+      "ci95_low": 0.8389,
+      "ci95_high": 1.0,
+      "grasp_rate": 1.0,
+      "lift_rate": 1.0,
+      "orient_rate": 1.0,
+      "place_rate": 1.0,
+      "drop_rate": 0.5,
+      "disturb_rate": 0.0,
+      "placed_frac_mean": 1.0,
+      "steps_mean": 408.8,
+      "return_mean": 160.74,
+      "phi_mean": 3.9504,
+      "peak_force_p95": 45.19,
+      "ms_step_mean": 18.0,
+      "ms_step_p95_mean": 29.9,
+      "ms_perc_mean": 18.0,
+      "action_jerk_mean": 0.18899,
+      "fail_classes": {
+        "success": 20
+      },
+      "wall_s_total": 149.6
+    }
+  ],
+  "overall": {
+    "policy": "expert",
+    "episodes": 20,
+    "success_n": 20,
+    "success_rate": 1.0,
+    "ci95_low": 0.8389,
+    "ci95_high": 1.0,
+    "grasp_rate": 1.0,
+    "lift_rate": 1.0,
+    "orient_rate": 1.0,
+    "place_rate": 1.0,
+    "drop_rate": 0.5,
+    "disturb_rate": 0.0,
+    "placed_frac_mean": 1.0,
+    "steps_mean": 408.8,
+    "return_mean": 160.74,
+    "phi_mean": 3.9504,
+    "peak_force_p95": 45.19,
+    "ms_step_mean": 18.0,
+    "ms_step_p95_mean": 29.9,
+    "ms_perc_mean": 18.0,
+    "action_jerk_mean": 0.18899,
+    "fail_classes": {
+      "success": 20
+    },
+    "wall_s_total": 149.6
+  },
+  "runs": [
+    {
+      "cell": "c1_noperc",
+      "curriculum": 1,
+      "perception": false,
+      "episodes": 20,
+      "success": 20,
+      "wall_s": 149.6
+    }
+  ]
+}

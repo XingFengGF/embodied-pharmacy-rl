@@ -653,6 +653,12 @@ class SkillEnv:
                 done = True
                 if dual['force_success']:
                     r += SKILL_REWARD[self.skill]['complete']  # v8 per-skill table
+            # SkillEnv.done mirrors self.env.done; without writing it back a
+            # skill success (e.g. grasp at ~55 steps) returned done=True while
+            # callers looping `while not env.done` kept running to timeout /
+            # the whole-task end and recorded the final (non-held) state as
+            # a failure.
+            self.env.done = True
             info['success'] = dual['force_success']
             if not dual['force_success'] and not info.get('fail'):
                 info['fail'] = 'force_over_18'
