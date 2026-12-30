@@ -102,6 +102,14 @@ class _ArmExpert:
         self._moved_cnt = 0
         self.rescan_cycles = 0   # v4: select timeouts survived by rescanning
         self.drop_cnt = 0        # v4: consecutive low-force steps while carrying
+        # v12 orient: segmented large-angle reorient state + grasp cmd floor
+        self.reorient_stage = 0      # 0 = to midpoint, 1 = to final
+        self.reorient_angle = 0.0    # total wrist rotation this reorient (rad)
+        self.reorient_extra = 0      # timeout extension for large angles
+        self.R_mid = None            # halfway orientation target
+        self.cmd_grasp = 0.0         # gripper cmd achieved at close (floor)
+        self.target_up_z = 1.0       # target up_z at setup (side pinch)
+        self.rel_yaw = 0.0           # box yaw minus hand yaw at setup (rad)
 
     # state that is rolled back during DAgger policy steps so the state machine only advances
     # on steps where its own action was actually executed (see ClutterExpert.act(advance=False))
@@ -112,6 +120,8 @@ class _ArmExpert:
         'last_rot_err', 'log', 'failed', 'fail_reason', 'phases_seen', 'wait_cnt', 'attempts',
         'done_pads', 'grasp_center', 'moved_abort', 'desc_stage', 'place_retries',
         'retreat_wait', '_moved_cnt', 'rescan_cycles', 'drop_cnt',
+        'reorient_stage', 'reorient_angle', 'reorient_extra', 'R_mid',
+        'cmd_grasp', 'target_up_z', 'rel_yaw',
     )
 
     def snapshot(self):
@@ -379,6 +389,15 @@ class _ArmExpert:
         else:
             theta = float(np.clip(psi, -math.radians(8.0), math.radians(8.0)))
         self.grasp_yaw = theta
+        # v12: relative yaw the pads must absorb during close. Hand yaw is
+        # clamped +-8 deg (bin-wall clearance, see above) while gate-B
+        # boxes reach 22 deg total yaw: rel up to 14 deg, the 100 mm long
+        # edge's corner meets one pad first and force spikes past 18 N
+        # before the box can rotate/slide into the pinch.
+        self.rel_yaw = float(wrap_half_pi(psi) - theta) \
+            if t['kind'] == 'box' else float(psi - theta)
+        self.target_up_z = float(np.asarray(
+            t.get('up', [0, 0, 1]), dtype=float)[2])
         self._refresh_grasp(env)
 
     def _refresh_grasp(self, env):
@@ -404,7 +423,15 @@ class _ArmExpert:
         # pinched up to ~2 cm above centre (extent_z > half_h), and the
         # height jumped discontinuously at up_z = 0.80.
         up_z = float(np.asarray(t.get('up', [0, 0, 1]), dtype=float)[2])
+        self.target_up_z = up_z
         z = _grasp_z(c[2], t.get('top_z'), env.obj_half_h[kind], zoff, up_z)
+        if kind == 'box' and up_z < 0.30:
+            # v12 side-lying box: only 25 mm tall, centre 15 mm off the
+            # floor, centre-height pinch puts the finger links at floor
+            # level where they jam ground/bin wall (gate p95 force 215 N).
+            # Pinch 6 mm above centre -- still on the 25 mm side face
+            # (top edge at centre+12.5 mm) -- for floor clearance.
+            z += 0.006
         if kind == 'bottle':
             # bottles stand in the back row, ~10 mm from the bin's 50 mm tall back wall
             # (top z = 0.804); a grip at the bottle's mid-height (z ~ 0.802) puts the finger
@@ -481,6 +508,7 @@ class _ArmExpert:
             else:
                 th = psi
             self.grasp_yaw = float(np.clip(th, -math.radians(8.0), math.radians(8.0)))
+            self.rel_yaw = float(th - self.grasp_yaw)
         self._refresh_grasp(env)
         self.grasp_center = np.array(t['center'], dtype=float)
         if self.task is not None and self.phase in ('pregrasp', 'descend'):
@@ -501,7 +529,14 @@ class _ArmExpert:
             if f_now < 0.62 * f_safe and f_max < 0.80 * f_safe:
                 self.cmd = min(0.80, self.cmd + 0.012)
             elif f_max > 0.80 * f_safe:
-                self.cmd = max(0.15, self.cmd - 0.03)
+                # v12: never loosen below the cmd that achieved the grasp
+                # window unless force approaches crush. During a 180 deg
+                # reorient the load shifts across the pads and f_max > 8 N
+                # is normal; loosening 0.03/step there lets the box shift,
+                # then re-grip spikes -- a crush mechanism, not protection.
+                floor = self.cmd_grasp if f_max <= 0.85 * env.F_crush[
+                    self.task['kind']] else 0.15
+                self.cmd = max(floor, self.cmd - 0.03)
         cmd_hold = min(self.cmd, 0.85)
 
         if self.phase == 'select':
@@ -608,7 +643,11 @@ class _ArmExpert:
             # stage 2: slow final descent (avoid pushing the object / neighbours). pos_step 0.10
             # caps the gain at ACT_POS/0.10: a 6 cm approach decays smoothly (~20-25 steps,
             # <= 7.5 mm/step) instead of slamming 15 mm/step and sagging into the object
-            a = self._servo(env, self.grasp_pos, self.R_grasp, 0.0, pos_step=0.10)
+            # v12: side-lying target descends gentler (gain ACT_POS/0.16):
+            # finger bottoms work ~15 mm off the floor and a 7.5 mm/step
+            # sag drives them into the floor/bin wall before close starts
+            ps = 0.16 if self.target_up_z < 0.30 else 0.10
+            a = self._servo(env, self.grasp_pos, self.R_grasp, 0.0, pos_step=ps)
             if self._pos_err(env, self.grasp_pos) < 0.005 or self.t_phase > 140:
                 self.cmd = 0.0
                 self.hold_cnt = 0
@@ -632,9 +671,21 @@ class _ArmExpert:
                     self.fail_reason = 'close_failed'
                     self._goto('done')
                 return self._servo(env, cur, env.tgt_R[s], 0.0)
-            # keep the TCP at the grasp point, ramp the gripper command
+            # keep the TCP at the grasp point, ramp the gripper command.
+            # v12: side-lying pinch ramps at half rate -- low finger
+            # clearance means a jam force rises faster than the abort
+            # can react at full ramp (gate p95 215 N despite f_abort).
+            # v12 grasp yaw spike: ramp also scales down with |rel_yaw|
+            # (14 deg -> ~0.006/step) so a corner-first contact has time
+            # to rotate/slide the box into alignment instead of the pad
+            # driving the corner past 18 N. Relaxing the +-8 deg hand-yaw
+            # clamp instead would swing the knuckle into the bin wall
+            # (measured reach, see _setup_grasp), so it stays.
             if self.t_phase > 2:
-                self.cmd = min(1.0, self.cmd + 0.015)
+                ramp = 0.008 if self.target_up_z < 0.30 else 0.015
+                ramp *= max(0.35, 1.0 - abs(self.rel_yaw)
+                            / math.radians(25.0))
+                self.cmd = min(1.0, self.cmd + ramp)
             fmin = float(env.forces[s].min())
             fmax = float(env.forces[s].max())
             kind = self.target_kind or 'box'
@@ -657,7 +708,14 @@ class _ArmExpert:
                     self.fail_reason = 'over_force'
                     self._goto('done')
                 return self._servo(env, cur, env.tgt_R[s], 0.0)
-            if fmax > f_safe:
+            if fmax > f_hi and fmin < 0.35 * fmax:
+                # v12 corner contact: one pad loaded past the target
+                # window while the other is nearly free = box corner, not
+                # a pinch. Back the command off early (before f_safe /
+                # f_abort) so the box can pivot into the pads; continuing
+                # to ramp here is what crossed 18 N in gate B (19/100).
+                self.cmd = max(0.0, self.cmd - 0.03)
+            elif fmax > f_safe:
                 self.cmd = max(0.0, self.cmd - 0.04)
             a = self._servo(env, self.grasp_pos, self.R_grasp, self.cmd, pos_step=0.006)
             reached = (fmin >= 0.8 * f_hi) or (fmin >= f_lo and self.cmd >= 0.85)
@@ -683,6 +741,7 @@ class _ArmExpert:
                     # keep the achieved command: boxes reach the window at cmd~0.4 while
                     # bottles (40 mm) need cmd~0.78-0.80; clamping to 0.50 opens the fingers
                     # off a bottle and it slips during lift
+                    self.cmd_grasp = float(self.cmd)
                     self._note('grasp force fmin=%.1f fmax=%.1f cmd=%.2f' % (fmin, fmax, self.cmd))
                     self.lift_goal = env.tcp[s] + np.array([0.0, 0.0, 0.10])
                     air_x = env.bin_center[0] + (0.0 if s == 'right' else -0.15)
@@ -721,30 +780,91 @@ class _ArmExpert:
                 R_obj = env.held_est[s]['R']
                 R_delta = R_obj.T                      # maps object frame -> world target frame
                 self.R_final = R_delta @ env.tgt_R[s]
+                # v12: large rotations (inverted box = 180 deg) go through
+                # a halfway waypoint at reduced speed with an extended
+                # timeout. One-shot 180 deg servoing saturated every rot
+                # axis, the IK path swung the held box through the arm/bin
+                # and crush was 86% (gate A inverted); grasp geometry was
+                # proven identical to upright, so the damage is here.
+                er = rot_err(self.R_final, env.tgt_R[s])
+                self.reorient_angle = float(np.linalg.norm(er))
+                self.reorient_stage = 0
+                if self.reorient_angle > math.radians(60.0):
+                    if self.reorient_angle > math.radians(170.0):
+                        # rot_err axis extraction divides by sin(angle):
+                        # at ~180 deg (inverted box) it is numerically
+                        # garbage. Recover the axis from Re + I instead
+                        # (largest column, sign fixed by the skew part).
+                        Re = self.R_final @ env.tgt_R[s].T
+                        M = Re + np.eye(3)
+                        axis = M[:, int(np.argmax(
+                            np.linalg.norm(M, axis=0)))]
+                        axis = axis / max(float(np.linalg.norm(axis)), 1e-9)
+                        skew = np.array([Re[2, 1] - Re[1, 2],
+                                         Re[0, 2] - Re[2, 0],
+                                         Re[1, 0] - Re[0, 1]])
+                        if float(axis @ skew) < 0:
+                            axis = -axis
+                    else:
+                        axis = er / max(self.reorient_angle, 1e-9)
+                    self.R_mid = axis_angle(axis, 0.5 * self.reorient_angle) \
+                        @ env.tgt_R[s]
+                    # extra steps ~ angle / (rot_scale*ACT_ROT) beyond the
+                    # 160 base, capped so a stuck wrist still gives up
+                    self.reorient_extra = int(min(220, max(0,
+                        self.reorient_angle / (0.35 * ACT_ROT) - 160)))
+                    # raise the rotation centre clear of bin walls/peer arm
+                    self.air_point = self.air_point + np.array([0.0, 0.0, 0.05])
+                else:
+                    self.R_mid = None
+                    self.reorient_extra = 0
                 self.stuck_cnt = 0
                 self.last_rot_err = None
-                self._note('reorient start: up=%s front=%s  yaw=%.0fdeg' % (
+                self._note('reorient start: up=%s front=%s  yaw=%.0fdeg angle=%.0fdeg' % (
                     np.round(R_obj[:, 2], 2), np.round(-R_obj[:, 1], 2),
-                    math.degrees(math.atan2(R_delta[1, 0], R_delta[0, 0]))))
+                    math.degrees(math.atan2(R_delta[1, 0], R_delta[0, 0])),
+                    math.degrees(self.reorient_angle)))
                 self._goto('reorient')
             return a
 
         if self.phase == 'reorient':
-            # rotate slower while holding in the air: fast wrist torque made the box slip out
-            a = self._servo(env, self.air_point, self.R_final, cmd_hold, pos_step=0.006, rot_scale=0.55)
-            re = self._rot_err(env, self.R_final)
-            if re < 0.04 or self.t_phase > 160:
-                self._note('reorient done err=%.3f' % re)
+            # rotate slower while holding in the air: fast wrist torque made the box slip out.
+            # v12: large angles rotate slower still, via the midpoint, and
+            # PAUSE rotation while finger force is high instead of pushing
+            # through into crush (force settles as the box re-seats).
+            target_R = self.R_mid if (self.R_mid is not None
+                                      and self.reorient_stage == 0) \
+                else self.R_final
+            rot_scale = 0.35 if self.reorient_angle > math.radians(60.0) \
+                else 0.55
+            f_max_now = float(env.forces[s].max())
+            kind_now = self.target_kind or 'box'
+            if f_max_now > 0.70 * env.F_crush[kind_now]:
+                rot_scale = 0.0
+            a = self._servo(env, self.air_point, target_R, cmd_hold,
+                            pos_step=0.006, rot_scale=rot_scale)
+            re = self._rot_err(env, target_R)
+            if self.R_mid is not None and self.reorient_stage == 0 \
+                    and re < 0.06:
+                self.reorient_stage = 1
+                self.stuck_cnt = 0
+                self.last_rot_err = None
+                self._note('reorient midpoint reached, continuing')
+                return a
+            re_final = self._rot_err(env, self.R_final)
+            if re_final < 0.04 or self.t_phase > 160 + self.reorient_extra:
+                self._note('reorient done err=%.3f' % re_final)
                 self.R_final = env.tgt_R[s].copy()
                 self._goto('carry')
             else:
-                if self.last_rot_err is not None and re > self.last_rot_err - 0.004:
+                if rot_scale > 0.0 and self.last_rot_err is not None \
+                        and re > self.last_rot_err - 0.004:
                     self.stuck_cnt += 1
-                else:
+                elif rot_scale > 0.0:
                     self.stuck_cnt = 0
                 self.last_rot_err = re
-                if self.stuck_cnt > 25:
-                    self._note('reorient stuck err=%.2f, keep current orientation' % re)
+                if self.stuck_cnt > 40:
+                    self._note('reorient stuck err=%.2f, keep current orientation' % re_final)
                     self.R_final = env.tgt_R[s].copy()
                     self._goto('carry')
             return a

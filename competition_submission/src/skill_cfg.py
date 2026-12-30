@@ -82,25 +82,51 @@ EXPERT_PHASE_TIMEOUTS = {
 SKILL_PHASE_PATHS = {
     'grasp': ('pregrasp', 'descend', 'close'),
     'lift_carry': ('lift', 'air', 'reorient', 'carry'),
+    # v12: orient clean path (select excluded, as for grasp). The old flat
+    # 450 horizon was shorter than this path's timeout sum (1040), so any
+    # close retry (~900 steps observed) timed out by construction -- the
+    # gate measured the horizon, not expert capability (29 diagnosis).
+    'orient': ('pregrasp', 'descend', 'close', 'lift', 'air', 'reorient'),
 }
+# One full close-retry cycle: failed close -> select (retreat + observe)
+# -> pregrasp -> descend -> close again. Orient's horizon must contain
+# the clean path PLUS one such cycle, or a single jammed pinch (side
+# boxes, 25 mm tall) is an automatic timeout.
+RETRY_CYCLE_PHASES = ('select', 'pregrasp', 'descend', 'close')
+RETRY_CYCLE_STEPS = int(sum(EXPERT_PHASE_TIMEOUTS[p]
+                            for p in RETRY_CYCLE_PHASES))       # 820
 # Selector confirm window (5) + handover jitter (<=3) + slack: a success that
 # lands exactly on the timeout sum must still be confirmable in-chain.
 SKILL_HORIZON_MARGIN = 20
 
 
 def skill_horizon(skill):
-    """max_steps for a skill = expert phase-timeout sum + handover margin."""
-    return int(sum(EXPERT_PHASE_TIMEOUTS[p] for p in SKILL_PHASE_PATHS[skill])
-               + SKILL_HORIZON_MARGIN)
+    """max_steps for a skill = expert phase-timeout sum + handover margin.
+
+    Orient additionally carries one full close-retry cycle (v12): its
+    start poses jam the pinch far more often than upright grasp, and a
+    horizon with no retry budget converts recoverable jams into timeouts.
+    """
+    steps = sum(EXPERT_PHASE_TIMEOUTS[p] for p in SKILL_PHASE_PATHS[skill])
+    if skill == 'orient':
+        steps += RETRY_CYCLE_STEPS
+    return int(steps + SKILL_HORIZON_MARGIN)
 
 
 # Pre-roll (expert drives to the skill start phase) gets its OWN step budget,
 # independent of the skill horizon: v6 ran it inside env.max_steps=300, so a
 # place pre-roll (select..reorient clean-path sum 1200) was truncated by the
-# very horizon it was supposed to precede. One clean pass, no retries.
+# very horizon it was supposed to precede.
+# v12: budget = clean path + one close-retry cycle. Place gate-A pre-roll
+# failed 3% with no reason recorded; a single jammed close retry (~820
+# timeout-sum steps) inside a 1200 budget truncates a recovering expert
+# exactly like the old orient horizon did. Failures are now also reasoned
+# (skill_env.preroll_fail_reason) so the next 3% is attributable.
 PREROLL_PHASE_PATH = ('select', 'pregrasp', 'descend', 'close',
                       'lift', 'air', 'reorient')
-PREROLL_MAX_STEPS = int(sum(EXPERT_PHASE_TIMEOUTS[p] for p in PREROLL_PHASE_PATH))
+PREROLL_MAX_STEPS = int(sum(EXPERT_PHASE_TIMEOUTS[p]
+                            for p in PREROLL_PHASE_PATH)
+                        + RETRY_CYCLE_STEPS)
 
 # ---- v7: lift_carry success = arrival in the carry distribution ----------
 # v6 success was ever_lifted (+5 cm over z0): the skill ended just above the
@@ -146,7 +172,9 @@ SKILLS = {
         'desc': 'approach + pinch with force control, random pose',
     },
     'orient': {
-        'max_steps': 450, 'curriculum': 0, 'target': 0.90,
+        # v12: 1040 clean path + 820 one retry cycle + 20 margin = 1880
+        # (was flat 450: no retry budget, side timeout 97% by construction)
+        'max_steps': skill_horizon('orient'), 'curriculum': 0, 'target': 0.90,
         'start': 'abnormal_pose', 'yaw_range': 0.30, 'tilt_range': 0.10,
         'abnormal': ('inverted', 'side', 'tilted'),
         'start_noise': {'yaw': 0.10, 'pos_m': 0.01},
@@ -184,8 +212,14 @@ SKILL_WORKER_SHARE = {'grasp': 3, 'orient': 2, 'lift_carry': 2, 'place': 2, 'ful
 
 # ---- v10: chained (selector) step budget = contest clock ------------------
 # The selector is SERIAL per box: one slow clean path is grasp 680 +
-# lift_carry 580 + place 300 = 1560 steps, four boxes 6240 worst case
-# (orient 450 substitutes for grasp, so abnormal boxes are cheaper).
+# lift_carry 580 + place 300 = 1560 steps, four boxes 6240 worst case.
+# v12: orient (1880, incl. one retry cycle) substitutes for grasp on
+# abnormal boxes, so an abnormal box's worst case is 1880+580+300=2760
+# and four abnormal boxes (11040) EXCEED the 9000 contest budget: the
+# chained selector's global budget + per-box reserve truncates retries
+# on later boxes. That is the contest clock speaking, not a bug -- a
+# clean orient pass is ~200-400 steps; 1880 is the timeout-sum ceiling
+# the gate needs to measure capability instead of the horizon.
 # v7-v9 chained eval defaulted to 3600 and SkillEnv.reset() then overwrote
 # it back to full's 900 anyway, so the selector timed out at 18 s while the
 # parallel expert (~409 steps) looked fine -- a pure budget artefact.
@@ -201,6 +235,11 @@ SERIAL_BOX_WORST_STEPS = (SKILLS['grasp']['max_steps']
                           + SKILLS['lift_carry']['max_steps']
                           + SKILLS['place']['max_steps'])        # 1560
 SERIAL_WORST_STEPS_4BOX = 4 * SERIAL_BOX_WORST_STEPS             # 6240
+# abnormal box: orient replaces grasp in the serial chain (v12 horizon)
+SERIAL_ABNORMAL_BOX_WORST_STEPS = (SKILLS['orient']['max_steps']
+                                   + SKILLS['lift_carry']['max_steps']
+                                   + SKILLS['place']['max_steps'])  # 2760
+SERIAL_ABNORMAL_WORST_4BOX = 4 * SERIAL_ABNORMAL_BOX_WORST_STEPS  # 11040
 
 def allocate_workers(total, skills=SKILL_ORDER):
     """Split `total` env processes across skill lines by share, >=1 each if possible."""

@@ -88,6 +88,11 @@ def _skill_episode(skill_env, expert, agent, seed, policy_prob, rng, determinist
                          'preroll_ok': False,
                          'peak_step': peak['peak_step'],
                          'peak_phase': peak['peak_phase'],
+                         'peak_expert_phase': None,
+                         'peak_fmin': 0.0, 'peak_fmax': 0.0,
+                         'crush_step': None, 'crush_phase': None,
+                         'preroll_fail_reason': info.get(
+                             'preroll_fail_reason'),
                          'first_forces': list(info.get('first_forces_reset', [])),
                          'expert_phases': dict(skill_env.expert.phases),
                          'return': 0.0}}
@@ -104,6 +109,14 @@ def _skill_episode(skill_env, expert, agent, seed, policy_prob, rng, determinist
     peak = 0.0
     peak_step = -1
     first_forces = []
+    # v12 phase attribution: which expert phase produced the peak / first
+    # crush-level force, and the finger fmin/fmax there. Gate json used
+    # to record only peak_step>50, so inverted crush (86%) could not be
+    # split between close / reorient / carry without a re-run guess.
+    peak_expert_phase = None
+    peak_fmin = peak_fmax = 0.0
+    crush_step = None
+    crush_phase = None
     while not skill_env.done:
         # policy_prob == 0 means expert-only (e.g. diagnose_skills gates pass
         # deterministic=True with policy_prob=0.0); never let deterministic
@@ -121,13 +134,23 @@ def _skill_episode(skill_env, expert, agent, seed, policy_prob, rng, determinist
         ep_obs.append(obs.copy())
         ep_cobs.append(np.asarray(skill_env.critic_obs).copy())
         ep_act.append(np.clip(a_exp, -1.0, 1.0))
+        phases_before = dict(expert.phases)
         obs, r, done, info = skill_env.step(a_exec)
         ep_rew.append(r)
-        f_now = float(max(skill_env.forces[s_].max() for s_ in skill_env.forces))
+        # arm that produced the largest finger force this step
+        side_peak = max(skill_env.forces,
+                        key=lambda s_: float(skill_env.forces[s_].max()))
+        f_now = float(skill_env.forces[side_peak].max())
         if len(first_forces) < 10:
             first_forces.append(round(f_now, 2))
         if f_now > peak:
             peak, peak_step = f_now, len(ep_rew) - 1
+            peak_expert_phase = phases_before.get(side_peak)
+            peak_fmax = f_now
+            peak_fmin = float(skill_env.forces[side_peak].min())
+        if crush_step is None and (info.get('crush') or f_now > 18.0):
+            crush_step = len(ep_rew) - 1
+            crush_phase = phases_before.get(side_peak)
     ok = bool(info.get('skill_success'))          # force caliber (18 N)
     placed_ok = bool(info.get('placed_success', ok))
     # v7: overall peak covers reset/pre-roll (negative peak_step + phase tag)
@@ -164,6 +187,14 @@ def _skill_episode(skill_env, expert, agent, seed, policy_prob, rng, determinist
                      'preroll_ok': bool(info.get('preroll_ok', True)),
                      'peak_step': peak_all['peak_step'],
                      'peak_phase': peak_all['peak_phase'],
+                     # v12 phase attribution (see loop): peak/crush expert
+                     # phase + finger force spread at the peak; final
+                     # phases say where a timeout/failure was sitting
+                     'peak_expert_phase': peak_expert_phase,
+                     'peak_fmin': round(peak_fmin, 2),
+                     'peak_fmax': round(peak_fmax, 2),
+                     'crush_step': crush_step,
+                     'crush_phase': crush_phase,
                      'first_forces': first_forces,
                      'expert_phases': dict(expert.phases),
                      'return': round(float(sum(ep_rew)), 2)}}

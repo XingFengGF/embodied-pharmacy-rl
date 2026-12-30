@@ -102,6 +102,7 @@ class SkillEnv:
 
         self._held_names_prev = set()
         self.preroll_ok = True
+        self.preroll_fail_reason = None   # v12: attributable pre-roll fails
         # v7: milestone baselines at handover. Skill success must be earned
         # inside the skill, but clearing env.ever_*/placed (v6) also erased
         # env-internal state (placed-box disturb detection, phi, all-placed
@@ -281,17 +282,28 @@ class SkillEnv:
         truncation happened to catch."""
         phases = _PREROLL_PHASE[self.skill]
         self.expert.reset()
+        self.preroll_fail_reason = None
         self._force_phase = 'preroll'
         self.env.max_steps = PREROLL_MAX_STEPS
         try:
             for _ in range(PREROLL_MAX_STEPS):
                 if self.env.done or self.expert.phase == 'done' \
                         or self.expert.failed:
+                    # v12: name the failure (place gate-A 3% was anonymous)
+                    self.preroll_fail_reason = (
+                        'env_%s' % (self.env.info.get('fail') or 'done')
+                        if self.env.done else
+                        'expert_%s' % (getattr(self.expert,
+                                               'fail_reason', None)
+                                       or self.expert.phase))
                     return False
                 if self.expert.phase in phases:
                     # start distribution assumes a held box; reaching the
                     # phase empty-handed (drop not yet detected by the
                     # expert) is a failed pre-roll, not a valid start
+                    if not self.env.held:
+                        self.preroll_fail_reason = 'empty_handed_at_%s' \
+                            % self.expert.phase
                     return bool(self.env.held)
                 self.env.step(np.clip(self.expert.act(self.env), -1.0, 1.0))
                 self._record_force()
@@ -302,8 +314,12 @@ class SkillEnv:
                 self.preroll_peak_force = max(
                     self.preroll_peak_force,
                     float(max(self.env.forces[s].max() for s in SIDES)))
-            return bool(self.expert.phase in phases and self.env.held
-                        and not self.env.done)
+            ok = bool(self.expert.phase in phases and self.env.held
+                      and not self.env.done)
+            if not ok:
+                self.preroll_fail_reason = 'budget_exhausted_at_%s' \
+                    % self.expert.phase
+            return ok
         finally:
             self.env.max_steps = int(self.episode_max_steps)
             self._force_phase = 'env_reset_hold'
@@ -357,6 +373,7 @@ class SkillEnv:
                     self._force_phase = 'env_reset_hold'
                     if self.env.done or not self.env.held:
                         self.preroll_ok = False
+                        self.preroll_fail_reason = 'jitter_drop'
         finally:
             self.env._hold_step = orig_hold
             # v10: restore the EPISODE budget, not the spec horizon --
@@ -392,6 +409,7 @@ class SkillEnv:
         info['placed_count'] = len(self.env.placed)
         info['active_count'] = len(self.env.active)
         info['preroll_peak_force'] = round(self.preroll_peak_force, 2)
+        info['preroll_fail_reason'] = self.preroll_fail_reason
         return self.env.obs.copy(), info
 
     # ------------------------------------------------------------------ state

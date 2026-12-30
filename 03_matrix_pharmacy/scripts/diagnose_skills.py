@@ -99,7 +99,32 @@ def summarize(stats):
         'fail_classes': {str(k): int(v) for k, v in
                          zip(*np.unique([str(st['fail']) for st in stats],
                                         return_counts=True))},
+        # v12 phase attribution: where peaks/crushes/failures happen in
+        # the expert state machine (close vs reorient vs carry ...)
+        'peak_expert_phase_hist': _hist(
+            [st.get('peak_expert_phase') for st in stats]),
+        'crush_phase_hist': _hist(
+            [st.get('crush_phase') for st in stats
+             if st.get('crush_phase') is not None]),
+        'fail_expert_phase_hist': _hist(
+            [ph for st in stats if st.get('fail')
+             for ph in (st.get('expert_phases') or {}).values()]),
+        'peak_fmin_median': round(float(np.median(
+            [st.get('peak_fmin', 0.0) for st in stats])), 2),
+        'peak_fmax_median': round(float(np.median(
+            [st.get('peak_fmax', 0.0) for st in stats])), 2),
+        'preroll_fail_reasons': _hist(
+            [st.get('preroll_fail_reason') for st in stats
+             if st.get('preroll_fail_reason')]),
     }
+
+
+def _hist(values):
+    vals = [str(v) for v in values if v is not None]
+    if not vals:
+        return {}
+    return {str(k): int(v) for k, v in
+            zip(*np.unique(vals, return_counts=True))}
 
 
 def run_gate(gate, skills, episodes, workers, seed=0, perception=False):

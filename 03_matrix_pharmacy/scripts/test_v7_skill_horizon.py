@@ -36,8 +36,9 @@ check('grasp horizon covers close+approach',
       and sk.SKILLS['grasp']['max_steps'] > 380)
 check('lift_carry horizon is phase-timeout sum + margin',
       sk.SKILLS['lift_carry']['max_steps'] == 80 + 140 + 160 + 180 + 20)
-check('preroll budget is select..reorient timeout sum',
-      sk.PREROLL_MAX_STEPS == 160 + 140 + 140 + 380 + 80 + 140 + 160)
+check('preroll budget is select..reorient + one retry cycle (v12)',
+      sk.PREROLL_MAX_STEPS == 160 + 140 + 140 + 380 + 80 + 140 + 160
+      + sk.RETRY_CYCLE_STEPS)
 expert_src = read('clutter_expert.py')
 check('phase timeout table mirrors expert literals',
       all(('t_phase > %d' % v) in expert_src
