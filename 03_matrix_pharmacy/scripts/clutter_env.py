@@ -46,7 +46,10 @@ sys.path.insert(0, SCRIPTS)
 
 import motrixsim as mx
 import scene_discovery as SD
-import perception_yolo as P
+try:
+    import perception_yolo as P
+except Exception:  # v6: pose-oracle / headless runs must not need PIL/YOLO deps
+    P = None
 from g1_dual_arm_ik import DualArmIK, axis_angle, rot_err, rot_z
 from robot_env import quat_from_yaw, quat_xyzw_to_mat
 
@@ -183,6 +186,9 @@ class ClutterEnv:
 
         # ---------- model ----------
         if self.use_perception or render_gui:
+            if P is None:
+                raise RuntimeError('perception requested but perception_yolo '
+                                   'failed to import (missing PIL/YOLO deps?)')
             self.world = P.make_render_world(xml)
             self.model = self.world.build()
         else:

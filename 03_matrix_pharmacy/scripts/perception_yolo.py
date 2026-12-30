@@ -41,7 +41,10 @@ import sys
 import time
 
 import numpy as np
-from PIL import Image
+try:
+    from PIL import Image
+except Exception:  # v6: competition env has no Pillow; _letterbox falls back to NumPy
+    Image = None
 try:
     from scipy import ndimage
 except Exception:  # pragma: no cover
@@ -78,7 +81,17 @@ def _letterbox(rgb, new=640):
     h, w = rgb.shape[:2]
     r = min(new / h, new / w)
     nh, nw = int(round(h * r)), int(round(w * r))
-    res = np.array(Image.fromarray(rgb).resize((nw, nh), Image.BILINEAR), dtype=np.float32)
+    if Image is not None:
+        res = np.array(Image.fromarray(rgb).resize((nw, nh), Image.BILINEAR), dtype=np.float32)
+    else:  # NumPy bilinear resize (no Pillow in the competition environment)
+        src = np.asarray(rgb, dtype=np.float32)
+        ys = np.linspace(0, src.shape[0] - 1, nh)
+        xs = np.linspace(0, src.shape[1] - 1, nw)
+        y0, x0 = np.floor(ys).astype(int), np.floor(xs).astype(int)
+        y1, x1 = np.minimum(y0 + 1, src.shape[0] - 1), np.minimum(x0 + 1, src.shape[1] - 1)
+        wy = (ys - y0)[:, None, None]; wx = (xs - x0)[None, :, None]
+        res = (src[np.ix_(y0, x0)] * (1 - wy) * (1 - wx) + src[np.ix_(y0, x1)] * (1 - wy) * wx +
+               src[np.ix_(y1, x0)] * wy * (1 - wx) + src[np.ix_(y1, x1)] * wy * wx).astype(np.float32)
     canvas = np.full((new, new, 3), 114.0, dtype=np.float32)
     top, left = (new - nh) // 2, (new - nw) // 2
     canvas[top:top + nh, left:left + nw] = res
