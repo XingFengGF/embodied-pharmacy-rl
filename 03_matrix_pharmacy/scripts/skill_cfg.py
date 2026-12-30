@@ -161,7 +161,7 @@ def grasp_no_lift_penalty(held_steps):
 HARD_CLAMP = True
 HARD_CLAMP_SAFE_FRAC = 1.0    # measured force >= F_safe: closing command frozen
 HARD_CLAMP_ESTOP_FRAC = 0.75  # force >= 0.75*F_crush: contact e-stop, micro-release
-HARD_CLAMP_RELEASE_STEP = 0.08
+HARD_CLAMP_RELEASE_STEP = 0.15
 
 
 def hard_clamp_action(action, forces, grip_q, f_safe, f_crush, gripper_cmd_max=1.703):
@@ -169,9 +169,12 @@ def hard_clamp_action(action, forces, grip_q, f_safe, f_crush, gripper_cmd_max=1
 
     The predictive shield slows closing before contact; this layer is the last
     line: once measured force reaches F_safe the closing command may not exceed
-    the current closure, and at 0.75*F_crush it e-stops with a micro-release and
-    frozen arm delta. Expert holds 5-8 N against F_safe=10 N, so it never fires
-    for the expert. Returns (action, levels) with per-side 0/1/2."""
+    the current closure, and at 0.75*F_crush it micro-releases. v6: the arm
+    delta is NOT frozen at e-stop -- freezing it (v5) also froze the retreat
+    that un-jams a wedged finger, so force stayed high while the expert/policy
+    kept commanding into the clamp (ablation: clamp ON had higher peak force
+    than OFF, albeit on non-identical weights). Expert holds 5-8 N against
+    F_safe=10 N, so it never fires for the expert. Returns (action, levels)."""
     a = np.clip(np.asarray(action, dtype=float).reshape(-1).copy(), -1.0, 1.0)
     levels = []
     for i in range(2):
@@ -182,7 +185,6 @@ def hard_clamp_action(action, forces, grip_q, f_safe, f_crush, gripper_cmd_max=1
         cmd = 0.5 * (a[idx + 6] + 1.0)
         if f >= HARD_CLAMP_ESTOP_FRAC * fc:
             cmd = min(cmd, max(0.0, closure - HARD_CLAMP_RELEASE_STEP))
-            a[idx:idx + 6] = 0.0
             levels.append(2)
         elif f >= HARD_CLAMP_SAFE_FRAC * fs:
             cmd = min(cmd, closure)

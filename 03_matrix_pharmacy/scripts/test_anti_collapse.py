@@ -334,7 +334,9 @@ def main():
           0.5 * (a_out[6] + 1.0) <= 0.85 / 1.703 + 1e-9)
     a_out, lv = sk.hard_clamp_action(a_sat, [[14.0, 12.0], [3.0, 3.0]], [1.2, 0.5],
                                      [10.0, 10.0], [18.0, 18.0])
-    check('hard_clamp_estop', lv[0] == 2 and np.allclose(a_out[0:6], 0.0) and
+    # v6: e-stop micro-releases but must NOT freeze the arm delta (freezing
+    # also froze the un-jamming retreat; ablation peak force was higher ON)
+    check('hard_clamp_estop', lv[0] == 2 and np.allclose(a_out[0:6], a_sat[0:6]) and
           0.5 * (a_out[6] + 1.0) < 1.2 / 1.703)
     check('env_hard_clamp_wiring',
           '_hard_clamp_action(' in env_src and 'hard_clamp_triggers' in env_src)
