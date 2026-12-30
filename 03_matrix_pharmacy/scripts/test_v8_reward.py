@@ -16,9 +16,11 @@ def main():
     assert S.force_penalty_v8(16) > 3 * S.force_penalty_v8(12); n += 1
     # transient discounted, sustained escalates
     assert S.force_penalty_v8(45, streak=1) < S.force_penalty_v8(45, streak=3) < S.force_penalty_v8(45, streak=10); n += 1
-    # crossing charge once, aligned with force caliber
-    assert S.force_cross_penalty(17.9, 18.0) == 0; assert S.force_cross_penalty(18.0, 18.1) == 15.0
-    assert S.force_cross_penalty(30, 45) == 0; n += 3
+    # crossing charge aligned with force caliber; v9: first crossing =
+    # 15 + per-newton record excess, later records keep a marginal charge
+    assert S.force_cross_penalty(17.9, 18.0) == 0
+    assert S.force_cross_penalty(18.0, 18.1) > 15.0
+    assert S.force_cross_penalty(30, 45) > 0; n += 3
     assert not S.force_ok({'peak_force': 18.1}) and S.force_ok({'peak_force': 18.0}); n += 1
     # terminal economics: fast crush never beats continuing carefully
     for steps in (0, 100, 400, 679):

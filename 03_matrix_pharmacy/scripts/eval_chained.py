@@ -50,7 +50,8 @@ SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 PROJ = os.path.dirname(SCRIPTS)
 sys.path.insert(0, SCRIPTS)
 
-from skill_cfg import FORCE_LIMIT_N, dual_rates, peak_step_hist  # noqa: E402
+from skill_cfg import (DECISION_SEED_BASE, FORCE_LIMIT_N, dual_rates,  # noqa: E402
+                       peak_step_hist, seed_block_name)
 from skill_selector import SkillSelector, load_skill_agents  # noqa: E402
 
 CSV_FIELDS = [
@@ -334,7 +335,14 @@ def main():
     ap.add_argument('--curriculum', type=int, default=1,
                     help='0 = 2-box smoke cell, 1 = 4-box contest-like cell')
     ap.add_argument('--episodes', type=int, default=20)
-    ap.add_argument('--seed-base', type=int, default=950000)
+    ap.add_argument('--seed-base', type=int, default=DECISION_SEED_BASE,
+                    help='v9: default is the DECISION block 970000, disjoint '
+                         'from train_skills selection seeds 950000+; using '
+                         'selection seeds here invalidates the 2027-01-08 '
+                         'gate measurement')
+    ap.add_argument('--allow-selection-seeds', action='store_true',
+                    help='explicitly allow selection-block seeds (smoke '
+                         'only; result must not be reported as decision)')
     ap.add_argument('--max-steps', type=int, default=3600,
                     help='per-episode step budget (180 s x control Hz on '
                          '2027-01-01; selector is sequential per box)')
@@ -352,6 +360,13 @@ def main():
 
     if args.mode == 'selector' and not args.ckpt_dir:
         ap.error('--mode selector needs --ckpt-dir with ckpt_skill_*.npz')
+    if seed_block_name(args.seed_base) == 'selection' \
+            and not args.allow_selection_seeds:
+        ap.error('--seed-base %d is in the SELECTION block (950000-950999) '
+                 'used for checkpoint selection; decision measurement must '
+                 'use the decision block (default %d). Pass '
+                 '--allow-selection-seeds only for smoke runs.'
+                 % (args.seed_base, DECISION_SEED_BASE))
 
     from clutter_env import ACT_DIM, CRITIC_OBS_DIM, OBS_DIM
     from ppo_numpy import PPOAgent
@@ -411,7 +426,9 @@ def main():
     summary.update({
         'generated_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
         'mode': args.mode, 'curriculum': args.curriculum,
-        'seed_base': args.seed_base, 'max_steps': args.max_steps,
+        'seed_base': args.seed_base,
+        'seed_block': seed_block_name(args.seed_base),
+        'max_steps': args.max_steps,
         'ckpt_dir': args.ckpt_dir, 'expert_fallback': bool(
             args.mode == 'selector' and not args.no_expert_fallback),
         'episodes_detail': rows,

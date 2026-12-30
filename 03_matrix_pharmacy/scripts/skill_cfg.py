@@ -36,6 +36,30 @@ def default_workers(cpu_count=None):
     return int(max(2, min(MAX_WORKERS, n - CPU_HEADROOM_CORES)))
 
 
+# ---- v9: seed blocks must not overlap (selection != decision) -------------
+# v8 review: train_skills selection eval, eval_chained and the expert eval in
+# doc 21 all used seed base 950000, so the 2027-01-08 decision would be made
+# on the very seeds checkpoints were selected on (seed overfitting). Blocks:
+#   selection  950000..950999  train_skills per-round eval / checkpoint pick
+#   decision   970000..970999  2027-01-08 gate + eval_chained default
+# Training/collect seeds stay < 100000 (args.seed + round*10000). Any run
+# whose seed base falls in the selection block is NOT a decision measurement.
+SELECTION_SEED_BASE = 950000
+SELECTION_SEED_END = 950999
+DECISION_SEED_BASE = 970000
+DECISION_SEED_END = 970999
+
+
+def seed_block_name(seed_base):
+    """Label a seed base: 'selection' / 'decision' / 'other' (v9)."""
+    s = int(seed_base)
+    if SELECTION_SEED_BASE <= s <= SELECTION_SEED_END:
+        return 'selection'
+    if DECISION_SEED_BASE <= s <= DECISION_SEED_END:
+        return 'decision'
+    return 'other'
+
+
 # ---- v7: expert phase timeouts are the horizon yardstick ------------------
 # Mirror of the t_phase bounds in clutter_expert._ArmExpert.act (a synthetic
 # check parses those literals and asserts they still match this table, so the
@@ -613,16 +637,32 @@ FORCE_SOFT_N = 8.0        # expert hold band top; below: free
 FORCE_CROSS_PENALTY = 15.0  # one-time, first step peak crosses the 18 N line
 FORCE_TRANSIENT_STEPS = 2
 FORCE_TRANSIENT_FRAC = 0.25
+# v9 anti-gaming: the transient discount is a per-episode BUDGET, not a
+# per-streak entitlement. v8 reset the streak whenever force fell to
+# <=f_safe for one step, so over-2-steps / dip-1-step cycles harvested the
+# 0.25 discount forever. Now only the first FORCE_TRANSIENT_BUDGET
+# over-limit steps of the episode (per arm) may be discounted; after that
+# every over-limit step pays full price however the streak is shaped.
+FORCE_TRANSIENT_BUDGET = 2
+# v9: after the first 18 N crossing the marginal charge must not collapse
+# to zero (force caliber already dead -> no incentive to cap later peaks).
+# Each NEW record peak above the limit pays per-newton on the excess.
+FORCE_RECORD_PENALTY_PER_N = 0.3
 
 
-def force_penalty_v8(fmax, f_safe=10.0, limit=FORCE_LIMIT_N, streak=1):
+def force_penalty_v8(fmax, f_safe=10.0, limit=FORCE_LIMIT_N, streak=1,
+                     cum_over_steps=None):
     """Segmented per-step over-force penalty, 18 N as hard boundary.
 
     f<=8: 0 | 8-10: <=0.01 | 10-14: 0.05..0.35 | 14-18: 0.35..2.0 |
     >18: 2.0 + quadratic (45 N sustained ~20.8/step before streak factor).
     streak = consecutive steps above f_safe. Transient (streak<=2) over-limit
-    part discounted; sustained streak>3 escalates up to 3x. Monotone in fmax
-    for fixed streak. Crossing charge is separate (force_cross_penalty)."""
+    part discounted ONLY while cum_over_steps (cumulative over-limit steps
+    this episode, this arm, including this step) is within
+    FORCE_TRANSIENT_BUDGET; cum_over_steps=None keeps the v8 streak-only
+    behaviour for old callers/tests. Sustained streak>3 escalates up to 3x.
+    Monotone in fmax for fixed streak/cum. Crossing charge is separate
+    (force_cross_penalty)."""
     f = float(fmax); fs = max(float(f_safe), 1e-6); lim = float(limit)
     if f <= FORCE_SOFT_N:
         return 0.0
@@ -635,16 +675,30 @@ def force_penalty_v8(fmax, f_safe=10.0, limit=FORCE_LIMIT_N, streak=1):
         return float(0.35 + 1.65 * ((f - mid) / max(lim - mid, 1e-6)) ** 2)
     over = (f - lim) / lim
     base = 2.0 + 8.0 * over * over + 0.5 * over
-    if int(streak) <= FORCE_TRANSIENT_STEPS:
+    if int(streak) <= FORCE_TRANSIENT_STEPS and (
+            cum_over_steps is None
+            or int(cum_over_steps) <= FORCE_TRANSIENT_BUDGET):
         return float(2.0 + (base - 2.0) * FORCE_TRANSIENT_FRAC)
     esc = min(3.0, 1.0 + 0.2 * (int(streak) - 3)) if int(streak) > 3 else 1.0
     return float(base * esc)
 
 
 def force_cross_penalty(prev_peak, new_peak, limit=FORCE_LIMIT_N):
-    """One-time charge when the episode peak first crosses the 18 N line:
-    from then on force_success is impossible, reward must say so at once."""
-    return float(FORCE_CROSS_PENALTY) if float(prev_peak) <= limit < float(new_peak) else 0.0
+    """Charge when the episode peak crosses / extends beyond the 18 N line.
+
+    First crossing: FORCE_CROSS_PENALTY (aligns reward with whole-episode
+    force failure). v9: every later NEW record peak above the limit also
+    pays FORCE_RECORD_PENALTY_PER_N per newton of new excess, so the
+    marginal cost of pushing the peak higher never drops to zero after
+    the caliber is already dead. Non-record steps pay 0 here (the
+    per-step force_penalty_v8 still applies)."""
+    prev, new, lim = float(prev_peak), float(new_peak), float(limit)
+    if new <= lim or new <= prev:
+        return 0.0
+    charge = FORCE_RECORD_PENALTY_PER_N * (new - max(prev, lim))
+    if prev <= lim:
+        charge += FORCE_CROSS_PENALTY
+    return float(charge)
 
 
 # Per-skill reward table: completion (force caliber only) + potential shaping
@@ -706,3 +760,37 @@ PPO_MAX_CRUSH_RATE = 0.05
 def ppo_allowed(skill_success_rate, crush_rate):
     return bool(float(skill_success_rate) >= PPO_MIN_SKILL_RATE
                 and float(crush_rate) <= PPO_MAX_CRUSH_RATE)
+
+
+def ppo_gate_report(skill_success_rate, crush_rate):
+    """(allowed, message) for the PPO fine-tune gate (doc 22 / v9 wiring).
+
+    Training entry points must call this (or require_ppo_allowed) before
+    starting PPO; v8 shipped the predicate with no caller, so the doc
+    promise "PPO default off" was unenforced."""
+    sr, cr = float(skill_success_rate), float(crush_rate)
+    ok = ppo_allowed(sr, cr)
+    msg = ('ppo_allowed: skill_success=%.3f (need >= %.2f), crush=%.3f '
+           '(need <= %.2f) -> %s' % (sr, PPO_MIN_SKILL_RATE, cr,
+                                     PPO_MAX_CRUSH_RATE,
+                                     'ALLOWED' if ok else 'REFUSED'))
+    return ok, msg
+
+
+def require_ppo_allowed(skill_success_rate, crush_rate):
+    """Raise RuntimeError with the gate numbers when PPO must not start."""
+    ok, msg = ppo_gate_report(skill_success_rate, crush_rate)
+    if not ok:
+        raise RuntimeError(
+            msg + '; PPO is optional fine-tune only (doc 22). Improve the '
+            'BC/DAgger skill first, or pass the explicit override flag of '
+            'the training entry point if you really mean to bypass.')
+    return msg
+
+
+def checkpoint_key(eval_force_success, eval_placed_success=0.0, crush_rate=0.0):
+    """Best-checkpoint ranking key (v9): force caliber first (the 18 N
+    decision caliber), then placed caliber, then lower crush. Tuples
+    compare lexicographically; larger is better."""
+    return (float(eval_force_success), float(eval_placed_success),
+            -float(crush_rate))

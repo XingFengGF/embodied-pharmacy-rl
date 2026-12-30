@@ -33,11 +33,13 @@ PROJ = os.path.dirname(SCRIPTS)
 sys.path.insert(0, SCRIPTS)
 
 from ppo_numpy import PPOAgent  # noqa: E402
-from skill_cfg import (EXPERT_GATE, METRICS_FIELDS, SKILLS, SKILL_ORDER,  # noqa: E402
-                       allocate_workers, collect_stats, default_workers,
-                       dual_rates, expert_gate_ok, gate_by_scene,
-                       merge_peak, metrics_row, resolve_policy_prob,
-                       scene_breakdown_str, summarize_reset_trace)
+from skill_cfg import (DECISION_SEED_BASE, EXPERT_GATE, METRICS_FIELDS,  # noqa: E402
+                       SELECTION_SEED_BASE, SKILLS, SKILL_ORDER,
+                       allocate_workers, checkpoint_key, collect_stats,
+                       default_workers, dual_rates, expert_gate_ok,
+                       gate_by_scene, merge_peak, metrics_row,
+                       resolve_policy_prob, scene_breakdown_str,
+                       seed_block_name, summarize_reset_trace)
 try:  # simulator imports are lazy so dispatch/metrics logic stays
     from clutter_env import ACT_DIM, CRITIC_OBS_DIM, OBS_DIM  # noqa: E402
     from train_clutter_rl import fit_policy  # noqa: E402
@@ -309,6 +311,10 @@ def main():
     ap.add_argument('--rounds', type=int, default=4, help='BC + DAgger rounds per line')
     ap.add_argument('--episodes-per-round', type=int, default=48)
     ap.add_argument('--eval-episodes', type=int, default=20)
+    ap.add_argument('--eval-seed-base', type=int, default=SELECTION_SEED_BASE,
+                    help='selection-eval seed base (v9: default selection '
+                         'block 950000; the 2027-01-08 decision block is '
+                         '970000 and must stay untouched by selection)')
     ap.add_argument('--bc-epochs', type=int, default=80)
     ap.add_argument('--hidden', type=int, default=256)
     ap.add_argument('--seed', type=int, default=0)
@@ -334,6 +340,10 @@ def main():
     os.makedirs(out_dir, exist_ok=True)
     with open(os.path.join(out_dir, 'config.json'), 'w', encoding='utf-8') as f:
         json.dump({'args': vars(args), 'allocation': alloc,
+                   'seed_blocks': {'selection_eval': args.eval_seed_base,
+                                   'selection_block': seed_block_name(
+                                       args.eval_seed_base),
+                                   'decision_reserved': DECISION_SEED_BASE},
                    'skill_specs': {s: SKILLS[s] for s in skills}}, f,
                   ensure_ascii=False, indent=2, default=str)
     print('[run] out_dir=%s allocation=%s' % (out_dir, alloc), flush=True)
@@ -352,6 +362,7 @@ def main():
     mw = csv.writer(mf)
     mw.writerow(METRICS_FIELDS)  # v7: rows built via metrics_row(), never short
     blocked = set()
+    best_ckpt = {}  # v9: skill -> (checkpoint_key, round); ckpt_skill_<s>_best.npz
     try:
         for rnd in range(args.rounds):
             t0 = time.time()
@@ -418,14 +429,15 @@ def main():
                 # fixed-seed deterministic eval: send weights now, evaluate all lines together
                 for w in pools[s]:
                     w['conn'].send(('weights', agents[s].get_weights()))
-                eval_seeds = [950000 + i for i in range(args.eval_episodes)]
+                eval_seeds = [args.eval_seed_base + i for i in range(args.eval_episodes)]
                 eval_jobs[s] = (pools[s], eval_seeds)
             # v6: full line actually evaluated (expert chained whole task);
             # v5 skipped it and metrics.csv came back header-only
             eval_probs = {s: 1.0 for s in eval_jobs}
             if 'full' in skills and pools.get('full'):
                 eval_jobs['full'] = (pools['full'],
-                                     [950000 + i for i in range(args.eval_episodes)])
+                                     [args.eval_seed_base + i
+                                      for i in range(args.eval_episodes)])
                 eval_probs['full'] = 0.0
             evals = dispatch_many(eval_jobs, eval_probs, deterministic=True) if eval_jobs else {}
             if 'full' in evals:
@@ -506,6 +518,18 @@ def main():
                     gate_pass=(1 if gate_report['_pass'] else 0) if rnd == 0 else '',
                     eval_mode='policy'))
                 mf.flush()
+                # v9: retain best checkpoint by force caliber; the plain
+                # ckpt_skill_<s>.npz is overwritten every round and a late
+                # regression (v5 lift_carry) used to destroy the best.
+                _key = checkpoint_key(eval_sr,
+                                      eval_dual['placed_success_rate'], crush)
+                if s not in best_ckpt or _key > best_ckpt[s][0]:
+                    best_ckpt[s] = (_key, rnd)
+                    agents[s].save(os.path.join(
+                        out_dir, 'ckpt_skill_%s_best.npz' % s))
+                    print('[%s round %d] new best ckpt (force=%.3f '
+                          'placed=%.3f crush=%.3f) -> ckpt_skill_%s_best.npz'
+                          % (s, rnd, _key[0], _key[1], crush, s), flush=True)
                 print('[%s round %d] collect placed=%.2f force=%.2f '
                       'eval placed=%.2f force=%.2f (target %.2f) scenes=%s '
                       'peakF mean=%.1f p95=%.1f crush=%.2f' %
@@ -519,6 +543,9 @@ def main():
         mf.close()
         for s in skills:
             stop_line(pools[s])
+    print('[run] best checkpoints (force caliber): %s' % {
+        s: {'key': k, 'round': r} for s, (k, r) in best_ckpt.items()},
+        flush=True)
     print('[run] done ->', out_dir, flush=True)
 
 

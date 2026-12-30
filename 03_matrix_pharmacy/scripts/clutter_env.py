@@ -46,10 +46,30 @@ sys.path.insert(0, SCRIPTS)
 
 import motrixsim as mx
 import scene_discovery as SD
+# v9: safety-layer import failures must never be silent (v8 review #12:
+# except-Exception fallbacks could disable force control without a trace).
+# Every optional import records ok/error here; ClutterEnv refuses to start
+# with a requested safety layer whose implementation failed to import, and
+# the status is surfaced in step info as info['safety_status'].
+SAFETY_IMPORT_STATUS = {}
+
+
+def _record_import(name, exc=None):
+    SAFETY_IMPORT_STATUS[name] = ('ok' if exc is None
+                                  else 'FAILED: %r' % (exc,))
+    if exc is not None:
+        print('[clutter_env] WARNING: %s import failed: %r -- dependent '
+              'safety/reward layers are UNAVAILABLE, not silently off; '
+              'ClutterEnv will refuse requested-but-unavailable layers.'
+              % (name, exc), file=sys.stderr, flush=True)
+
+
 try:
     import perception_yolo as P
-except Exception:  # v6: pose-oracle / headless runs must not need PIL/YOLO deps
+    _record_import('perception_yolo')
+except Exception as _exc:  # v6: pose-oracle / headless runs must not need PIL/YOLO deps
     P = None
+    _record_import('perception_yolo', _exc)
 from g1_dual_arm_ik import DualArmIK, axis_angle, rot_err, rot_z
 from robot_env import quat_from_yaw, quat_xyzw_to_mat
 
@@ -67,7 +87,9 @@ try:
         R_NO_GRASP as _AC_R_NO_GRASP, FORCE_SHIELD as _AC_FORCE_SHIELD, \
         force_shield_action as _force_shield_action, over_force_penalty as _over_force_penalty, \
         rate_limit_action as _rate_limit_action, grasp_force_limits as _grasp_force_limits
-except Exception:  # pragma: no cover
+    _record_import('anti_collapse_cfg')
+except Exception as _exc:  # pragma: no cover
+    _record_import('anti_collapse_cfg', _exc)
     _AC_K_PHI, _AC_R_PLACE, _AC_R_NO_GRASP, _AC_FORCE_SHIELD = 5.0, 10.0, 0.03, True
     _force_shield_action = None
     _over_force_penalty = None
@@ -81,7 +103,9 @@ try:
         grasp_no_lift_penalty as _grasp_no_lift_penalty, \
         force_penalty_v8 as _force_penalty_v8, force_cross_penalty as _force_cross_penalty, \
         FORCE_LIMIT_N as _FORCE_LIMIT_N
-except Exception:  # pragma: no cover
+    _record_import('skill_cfg')
+except Exception as _exc:  # pragma: no cover
+    _record_import('skill_cfg', _exc)
     _HARD_CLAMP = False
     _hard_clamp_action = None
     _terminal_penalty = None
@@ -186,6 +210,29 @@ class ClutterEnv:
         # v5 hard clamp: measured-force command freeze / contact e-stop, default on
         # whenever the shield is on; independently switchable for ablation
         self.hard_clamp = bool(_HARD_CLAMP if hard_clamp is None else hard_clamp)
+        # v9: requested-but-unavailable safety layer = hard error, never a
+        # silent no-op. Escape hatch is explicit: force_shield=False /
+        # hard_clamp=False (ablation), which is then visible in config/logs.
+        self.safety_status = dict(SAFETY_IMPORT_STATUS)
+        self.safety_status['force_shield'] = (
+            'on' if self.force_shield and _force_shield_action is not None
+            else 'off(requested)' if not self.force_shield
+            else 'UNAVAILABLE(import failed)')
+        self.safety_status['hard_clamp'] = (
+            'on' if self.hard_clamp and _hard_clamp_action is not None
+            else 'off(requested)' if not self.hard_clamp
+            else 'UNAVAILABLE(import failed)')
+        _unavail = [k for k in ('force_shield', 'hard_clamp')
+                    if self.safety_status[k].startswith('UNAVAILABLE')]
+        if _unavail:
+            raise RuntimeError(
+                'safety layer(s) %s requested but implementation import '
+                'failed (%s); refusing to run with force control silently '
+                'disabled. Fix the import or explicitly pass '
+                'force_shield=False/hard_clamp=False for ablation.'
+                % (_unavail, SAFETY_IMPORT_STATUS))
+        print('[clutter_env] safety_status=%s' % (self.safety_status,),
+              flush=True)
         self.hard_clamp_triggers = {s: 0 for s in SIDES}
         self._clamp_step = [0, 0]
 
@@ -574,6 +621,7 @@ class ClutterEnv:
         self._clamp_step = [0, 0]
         self._held_steps = {s: 0 for s in SIDES}      # v5 grasp-no-lift ramp
         self._force_streak = {s: 0 for s in SIDES}    # v8 sustained over-force
+        self._force_cum_over = {s: 0 for s in SIDES}  # v9 transient budget use
         self._peak_force_ep = 0.0                     # v8 18N crossing charge
         self._lift_best_z = {n: 0.0 for n in self.active}  # v5 lift shaping (max progress)
         self.held_by = {'right': set(), 'left': set()}
@@ -1141,7 +1189,8 @@ class ClutterEnv:
                     'shield_triggers': dict(self.shield_triggers),
                     'shield_crush_triggers': dict(self.shield_crush_triggers),
                     'clamp_level': list(self._clamp_step),
-                    'hard_clamp_triggers': dict(self.hard_clamp_triggers)}
+                    'hard_clamp_triggers': dict(self.hard_clamp_triggers),
+                    'safety_status': dict(getattr(self, 'safety_status', {}))}
             self.info = info
             try:
                 self.data.reset(self.model)
@@ -1195,9 +1244,12 @@ class ClutterEnv:
             f_safe = self.F_safe[self.kind[fn] if fn else 'box']
             # v8: segmented penalty, 18 N hard boundary, transient vs sustained
             self._force_streak[s] = self._force_streak[s] + 1 if fmax > f_safe else 0
+            if fmax > _FORCE_LIMIT_N:
+                self._force_cum_over[s] += 1  # v9: budget never refills
             if _force_penalty_v8 is not None:
                 r -= _force_penalty_v8(fmax, f_safe, limit=_FORCE_LIMIT_N,
-                                       streak=max(1, self._force_streak[s]))
+                                       streak=max(1, self._force_streak[s]),
+                                       cum_over_steps=self._force_cum_over[s])
                 r -= _force_cross_penalty(self._peak_force_ep, fmax, limit=_FORCE_LIMIT_N)
             elif fmax > f_safe:
                 r -= (_over_force_penalty(fmax, f_safe) if _over_force_penalty is not None

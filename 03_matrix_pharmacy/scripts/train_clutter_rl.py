@@ -34,6 +34,7 @@ PROJ = os.path.dirname(SCRIPTS)
 sys.path.insert(0, SCRIPTS)
 
 from clutter_env import ClutterEnv, ACT_DIM, OBS_DIM, CRITIC_OBS_DIM
+from skill_cfg import ppo_gate_report  # v9: PPO fine-tune gate (doc 22)
 from clutter_expert import ClutterExpert
 from ppo_numpy import PPOAgent
 from anti_collapse_cfg import (BC_WEIGHTS, DAGGER_EPISODES, DAGGER_EVAL_EPISODES, DAGGER_ITERS,
@@ -974,6 +975,10 @@ def main():
                     help='PPO KL penalty weight toward the BC/DAgger reference policy (0 disables)')
     ap.add_argument('--ppo-min-grasp', type=float, default=PPO_MIN_GRASP_RATE,
                     help='skip PPO when BC/DAgger closed-loop grasp rate is below this (0 disables)')
+    ap.add_argument('--allow-ppo-ungated', action='store_true',
+                    help='v9: explicitly bypass the ppo_allowed gate '
+                         '(skill success>=0.50 and crush<=0.05, doc 22); '
+                         'bypass is logged, default is gated')
     ap.add_argument('--hidden', type=int, default=TRAIN_HIDDEN,
                     help='round 3: 256 (eval of new checkpoints needs --hidden 256)')
     ap.add_argument('--lr', type=float, default=PPO_LR,
@@ -1206,6 +1211,40 @@ def main():
         if best_st is not None and args.dagger_eval_episodes > 0:
             _write_metrics('eval_bc', 0, best_st, time.time() - t_start,
                            action_std=float(np.mean(np.exp(agent.log_std))))
+
+    # ---------------- PPO gate (v9, doc 22) ----------------
+    # PPO is optional fine-tune only: it may start only when the BC/DAgger
+    # policy already works (success>=0.50, crush<=0.05 on closed-loop eval).
+    # v8 shipped ppo_allowed() with no caller; this is the caller. No eval
+    # stats (pure-RL / dagger-eval off) = no evidence = refused, unless the
+    # explicit --allow-ppo-ungated override is given (and logged).
+    _gate_stats = best_st if 'best_st' in locals() else None
+    if _gate_stats:
+        _sr = float(np.mean([bool(s.get('success')) for s in _gate_stats]))
+        _cr = float(np.mean([s.get('fail') == 'crush' for s in _gate_stats]))
+        _ok, _msg = ppo_gate_report(_sr, _cr)
+    else:
+        _ok, _msg = False, ('ppo_allowed: no closed-loop eval stats '
+                            '(pure-RL or --dagger-eval-episodes 0); '
+                            'no evidence the policy works -> REFUSED')
+    print('[ppo-gate] %s' % _msg, flush=True)
+    if not _ok and not args.allow_ppo_ungated:
+        print('[ppo] REFUSED by ppo_allowed gate (doc 22); BC/DAgger '
+              'checkpoints kept. Pass --allow-ppo-ungated to override '
+              'explicitly.', flush=True)
+        agent.save(os.path.join(out_dir, 'ckpt_ppo_latest.npz'))
+        mf.close(); live.close(); stop_workers(pool)
+        if gpu_worker is not None:
+            try:
+                gpu_worker.kill()
+            except Exception:
+                pass
+        env.close()
+        print('[run] done (PPO refused by gate) -> %s' % out_dir, flush=True)
+        return
+    if not _ok:
+        print('[ppo-gate] WARNING: gate bypassed via --allow-ppo-ungated',
+              flush=True)
 
     # ---------------- PPO ----------------
     # T-06: anchor PPO to the BC/DAgger policy with a KL penalty; pure-RL from scratch has no anchor
