@@ -97,10 +97,17 @@ def run_entry(
     missing = [name for name, ok in layout.items() if not ok]
     logger.info("提交结构检查: %s", json.dumps(layout, ensure_ascii=False))
     if args.dry_run:
+        # v9: dry-run must FAIL on missing parts. v8 only warned and
+        # returned 0, so packaging self-tests passed a fake-complete
+        # submission (no scene.xml / empty weights) -- exactly the
+        # failure dry-run exists to catch.
         if missing:
-            logger.warning("dry-run: 以下条目缺失（资产发布/打包前补齐）: %s", missing)
-        else:
-            logger.info("dry-run: 提交结构完整")
+            logger.error("dry-run: 提交结构不完整，缺失: %s", missing)
+            return 2
+        if not scene_xml.is_file() or scene_xml.stat().st_size == 0:
+            logger.error("dry-run: 场景文件不存在或为空: %s", scene_xml)
+            return 2
+        logger.info("dry-run: 提交结构完整")
         return 0
     if missing:
         logger.error("提交结构不完整，缺失: %s", missing)

@@ -104,17 +104,39 @@ class MotrixSimAdapter(SimAdapter):
         return None
 
 
+def _has_real_file(directory: Path) -> bool:
+    """True if directory holds a non-empty file that is not a placeholder
+    (.gitkeep / README.md). v9: an empty weights dir with only .gitkeep
+    used to pass layout validation (fake completeness)."""
+    if not directory.is_dir():
+        return False
+    for f in directory.rglob("*"):
+        if f.is_file() and f.name not in (".gitkeep", "README.md") \
+                and f.stat().st_size > 0:
+            return True
+    return False
+
+
 def validate_submission_layout(root: Path) -> Dict[str, bool]:
-    """检查提交目录结构是否齐全（不导入仿真器，可在任意环境运行）。"""
+    """检查提交目录结构是否齐全（不导入仿真器，可在任意环境运行）。
+
+    v9: existence is not enough -- scene.xml must be non-empty, weights
+    must contain a real non-empty file, and a robot description directory
+    (official name confirmed 2027-01-01) must contain real files."""
+    scene = root / "scene_mjcf" / "scene.xml"
+    robot_dirs = ("galbot_one_golf_description", "gr3_description",
+                  "robot_description")
     checks = {
         "run_control.py": (root / "run_control.py").is_file(),
         "run_model.py": (root / "run_model.py").is_file(),
-        "scene_mjcf/scene.xml": (root / "scene_mjcf" / "scene.xml").is_file(),
+        "scene_mjcf/scene.xml": scene.is_file() and scene.stat().st_size > 0,
         "src/": (root / "src").is_dir(),
         "model/MODEL.md": (root / "model" / "MODEL.md").is_file(),
-        "model/weights/": (root / "model" / "weights").is_dir(),
+        "model/weights/ (real file)": _has_real_file(root / "model" / "weights"),
         "model/train/": (root / "model" / "train").is_dir(),
         "model/records/": (root / "model" / "records").is_dir(),
+        "robot_description/ (real files)": any(
+            _has_real_file(root / d) for d in robot_dirs),
         "README.md": (root / "README.md").is_file(),
         "requirements.txt": (root / "requirements.txt").is_file(),
     }

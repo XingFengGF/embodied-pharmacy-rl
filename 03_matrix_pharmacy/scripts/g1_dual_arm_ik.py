@@ -29,9 +29,24 @@ ARM_JOINTS = {s: ['%s_arm_joint%d' % (s, i) for i in range(1, 8)] for s in ('lef
 TCP_OFFSET = 0.14
 
 
+def _import_mujoco():
+    """v9: mujoco is a TRAINING-side-only dependency (lazy import, not in
+    competition_submission/requirements.txt). Fail with an actionable
+    message instead of a bare ModuleNotFoundError deep in IK init."""
+    try:
+        import mujoco
+    except ImportError as exc:
+        raise RuntimeError(
+            'g1_dual_arm_ik needs the mujoco package (training side only; '
+            'not declared in competition_submission/requirements.txt). '
+            'Install it in the sim venv, or keep IK out of the submission '
+            'package. Original error: %r' % (exc,)) from exc
+    return mujoco
+
+
 def load_mujoco_compat(xml_path):
     """MuJoCo cannot parse motrixsim-only <lidar>/<raycastcamera>; strip them in a temp copy."""
-    import mujoco
+    mujoco = _import_mujoco()
     tree = ET.parse(xml_path)
     root = tree.getroot()
     sens = root.find('sensor')
@@ -92,7 +107,7 @@ class DualArmIK:
 
     def __init__(self, xml_path: str = XML, base_pose=(1.21, 1.78, math.pi / 2.0),
                  flip: dict | None = None):
-        import mujoco
+        mujoco = _import_mujoco()
         self.mujoco = mujoco
         # flip[side] = True rolls the gripper 180 deg about its approach axis (knuckles up instead of down)
         self.flip = {'left': False, 'right': False}
