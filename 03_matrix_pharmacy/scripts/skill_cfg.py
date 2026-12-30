@@ -36,12 +36,82 @@ def default_workers(cpu_count=None):
     return int(max(2, min(MAX_WORKERS, n - CPU_HEADROOM_CORES)))
 
 
-# name -> spec. max_steps: short episodes are the point (dense signal, more episodes).
+# ---- v7: expert phase timeouts are the horizon yardstick ------------------
+# Mirror of the t_phase bounds in clutter_expert._ArmExpert.act (a synthetic
+# check parses those literals and asserts they still match this table, so the
+# two cannot drift silently). A skill horizon shorter than the timeout sum of
+# the expert phases on its success path truncates slow-but-valid demos and
+# turns them into false collect failures: v6 grasp 350 < close alone (380),
+# lift_carry 300 < lift+air+reorient+carry (80+140+160+180=560).
+EXPERT_PHASE_TIMEOUTS = {
+    'select': 160, 'pregrasp': 140, 'descend': 140, 'close': 380,
+    'lift': 80, 'air': 140, 'reorient': 160, 'carry': 180,
+    'lower': 45, 'retreat': 60, 'hold': 15,
+}
+# Success path per skill (select excluded for grasp: at the observe pose the
+# pick is immediate or it is a perception/rescan failure, not grasp skill;
+# rescan cycles and grasp retries are recovery, not the clean path).
+SKILL_PHASE_PATHS = {
+    'grasp': ('pregrasp', 'descend', 'close'),
+    'lift_carry': ('lift', 'air', 'reorient', 'carry'),
+}
+# Selector confirm window (5) + handover jitter (<=3) + slack: a success that
+# lands exactly on the timeout sum must still be confirmable in-chain.
+SKILL_HORIZON_MARGIN = 20
+
+
+def skill_horizon(skill):
+    """max_steps for a skill = expert phase-timeout sum + handover margin."""
+    return int(sum(EXPERT_PHASE_TIMEOUTS[p] for p in SKILL_PHASE_PATHS[skill])
+               + SKILL_HORIZON_MARGIN)
+
+
+# Pre-roll (expert drives to the skill start phase) gets its OWN step budget,
+# independent of the skill horizon: v6 ran it inside env.max_steps=300, so a
+# place pre-roll (select..reorient clean-path sum 1200) was truncated by the
+# very horizon it was supposed to precede. One clean pass, no retries.
+PREROLL_PHASE_PATH = ('select', 'pregrasp', 'descend', 'close',
+                      'lift', 'air', 'reorient')
+PREROLL_MAX_STEPS = int(sum(EXPERT_PHASE_TIMEOUTS[p] for p in PREROLL_PHASE_PATH))
+
+# ---- v7: lift_carry success = arrival in the carry distribution ----------
+# v6 success was ever_lifted (+5 cm over z0): the skill ended just above the
+# bin, while place training starts in the carry phase (post-reorient, en
+# route to / above the pad) -- chained, place saw a start distribution it was
+# never trained on. Success now requires the held box near ITS arm's assigned
+# pad at carry height, a state place demos pass through on every carry.
+#   dist: pad radius is 0.045 m; expert carry ends with TCP within 0.014 m of
+#         place_high (object centre ~over the pad), so 0.05 m is reachable
+#         with margin yet still "above the pad", not merely "left the bin".
+#   clearance: object-centre height above its resting centre on the pad
+#         (slot_z + half_h). Expert place_high clearance is 0.085 m; the band
+#         [0.035, 0.13] excludes dragging/placed-height pass-bys and the air
+#         point (~0.18 m clearance), which place demos never visit over a pad.
+CARRY_READY_MAX_DIST_XY_M = 0.05
+CARRY_READY_MIN_CLEARANCE_M = 0.035
+CARRY_READY_MAX_CLEARANCE_M = 0.13
+
+
+def carry_ready(dist_xy_m, clearance_m):
+    """Pure carry-distribution arrival test (see constants above)."""
+    try:
+        d, c = float(dist_xy_m), float(clearance_m)
+    except (TypeError, ValueError):
+        return False
+    if not (np.isfinite(d) and np.isfinite(c)):
+        return False
+    return bool(d <= CARRY_READY_MAX_DIST_XY_M
+                and CARRY_READY_MIN_CLEARANCE_M <= c
+                <= CARRY_READY_MAX_CLEARANCE_M)
+
+
+# name -> spec. max_steps: short episodes are the point (dense signal, more episodes),
+# but never shorter than the expert phase-timeout sum on the success path.
 # start_noise: extra randomization of the start state beyond the previous skill's
 # end-state spread (interface alignment). target: acceptance success rate.
 SKILLS = {
     'grasp': {
-        'max_steps': 350, 'curriculum': 0, 'target': 0.95,
+        'max_steps': skill_horizon('grasp'), 'curriculum': 0, 'target': 0.95,
         'start': 'random_pose', 'yaw_range': 0.30, 'tilt_range': 0.10,
         'start_noise': {'yaw': 0.10, 'pos_m': 0.01},
         'success': 'grasped_and_force_ok',
@@ -56,11 +126,11 @@ SKILLS = {
         'desc': 'inverted/side/tilted box -> upright, front facing -Y',
     },
     'lift_carry': {
-        'max_steps': 300, 'curriculum': 1, 'target': 0.95,
+        'max_steps': skill_horizon('lift_carry'), 'curriculum': 1, 'target': 0.95,
         'start': 'expert_preroll:lift', 'yaw_range': 0.20, 'tilt_range': 0.05,
         'start_noise': {'yaw': 0.06, 'pos_m': 0.008},
-        'success': 'lifted_no_drop',
-        'desc': 'starts grasped, lift + transport without dropping',
+        'success': 'carry_ready_no_drop',
+        'desc': 'starts grasped, lift + reorient + carry to above own pad',
     },
     'place': {
         'max_steps': 300, 'curriculum': 1, 'target': 0.95,
@@ -196,23 +266,103 @@ def hard_clamp_action(action, forces, grip_q, f_safe, f_crush, gripper_cmd_max=1
 
 
 # ---- skill success criteria (pure, on an env-state dict) -----------------
-def skill_success(skill, state):
-    """state keys: grasped, lifted, oriented, placed, all_placed, dropped,
-    peak_force, f_crush, held, up_z, cos_front. Missing keys count as False/0."""
-    if state.get('peak_force', 0.0) > state.get('f_crush', float('inf')):
-        return False
+# v7 dual caliber. The 2027-01-08 switch line counts ANY episode whose peak
+# force exceeds 18 N as failed, whole-episode. v6 skill_success only compared
+# peak against f_crush (box 18 N but bottle 30 N, and scaled by the robot
+# profile's force_scale), and eval_clutter scored placed-only, so a 25 N
+# "success" passed both. Every evaluator now reports BOTH:
+#   placed_success  task predicate only (did the box end up placed/held/...)
+#   force_success   placed_success AND peak_force <= FORCE_LIMIT_N
+#                   (and <= f_crush when the scene declares a stricter one)
+# skill_success keeps its old name/role (selector transitions, BC data gate)
+# and is the force caliber. Exactly 18.0 N passes; > 18.0 fails.
+FORCE_LIMIT_N = 18.0
+
+
+def force_ok(state, limit=FORCE_LIMIT_N):
+    peak = float(state.get('peak_force', 0.0) or 0.0)
+    cap = min(float(limit), float(state.get('f_crush', float('inf'))))
+    return peak <= cap
+
+
+def skill_placed_success(skill, state):
+    """Task predicate only, force ignored. state keys: grasped, lifted,
+    placed, all_placed, dropped, held, up_z, cos_front, and for
+    lift_carry either carry_ready or (carry_dist_xy, carry_clearance_m)
+    -- a legacy {'lifted': True} state no longer passes lift_carry:
+    +5 cm over the bin is not the carry distribution."""
     if skill == 'grasp':
         return bool(state.get('grasped')) and bool(state.get('held'))
     if skill == 'orient':
         return bool(state.get('held')) and float(state.get('up_z', 0.0)) > 0.97 \
             and float(state.get('cos_front', 0.0)) > 0.94
     if skill == 'lift_carry':
-        return bool(state.get('lifted')) and not state.get('dropped')
+        if not state.get('held') or state.get('dropped'):
+            return False
+        if 'carry_ready' in state:
+            return bool(state.get('carry_ready'))
+        return carry_ready(state.get('carry_dist_xy'),
+                           state.get('carry_clearance_m'))
     if skill == 'place':
         return bool(state.get('placed'))
     if skill == 'full':
         return bool(state.get('all_placed'))
     raise ValueError('unknown skill %r' % (skill,))
+
+
+def skill_success(skill, state):
+    """Force caliber: placed predicate AND peak force within the 18 N line."""
+    return skill_placed_success(skill, state) and force_ok(state)
+
+
+def dual_success(skill, state):
+    placed = skill_placed_success(skill, state)
+    ok = force_ok(state)
+    return {'placed_success': bool(placed),
+            'force_success': bool(placed and ok),
+            'force_ok': bool(ok),
+            'peak_force': float(state.get('peak_force', 0.0) or 0.0),
+            'force_limit_n': FORCE_LIMIT_N}
+
+
+def dual_rates(stats):
+    """Aggregate per-episode stat dicts into both calibers.
+
+    Each stat needs peak_force and either placed_success/force_success or a
+    legacy 'success' (treated as placed; force caliber then derived from
+    peak_force). Returns rates plus the placed-but-over-force count, which
+    is exactly the gap the two calibers exist to expose."""
+    stats = list(stats)
+    n = len(stats)
+    if not n:
+        return {'episodes': 0, 'placed_success_rate': 0.0,
+                'force_success_rate': 0.0, 'placed_but_force_fail': 0,
+                'force_over_limit_rate': 0.0}
+    placed = force = over = 0
+    for st in stats:
+        p = bool(st.get('placed_success', st.get('success', False)))
+        peak = float(st.get('force_peak_force',
+                            st.get('peak_force', 0.0)) or 0.0)
+        f = bool(st['force_success']) if 'force_success' in st \
+            else bool(p and peak <= FORCE_LIMIT_N)
+        placed += p
+        force += f
+        over += peak > FORCE_LIMIT_N
+    return {'episodes': n,
+            'placed_success_rate': round(placed / n, 4),
+            'force_success_rate': round(force / n, 4),
+            'placed_but_force_fail': int(placed - force),
+            'force_over_limit_rate': round(over / n, 4)}
+
+
+def peak_step_hist(stats):
+    """Frame distribution of the force peak (reset spike vs contact spike)."""
+    steps = [int(st.get('peak_step', -1)) for st in stats]
+    return {'0-2': int(sum(1 for x in steps if 0 <= x <= 2)),
+            '3-10': int(sum(1 for x in steps if 3 <= x <= 10)),
+            '11-50': int(sum(1 for x in steps if 11 <= x <= 50)),
+            '>50': int(sum(1 for x in steps if x > 50)),
+            'unknown': int(sum(1 for x in steps if x < 0))}
 
 
 def chained_success_estimate(per_skill_rates):
@@ -253,3 +403,195 @@ def expert_candidate_ok(up_z, psi_rad, front_conf, geom_conf=0.0,
 
 def gate_pass(collect_success, gate=EXPERT_GATE):
     return float(collect_success) >= float(gate)
+
+
+# ---- v7: tilted-box grasp height, continuous in up_z ---------------------
+# Upright estimate z = top_z - half_h + z_off trusts the perceived top face
+# (robust to centre-z bias) but assumes extent_z == half_h. Tilted, the true
+# extent |R|*half exceeds half_h, so the upright formula pinches above centre
+# (up_z=0.88 tilted about the long axis: ~2 cm high, near the top edge).
+# v6 switched to centre height only below up_z=0.80, leaving the whole
+# 0.80..1.0 band on the upright formula with a step at 0.80. Blend the two
+# estimators with a smoothstep in up_z: full top-trust at/above the orient
+# upright threshold 0.97, full centre-trust at/below the abnormal threshold
+# 0.80, continuous (value and slope) in between.
+GRASP_Z_CENTER_UP_Z = 0.80
+GRASP_Z_UPRIGHT_UP_Z = 0.97
+
+
+def grasp_z(center_z, top_z, half_h, z_off, up_z):
+    """TCP grasp height for a box at centre height center_z (see above)."""
+    z_center = float(center_z) + float(z_off)
+    if top_z is None:
+        return z_center
+    z_upright = float(top_z) - float(half_h) + float(z_off)
+    t = (float(up_z) - GRASP_Z_CENTER_UP_Z) / \
+        (GRASP_Z_UPRIGHT_UP_Z - GRASP_Z_CENTER_UP_Z)
+    t = min(1.0, max(0.0, t))
+    w = t * t * (3.0 - 2.0 * t)          # smoothstep
+    return float(w * z_upright + (1.0 - w) * z_center)
+
+
+# ---- v7: collect accounting with pre-roll failures separated --------------
+def collect_stats(stats):
+    """Success accounting for skill episodes.
+
+    A pre-roll failure means the expert never reached the skill start phase:
+    the episode is not a skill demo and not a skill failure. It must not
+    enter BC (train_skills already filtered that) and must not dilute the
+    collect_success denominator (v6 did, so a broken pre-roll read as a bad
+    skill and could BLOCK a line for the wrong reason). It is reported on
+    its own as preroll_fail_rate, which the expert gate checks separately.
+    collect_success is 0.0 when no usable episode exists (gate then fails).
+    """
+    stats = list(stats)
+    usable = [st for st in stats if st.get('preroll_ok', True)]
+    return {
+        'episodes': len(stats),
+        'usable': len(usable),
+        'preroll_fail_rate': (float(np.mean(
+            [not st.get('preroll_ok', True) for st in stats])) if stats else 0.0),
+        'collect_success': (float(np.mean(
+            [bool(st['force_success']) if 'force_success' in st else
+             bool(st.get('success')) and float(
+                 st.get('force_peak_force', st.get('peak_force', 0.0))
+                 or 0.0) <= FORCE_LIMIT_N for st in usable]))
+            if usable else 0.0),
+    }
+
+
+def expert_gate_ok(stats, gate=EXPERT_GATE):
+    """Round-0 gate: usable-demo success AND pre-roll reliability both pass.
+    Excluding pre-roll failures from the denominator must not let a line
+    whose expert usually cannot even reach the start phase train on the
+    biased survivors."""
+    cs = collect_stats(stats)
+    return bool(cs['usable'] > 0
+                and gate_pass(cs['collect_success'], gate)
+                and cs['preroll_fail_rate'] <= 1.0 - float(gate) + 1e-9)
+
+
+# ---- v7: force-spike attribution over reset + skill -----------------------
+def summarize_reset_trace(trace):
+    """Peak of the pre-handover force trace [(phase, force), ...].
+
+    Step numbering: skill steps are 0,1,2,...; reset/pre-roll samples are
+    negative, counting back from handover (last reset sample = -1), and each
+    sample carries a phase tag ('env_reset_hold', 'randomize_hold',
+    'preroll', 'jitter', 'restore_hold'). A peak at a negative step is a
+    reset penetration / teleport / pre-roll spike, not grasp contact --
+    v6 only sampled skill steps, so those spikes were invisible in the
+    peak_step histogram (or surfaced unexplained at step 0)."""
+    trace = list(trace)
+    if not trace:
+        return {'peak_force': 0.0, 'peak_step': None, 'peak_phase': None,
+                'first_forces': []}
+    idx = int(np.argmax([float(f) for _ph, f in trace]))
+    return {
+        'peak_force': float(trace[idx][1]),
+        'peak_step': int(idx - len(trace)),   # last reset sample = -1
+        'peak_phase': str(trace[idx][0]),
+        'first_forces': [round(float(f), 2) for _ph, f in trace[:10]],
+    }
+
+
+def merge_peak(reset_summary, skill_peak_force, skill_peak_step):
+    """Overall episode peak from reset trace + skill steps (see above for the
+    signed step convention; skill peak_step is -1 when no skill step ran)."""
+    r_peak = float(reset_summary.get('peak_force', 0.0))
+    if r_peak > float(skill_peak_force):
+        return {'peak_force': r_peak,
+                'peak_step': reset_summary.get('peak_step'),
+                'peak_phase': reset_summary.get('peak_phase')}
+    return {'peak_force': float(skill_peak_force),
+            'peak_step': int(skill_peak_step), 'peak_phase': 'skill'}
+
+# ---- v7: per-scene-type gate ---------------------------------------------
+# v6 diagnose already split orient into inverted/side/tilted, but the
+# train_skills round-0 gate judged the pooled average: orient could pass at
+# 0.90 with side=0.70 hidden by inverted=1.00, and BC then trained on the
+# poisoned slice. The gate is now per scene type, judged on the force
+# caliber, and a scene type with zero episodes fails (unverified != passed).
+def expected_scenes(skill):
+    spec = SKILLS[skill]
+    return tuple(spec['abnormal']) if spec.get('abnormal') else ('normal',)
+
+
+def gate_by_scene(stats, skill, gate=EXPERT_GATE):
+    """stats: per-episode dicts with scene_type + dual fields.
+    Returns {scene: {episodes, placed/force rates, pass}} plus '_pass'."""
+    out = {}
+    all_pass = True
+    for scene in expected_scenes(skill):
+        cell = [st for st in stats if st.get('scene_type', 'normal') == scene]
+        usable = [st for st in cell if st.get('preroll_ok', True)]
+        rates = dual_rates(usable)
+        preroll_fail = (1.0 - len(usable) / len(cell)) if cell else 1.0
+        ok = bool(usable) and rates['force_success_rate'] >= float(gate) \
+            and preroll_fail <= 1.0 - float(gate) + 1e-9
+        out[scene] = dict(rates, episodes=len(cell), usable=len(usable),
+                          preroll_fail_rate=round(preroll_fail, 4), pass_=ok)
+        all_pass = all_pass and ok
+    # unexpected scene labels are reported, never silently pooled away
+    for scene in sorted({st.get('scene_type', 'normal') for st in stats}
+                        - set(expected_scenes(skill))):
+        out[scene] = dict(dual_rates(
+            [st for st in stats if st.get('scene_type', 'normal') == scene]),
+            pass_=False)
+        all_pass = False
+    out['_pass'] = bool(all_pass)
+    out['_gate'] = float(gate)
+    return out
+
+
+def scene_breakdown_str(gate_report):
+    """Compact 'inverted:0.92/16;side:...' cell for metrics.csv (force rate)."""
+    parts = []
+    for scene, cell in gate_report.items():
+        if scene.startswith('_'):
+            continue
+        parts.append('%s:%.3f/%d' % (scene, cell['force_success_rate'],
+                                     cell['episodes']))
+    return ';'.join(parts)
+
+
+def resolve_policy_prob(policy_prob, skill=None):
+    """policy_prob may be a scalar or {skill: prob}. v6 dispatch() indexed a
+    dict with an undefined name and crashed; resolve explicitly instead."""
+    if isinstance(policy_prob, dict):
+        if skill is not None:
+            if skill not in policy_prob:
+                raise KeyError('policy_prob has no entry for skill %r (keys: %s)'
+                               % (skill, sorted(policy_prob)))
+            return float(policy_prob[skill])
+        if len(policy_prob) == 1:
+            return float(next(iter(policy_prob.values())))
+        raise ValueError('policy_prob is a dict %s but no skill was given; '
+                         'pass skill= or a scalar' % sorted(policy_prob))
+    return float(policy_prob)
+
+
+# ---- v7: metrics.csv schema ----------------------------------------------
+# v6 header had 13 columns but the passing-line row wrote 10, shifting every
+# later column for any CSV reader. Rows are now built from dicts against
+# this field list, so a row can never be short. First 13 keep v6 order;
+# collect_success/eval_success are the FORCE caliber (gate caliber), the
+# placed caliber sits beside them. eval_mode distinguishes expert_chained
+# (train_skills full line) from selector_chained (eval_chained.py) -- the
+# two must never be compared as if they were the same measurement.
+METRICS_FIELDS = [
+    'skill', 'round', 'episodes', 'collect_success', 'eval_success',
+    'eval_peak_force_mean', 'eval_peak_force_p95', 'crush_rate',
+    'policy_prob', 'time_s', 'gate_pass', 'preroll_fail_rate',
+    'peak_step_median',
+    'collect_placed_success', 'eval_placed_success',
+    'collect_force_success', 'eval_force_success',
+    'eval_mode', 'scene_breakdown', 'placed_count_mean',
+]
+
+
+def metrics_row(**kw):
+    unknown = set(kw) - set(METRICS_FIELDS)
+    if unknown:
+        raise KeyError('unknown metrics field(s): %s' % sorted(unknown))
+    return [kw.get(f, '') for f in METRICS_FIELDS]

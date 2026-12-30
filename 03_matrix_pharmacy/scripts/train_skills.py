@@ -32,11 +32,18 @@ SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 PROJ = os.path.dirname(SCRIPTS)
 sys.path.insert(0, SCRIPTS)
 
-from clutter_env import ACT_DIM, CRITIC_OBS_DIM, OBS_DIM  # noqa: E402
 from ppo_numpy import PPOAgent  # noqa: E402
-from skill_cfg import (EXPERT_GATE, SKILLS, SKILL_ORDER, allocate_workers,  # noqa: E402
-                       default_workers, gate_pass)
-from train_clutter_rl import fit_policy  # noqa: E402
+from skill_cfg import (EXPERT_GATE, METRICS_FIELDS, SKILLS, SKILL_ORDER,  # noqa: E402
+                       allocate_workers, collect_stats, default_workers,
+                       dual_rates, expert_gate_ok, gate_by_scene,
+                       merge_peak, metrics_row, resolve_policy_prob,
+                       scene_breakdown_str, summarize_reset_trace)
+try:  # simulator imports are lazy so dispatch/metrics logic stays
+    from clutter_env import ACT_DIM, CRITIC_OBS_DIM, OBS_DIM  # noqa: E402
+    from train_clutter_rl import fit_policy  # noqa: E402
+except Exception:  # no motrixsim (synthetic checks): main() will refuse
+    ACT_DIM = CRITIC_OBS_DIM = OBS_DIM = None
+    fit_policy = None
 
 GAMMA = 0.99
 
@@ -47,6 +54,41 @@ _PREROLL_SKILLS = ('lift_carry', 'place')
 
 def _skill_episode(skill_env, expert, agent, seed, policy_prob, rng, deterministic=False):
     obs, info = skill_env.reset(seed=seed)
+    if not info.get('preroll_ok', True):
+        # v7: pre-roll failure = expert never reached the skill start. The
+        # episode does not run (SkillEnv leaves it done), enters no BC data,
+        # and is excluded from the collect_success denominator; it is
+        # counted only in preroll_fail_rate (skill_cfg.collect_stats).
+        reset_summ = {'peak_force': float(info.get('reset_peak_force', 0.0)),
+                      'peak_step': info.get('reset_peak_step'),
+                      'peak_phase': info.get('reset_peak_phase')}
+        peak = merge_peak(reset_summ, 0.0, -1)
+        return {'obs': np.zeros((0,) + np.asarray(obs).shape),
+                'cobs': np.zeros((0,) + np.asarray(skill_env.critic_obs).shape),
+                'act': np.zeros((0, 14)), 'ret': np.zeros((0,)),
+                'stat': {'seed': seed, 'success': False,
+                         'placed_success': False, 'force_success': False,
+                         'scene_type': info.get(
+                             'scene_type',
+                             getattr(skill_env, 'scene_type', 'normal')),
+                         'placed_count': int(info.get('placed_count', 0)),
+                         'active_count': int(info.get('active_count', 0)),
+                         'steps': 0,
+                         'fail': 'preroll_failed',
+                         'peak_force': round(peak['peak_force'], 2),
+                         'force_peak_force': round(
+                             float(getattr(skill_env, 'reset_force_peak',
+                                           0.0)), 2),
+                         'preroll_peak_force': round(
+                             float(info.get('preroll_peak_force', 0.0)), 2),
+                         'skill_peak_force': 0.0,
+                         'reset_peak_force': round(reset_summ['peak_force'], 2),
+                         'preroll_ok': False,
+                         'peak_step': peak['peak_step'],
+                         'peak_phase': peak['peak_phase'],
+                         'first_forces': list(info.get('first_forces_reset', [])),
+                         'expert_phases': dict(skill_env.expert.phases),
+                         'return': 0.0}}
     # v6 ROOT CAUSE: expert must be skill_env.expert (the instance that ran
     # pre-roll) and must NOT be reset for pre-roll skills. v5 created a second
     # expert and reset() it to 'select' while the arm was holding the box;
@@ -80,7 +122,16 @@ def _skill_episode(skill_env, expert, agent, seed, policy_prob, rng, determinist
             first_forces.append(round(f_now, 2))
         if f_now > peak:
             peak, peak_step = f_now, len(ep_rew) - 1
-    ok = bool(info.get('skill_success'))
+    ok = bool(info.get('skill_success'))          # force caliber (18 N)
+    placed_ok = bool(info.get('placed_success', ok))
+    # v7: overall peak covers reset/pre-roll (negative peak_step + phase tag)
+    # as well as skill steps; first_forces starts at reset, not skill step 0.
+    # force_peak excludes the expert pre-roll spike (reported apart) and is
+    # what dual_rates' over-limit count judges.
+    reset_summ = summarize_reset_trace(getattr(skill_env, '_reset_trace', []))
+    peak_all = merge_peak(reset_summ, peak, peak_step)
+    force_peak = max(peak, float(getattr(skill_env, 'reset_force_peak', 0.0)))
+    first_forces = (reset_summ['first_forces'] + first_forces)[:10]
     if ok:
         g, rs = 0.0, []
         for r in reversed(ep_rew):
@@ -91,10 +142,23 @@ def _skill_episode(skill_env, expert, agent, seed, policy_prob, rng, determinist
         rets = [float('nan')] * len(ep_rew)
     return {'obs': np.asarray(ep_obs), 'cobs': np.asarray(ep_cobs),
             'act': np.asarray(ep_act), 'ret': np.asarray(rets),
-            'stat': {'seed': seed, 'success': ok, 'steps': info.get('steps'),
-                     'fail': info.get('fail'), 'peak_force': round(peak, 2),
+            'stat': {'seed': seed, 'success': ok, 'placed_success': placed_ok,
+                     'force_success': ok,
+                     'scene_type': info.get('scene_type', 'normal'),
+                     'placed_count': int(info.get('placed_count', 0)),
+                     'active_count': int(info.get('active_count', 0)),
+                     'steps': info.get('steps'),
+                     'fail': info.get('fail'),
+                     'peak_force': round(peak_all['peak_force'], 2),
+                     'force_peak_force': round(force_peak, 2),
+                     'skill_peak_force': round(peak, 2),
+                     'reset_peak_force': round(reset_summ['peak_force'], 2),
+                     'preroll_peak_force': round(
+                         float(info.get('preroll_peak_force', 0.0)), 2),
                      'preroll_ok': bool(info.get('preroll_ok', True)),
-                     'peak_step': peak_step, 'first_forces': first_forces,
+                     'peak_step': peak_all['peak_step'],
+                     'peak_phase': peak_all['peak_phase'],
+                     'first_forces': first_forces,
                      'expert_phases': dict(expert.phases),
                      'return': round(float(sum(ep_rew)), 2)}}
 
@@ -168,10 +232,15 @@ def stop_line(pool):
             pass
 
 
-def dispatch(pool, seeds, policy_prob, deterministic=False):
-    """Send one episode per seed across the pool; returns list of results."""
+def dispatch(pool, seeds, policy_prob, deterministic=False, skill=None):
+    """Send one episode per seed across the pool; returns list of results.
+
+    policy_prob: scalar, or {skill: prob} with skill= naming the line.
+    v6 indexed the dict with an undefined variable and crashed on any
+    dict input; resolve_policy_prob raises a clear error instead."""
     if not pool:
         raise RuntimeError('empty worker pool')
+    prob = resolve_policy_prob(policy_prob, skill)
     results = [None] * len(seeds)
     pending = list(enumerate(seeds))
     busy = {}
@@ -179,7 +248,6 @@ def dispatch(pool, seeds, policy_prob, deterministic=False):
         for wi, w in enumerate(pool):
             if wi not in busy and pending:
                 i, sd = pending.pop(0)
-                prob = policy_prob[s] if isinstance(policy_prob, dict) else policy_prob
                 w['conn'].send(('ep', int(sd), float(prob), bool(deterministic)))
                 busy[wi] = i
         for wi in list(busy):
@@ -214,7 +282,7 @@ def dispatch_many(pool_jobs, policy_prob, deterministic=False):
             for wi, w in enumerate(pool):
                 if wi not in busy and pending:
                     i, sd = pending.pop(0)
-                    prob = policy_prob[s] if isinstance(policy_prob, dict) else policy_prob
+                    prob = resolve_policy_prob(policy_prob, s)
                     w['conn'].send(('ep', int(sd), float(prob), bool(deterministic)))
                     busy[wi] = i
                     progressed = True
@@ -255,6 +323,9 @@ def main():
                     help='explicitly bypass the expert-demo gate (not recommended)')
     ap.add_argument('--out-dir', type=str, default='')
     args = ap.parse_args()
+    if OBS_DIM is None or fit_policy is None:
+        raise RuntimeError('clutter_env/train_clutter_rl unavailable '
+                           '(motrixsim missing); run in the sim venv')
 
     skills = [s.strip() for s in args.skills.split(',') if s.strip() in SKILLS]
     alloc = allocate_workers(args.workers, skills)
@@ -279,10 +350,7 @@ def main():
         data[s] = {'obs': [], 'cobs': [], 'act': [], 'ret': []}
     mf = open(os.path.join(out_dir, 'metrics.csv'), 'w', newline='', encoding='utf-8')
     mw = csv.writer(mf)
-    mw.writerow(['skill', 'round', 'episodes', 'collect_success', 'eval_success',
-                 'eval_peak_force_mean', 'eval_peak_force_p95', 'crush_rate',
-                 'policy_prob', 'time_s', 'gate_pass', 'preroll_fail_rate',
-                 'peak_step_median'])
+    mw.writerow(METRICS_FIELDS)  # v7: rows built via metrics_row(), never short
     blocked = set()
     try:
         for rnd in range(args.rounds):
@@ -309,15 +377,33 @@ def main():
                         data[s]['cobs'] += list(r['cobs'])
                         data[s]['act'] += list(r['act'])
                         data[s]['ret'] += list(r['ret'])
-                collect_sr = float(np.mean([st['success'] for st in stats])) if stats else 0.0
-                # v6 expert-demo gate: round 0 is pure expert; if the expert
-                # cannot do the skill in this env, BC on its demos is poison.
+                # collect denominator = usable (pre-roll-ok) episodes only;
+                # pre-roll failures are gated on their own rate (per scene
+                # and pooled), not folded into collect. collect_success is
+                # the force caliber; placed caliber reported beside it.
+                cs = collect_stats(stats)
+                usable_stats = [st for st in stats if st['preroll_ok']]
+                collect_dual = dual_rates(usable_stats)
+                collect_sr = cs['collect_success']
+                # v6 expert-demo gate + v7 per-scene: round 0 is pure
+                # expert; if the expert cannot do the skill in this env,
+                # BC on its demos is poison. Judged per scene type on the
+                # force caliber (orient inverted/side/tilted each >= gate):
+                # a pooled average hid a failing slice in v6.
+                gate_report = gate_by_scene(stats, s, args.expert_gate)
                 if rnd == 0 and not args.no_expert_gate and \
-                        not gate_pass(collect_sr, args.expert_gate):
+                        not (gate_report['_pass']
+                             and expert_gate_ok(stats, args.expert_gate)):
                     blocked.add(s)
-                    print('[gate] %s BLOCKED: expert collect=%.3f < %.2f; '
-                          'line will not train. Run diagnose_skills.py.' %
-                          (s, collect_sr, args.expert_gate), flush=True)
+                    print('[gate] %s BLOCKED: expert collect placed=%.3f '
+                          'force=%.3f (usable %d/%d) preroll_fail=%.3f, '
+                          'per-scene force %s < %.2f; line will not train. '
+                          'Run diagnose_skills.py.' %
+                          (s, collect_dual['placed_success_rate'], collect_sr,
+                           cs['usable'], cs['episodes'],
+                           cs['preroll_fail_rate'],
+                           scene_breakdown_str(gate_report),
+                           args.expert_gate), flush=True)
                 if s not in blocked and len(data[s]['obs']) >= 64:
                     obs = np.asarray(data[s]['obs'], dtype=float)
                     agents[s].set_obs_norm(obs, np.asarray(data[s]['cobs'], dtype=float))
@@ -326,7 +412,7 @@ def main():
                                np.asarray(data[s]['ret'], dtype=float),
                                epochs=args.bc_epochs, seed=args.seed + rnd, tag=s)
                     agents[s].save(os.path.join(out_dir, 'ckpt_skill_%s.npz' % s))
-                line_stats[s] = (stats, collect_sr)
+                line_stats[s] = (stats, collect_sr, collect_dual, gate_report)
                 if s in blocked:
                     continue
                 # fixed-seed deterministic eval: send weights now, evaluate all lines together
@@ -343,43 +429,92 @@ def main():
                 eval_probs['full'] = 0.0
             evals = dispatch_many(eval_jobs, eval_probs, deterministic=True) if eval_jobs else {}
             if 'full' in evals:
+                # v7 label: this is the whole-task EXPERT chained, NOT the
+                # skill selector. Selector numbers come only from
+                # eval_chained.py --mode selector (selector_chained).
                 fstats = [r['stat'] for r in evals['full']]
-                fsr = float(np.mean([st['success'] for st in fstats]))
+                fdual = dual_rates(fstats)
+                fsr = fdual['force_success_rate']
                 fforces = np.array([st['peak_force'] for st in fstats], dtype=float)
-                mw.writerow(['full', rnd, len(fstats), round(fsr, 3), round(fsr, 3),
-                             round(float(fforces.mean()), 2),
-                             round(float(np.percentile(fforces, 95)), 2),
-                             round(float(np.mean([st['fail'] == 'crush'
-                                                  for st in fstats])), 3),
-                             0.0, round(time.time() - t0, 1), '', 0.0,
-                             int(np.median([st['peak_step'] for st in fstats]))])
+                mw.writerow(metrics_row(
+                    skill='full', round=rnd, episodes=len(fstats),
+                    collect_success=round(fsr, 3), eval_success=round(fsr, 3),
+                    eval_peak_force_mean=round(float(fforces.mean()), 2),
+                    eval_peak_force_p95=round(float(np.percentile(fforces, 95)), 2),
+                    crush_rate=round(float(np.mean(
+                        [st['fail'] == 'crush' for st in fstats])), 3),
+                    policy_prob=0.0, time_s=round(time.time() - t0, 1),
+                    gate_pass='', preroll_fail_rate=0.0,
+                    peak_step_median=int(np.median(
+                        [st['peak_step'] for st in fstats])),
+                    collect_placed_success=fdual['placed_success_rate'],
+                    eval_placed_success=fdual['placed_success_rate'],
+                    collect_force_success=fsr, eval_force_success=fsr,
+                    eval_mode='expert_chained',
+                    scene_breakdown=scene_breakdown_str(
+                        gate_by_scene(fstats, 'full', args.expert_gate)),
+                    placed_count_mean=round(float(np.mean(
+                        [st['placed_count'] for st in fstats])), 3)))
                 mf.flush()
-                print('[full round %d] expert chained success=%.2f peakF p95=%.1f' %
-                      (rnd, fsr, np.percentile(fforces, 95)), flush=True)
-            for s, (stats, collect_sr) in line_stats.items():
+                print('[full round %d] expert_chained (NOT selector) '
+                      'placed=%.2f force=%.2f peakF p95=%.1f; selector: '
+                      'eval_chained.py --mode selector' %
+                      (rnd, fdual['placed_success_rate'], fsr,
+                       np.percentile(fforces, 95)), flush=True)
+            for s, (stats, collect_sr, collect_dual, gate_report) in \
+                    line_stats.items():
+                common = dict(
+                    skill=s, round=rnd, episodes=len(stats),
+                    collect_success=round(collect_sr, 3),
+                    collect_placed_success=collect_dual['placed_success_rate'],
+                    collect_force_success=collect_sr,
+                    policy_prob=policy_prob,
+                    time_s=round(time.time() - t0, 1),
+                    preroll_fail_rate=round(
+                        collect_stats(stats)['preroll_fail_rate'], 3),
+                    peak_step_median=(int(np.median(
+                        [st['peak_step'] for st in stats
+                         if st.get('peak_step') is not None]))
+                        if any(st.get('peak_step') is not None
+                               for st in stats) else ''),
+                    scene_breakdown=scene_breakdown_str(gate_report),
+                    placed_count_mean=round(float(np.mean(
+                        [st['placed_count'] for st in stats])), 3))
                 if s in blocked:
-                    mw.writerow([s, rnd, len(stats), round(collect_sr, 3), 0.0,
-                                 0.0, 0.0, 0.0, policy_prob,
-                                 round(time.time() - t0, 1), 0,
-                                 round(float(np.mean([not st['preroll_ok']
-                                                      for st in stats])), 3),
-                                 int(np.median([st['peak_step'] for st in stats]))])
+                    mw.writerow(metrics_row(
+                        **common, eval_success=0.0, eval_placed_success=0.0,
+                        eval_force_success=0.0, eval_peak_force_mean=0.0,
+                        eval_peak_force_p95=0.0, crush_rate=0.0, gate_pass=0,
+                        eval_mode='blocked'))
                     mf.flush()
                     continue
                 ev = evals[s]
                 ev_stats = [r['stat'] for r in ev]
-                eval_sr = float(np.mean([st['success'] for st in ev_stats]))
+                # eval on the same usable-only denominator as collect
+                eval_dual = dual_rates(
+                    [st for st in ev_stats if st['preroll_ok']])
+                eval_sr = eval_dual['force_success_rate']
                 forces = np.array([st['peak_force'] for st in ev_stats], dtype=float)
                 crush = float(np.mean([st['fail'] == 'crush' for st in ev_stats]))
-                mw.writerow([s, rnd, len(stats), round(collect_sr, 3), round(eval_sr, 3),
-                             round(float(forces.mean()), 2),
-                             round(float(np.percentile(forces, 95)), 2),
-                             round(crush, 3), policy_prob, round(time.time() - t0, 1)])
+                mw.writerow(metrics_row(
+                    **common, eval_success=round(eval_sr, 3),
+                    eval_placed_success=eval_dual['placed_success_rate'],
+                    eval_force_success=eval_sr,
+                    eval_peak_force_mean=round(float(forces.mean()), 2),
+                    eval_peak_force_p95=round(float(np.percentile(forces, 95)), 2),
+                    crush_rate=round(crush, 3),
+                    gate_pass=(1 if gate_report['_pass'] else 0) if rnd == 0 else '',
+                    eval_mode='policy'))
                 mf.flush()
-                print('[%s round %d] collect=%.2f eval=%.2f (target %.2f) '
+                print('[%s round %d] collect placed=%.2f force=%.2f '
+                      'eval placed=%.2f force=%.2f (target %.2f) scenes=%s '
                       'peakF mean=%.1f p95=%.1f crush=%.2f' %
-                      (s, rnd, collect_sr, eval_sr, SKILLS[s]['target'],
-                       forces.mean(), np.percentile(forces, 95), crush), flush=True)
+                      (s, rnd, collect_dual['placed_success_rate'], collect_sr,
+                       eval_dual['placed_success_rate'], eval_sr,
+                       SKILLS[s]['target'],
+                       scene_breakdown_str(gate_report),
+                       forces.mean(), np.percentile(forces, 95), crush),
+                      flush=True)
     finally:
         mf.close()
         for s in skills:

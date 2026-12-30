@@ -43,6 +43,7 @@ sys.path.insert(0, SCRIPTS)
 
 from g1_dual_arm_ik import axis_angle, rot_err, rot_z
 from clutter_env import ClutterEnv, ACT_DIM, ACT_POS, ACT_ROT, GRIPPER_CMD_MAX, SIDES
+from skill_cfg import grasp_z as _grasp_z
 
 
 def wrap_pi(a):
@@ -223,9 +224,11 @@ class _ArmExpert:
             if up_z < 0.80 and not self.allow_abnormal:
                 continue
             kind = t['kind']
-            top_z = t.get('top_z')
-            z_grasp = (float(top_z) - env.obj_half_h[kind] + env.grasp_z_off[kind]) if top_z is not None \
-                else float(c[2]) + env.grasp_z_off[kind]
+            # v7: same continuous-in-up_z height as _refresh_grasp, so the
+            # corridor check and the actual grasp point cannot disagree on
+            # tilted boxes (up_z ~0.88 used the upright height in both)
+            z_grasp = _grasp_z(c[2], t.get('top_z'), env.obj_half_h[kind],
+                               env.grasp_z_off[kind], up_z)
             # corridor check: the open gripper (finger pads at +-0.0685 +- 0.012, base 0.16 behind
             # the TCP) sweeps a 0.165 m wide, 0.20 m long volume at the grasp height; any other
             # object inside that volume blocks the approach
@@ -363,16 +366,14 @@ class _ArmExpert:
         a_w = R_des @ env.ik.arm[s]['B_l'][:, 0]
         kind = self.target_kind
         zoff = env.grasp_z_off[kind]
-        # grasp height from the perceived TOP face (robust to centre-z bias):
-        #   box: TCP = top - half_h + z_off,  bottle: TCP = top - half_h (centre of the cap)
-        top_z = t.get('top_z')
+        # grasp height: blend of top-face estimate (top - half_h + z_off,
+        # robust to centre-z bias when upright) and centre height, weighted
+        # continuously by up_z (skill_cfg.grasp_z). v6 used the upright
+        # formula for all up_z >= 0.80, so a box tilted to up_z ~0.88 was
+        # pinched up to ~2 cm above centre (extent_z > half_h), and the
+        # height jumped discontinuously at up_z = 0.80.
         up_z = float(np.asarray(t.get('up', [0, 0, 1]), dtype=float)[2])
-        if top_z is not None and up_z >= 0.80:
-            z = float(top_z) - env.obj_half_h[kind] + zoff
-        else:
-            # abnormal pose: top-half_h assumes an upright box (side box would
-            # put the TCP ~7 mm below centre); pinch at centre height instead
-            z = float(c[2]) + zoff
+        z = _grasp_z(c[2], t.get('top_z'), env.obj_half_h[kind], zoff, up_z)
         if kind == 'bottle':
             # bottles stand in the back row, ~10 mm from the bin's 50 mm tall back wall
             # (top z = 0.804); a grip at the bottle's mid-height (z ~ 0.802) puts the finger

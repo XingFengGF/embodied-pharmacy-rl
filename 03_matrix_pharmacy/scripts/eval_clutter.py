@@ -48,8 +48,13 @@ SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 PROJ = os.path.dirname(SCRIPTS)
 sys.path.insert(0, SCRIPTS)
 
-from clutter_env import ClutterEnv, ACT_DIM, OBS_DIM, CRITIC_OBS_DIM
-from clutter_expert import ClutterExpert
+from skill_cfg import FORCE_LIMIT_N, dual_rates, peak_step_hist  # noqa: E402
+try:  # lazy simulator imports: summarize/dual logic stays synthetic-testable
+    from clutter_env import ClutterEnv, ACT_DIM, OBS_DIM, CRITIC_OBS_DIM
+    from clutter_expert import ClutterExpert
+except Exception:
+    ClutterEnv = ClutterExpert = None
+    ACT_DIM = OBS_DIM = CRITIC_OBS_DIM = None
 
 CELLS = [('c0_perc', 0, True), ('c0_noperc', 0, False),
          ('c1_perc', 1, True), ('c1_noperc', 1, False),
@@ -57,10 +62,16 @@ CELLS = [('c0_perc', 0, True), ('c0_noperc', 0, False),
 
 CSV_FIELDS = [
     'cell', 'curriculum', 'perception', 'episode', 'seed', 'policy',
-    'success', 'fail', 'fail_class',
+    # v7 dual caliber: success/success_placed = placed only (legacy column,
+    # kept for old comparisons); success_force additionally requires
+    # peak_force <= force_limit_n (18 N, the 2027-01-08 line). Report both;
+    # the switch decision uses success_force.
+    'success', 'success_placed', 'success_force', 'force_ok', 'force_limit_n',
+    'fail', 'fail_class',
     'steps', 'wall_s', 'return', 'phi', 'active', 'placed', 'placed_left', 'placed_right',
     'grasp', 'lift', 'orient', 'place', 'drop', 'disturb',
-    'peak_force', 'frac_grasp', 'frac_lift', 'frac_orient', 'frac_place',
+    'peak_force', 'peak_step', 'first_frame_force',
+    'frac_grasp', 'frac_lift', 'frac_orient', 'frac_place',
     'ms_step_mean', 'ms_step_p95', 'ms_perc_mean', 'action_jerk', 'milestones',
 ]
 
@@ -77,10 +88,11 @@ def wilson(k, n, z=1.96):
     return max(0.0, centre - half), min(1.0, centre + half)
 
 
-def fail_class(info):
-    """Map an episode's info dict to one exclusive bucket (the trainer only reports 'fail')."""
+def fail_class(info, peak_force=0.0):
+    """One exclusive bucket. Placed-but-over-18N is its own class
+    (force_over_18), not 'success': that gap is the dual caliber's point."""
     if info.get('success'):
-        return 'success'
+        return 'force_over_18' if peak_force > FORCE_LIMIT_N else 'success'
     fail = info.get('fail')
     if fail in ('crush', 'fell', 'timeout'):
         return fail
@@ -199,6 +211,8 @@ def run_episode(env, policy, seed, curriculum, max_steps, rng):
     jerk, jerk_n = 0.0, 0
     ret = 0.0
     peak_force = 0.0
+    peak_step = -1
+    first_forces = []
     while not env.done:
         a = np.clip(np.asarray(policy.act(env, obs, rng), dtype=float), -1.0, 1.0)
         if prev_a is not None:
@@ -214,10 +228,14 @@ def run_episode(env, policy, seed, curriculum, max_steps, rng):
             perc_ms.append(dt)
         ret += float(r)
         try:
-            peak_force = max(peak_force, float(env.forces['right'].max()),
-                             float(env.forces['left'].max()))
+            f_now = max(float(env.forces['right'].max()),
+                        float(env.forces['left'].max()))
         except Exception:
-            pass
+            f_now = 0.0
+        if len(first_forces) < 10:
+            first_forces.append(round(f_now, 2))
+        if f_now > peak_force:
+            peak_force, peak_step = f_now, len(step_ms) - 1
         if info.get('steps', 0) >= max_steps:
             break
         if policy.finished(env):
@@ -232,8 +250,15 @@ def run_episode(env, policy, seed, curriculum, max_steps, rng):
         'cell': '', 'curriculum': curriculum, 'perception': int(env.use_perception),
         'episode': 0, 'seed': seed, 'policy': policy.name,
         'success': int(bool(info.get('success'))),
-        'fail': info.get('fail') or '',
-        'fail_class': fail_class(info),
+        'success_placed': int(bool(info.get('success'))),
+        'success_force': int(bool(info.get('success'))
+                             and peak_force <= FORCE_LIMIT_N),
+        'force_ok': int(peak_force <= FORCE_LIMIT_N),
+        'force_limit_n': FORCE_LIMIT_N,
+        'fail': info.get('fail') or ('force_over_18'
+                                     if info.get('success')
+                                     and peak_force > FORCE_LIMIT_N else ''),
+        'fail_class': fail_class(info, peak_force),
         'steps': int(info.get('steps') or len(step_ms)),
         'wall_s': round(time.time() - t0, 2),
         'return': round(ret, 2),
@@ -245,6 +270,9 @@ def run_episode(env, policy, seed, curriculum, max_steps, rng):
         'orient': _milestone(ms, 'orient'), 'place': _milestone(ms, 'place'),
         'drop': _milestone(ms, 'drop'), 'disturb': _milestone(ms, 'disturb'),
         'peak_force': round(peak_force, 2),
+        'peak_step': peak_step,
+        'first_frame_force': first_forces[0] if first_forces else 0.0,
+        'first_forces': first_forces,
         'frac_grasp': round(_milestone(ms, 'grasp'), 3),
         'frac_lift': round(_milestone(ms, 'lift'), 3),
         'frac_orient': round(_milestone(ms, 'orient'), 3),
@@ -274,10 +302,28 @@ def summarize(rows, group_keys):
         for r in g:
             classes[r['fail_class']] = classes.get(r['fail_class'], 0) + 1
         entry = {g_: k[i] for i, g_ in enumerate(group_keys)}
+        dual = dual_rates([{'placed_success': bool(r.get(
+                                'success_placed', r['success'])),
+                            'force_success': bool(r.get(
+                                'success_force', r['success'])),
+                            'peak_force': r['peak_force'],
+                            'peak_step': r.get('peak_step', -1)} for r in g])
+        succ_f = int(round(dual['force_success_rate'] * n)) if n else 0
+        lo_f, hi_f = wilson(succ_f, n)
         entry.update({
             'episodes': n,
             'success_n': succ,
             'success_rate': round(succ / n, 4) if n else 0.0,
+            'placed_success_rate': dual['placed_success_rate'],
+            'force_success_rate': dual['force_success_rate'],
+            'force_success_n': succ_f,
+            'force_ci95_low': round(lo_f, 4), 'force_ci95_high': round(hi_f, 4),
+            'placed_but_force_fail': dual['placed_but_force_fail'],
+            'force_over_limit_rate': dual['force_over_limit_rate'],
+            'force_limit_n': FORCE_LIMIT_N,
+            'peak_step_hist': peak_step_hist(g),
+            'first_frame_force_max': round(float(max(
+                (r.get('first_frame_force', 0.0) for r in g), default=0.0)), 2),
             'ci95_low': round(lo, 4), 'ci95_high': round(hi, 4),
             'grasp_rate': round(sum(r['grasp'] for r in g) / n, 4) if n else 0.0,
             'lift_rate': round(sum(r['lift'] for r in g) / n, 4) if n else 0.0,
@@ -302,7 +348,8 @@ def summarize(rows, group_keys):
 
 
 def print_table(summary, group_keys):
-    cols = ['cell', 'curriculum', 'perception', 'episodes', 'success_rate', 'ci95_low',
+    cols = ['cell', 'curriculum', 'perception', 'episodes',
+            'placed_success_rate', 'force_success_rate', 'ci95_low',
             'ci95_high', 'grasp_rate', 'lift_rate', 'place_rate', 'steps_mean']
     cols = [c for c in cols if c in summary[0]] if summary else []
     if not cols:
@@ -314,9 +361,12 @@ def print_table(summary, group_keys):
     print('', flush=True)
     for r in summary:
         key = '/'.join(str(r.get(g)) for g in group_keys)
-        print('  %-22s fail_classes=%s  placed=%.2f  force_p95=%.1f  jerk=%.3f' % (
-            key, r['fail_classes'], r['placed_frac_mean'], r['peak_force_p95'],
-            r['action_jerk_mean']), flush=True)
+        print('  %-22s fail_classes=%s  placed=%.2f  force_p95=%.1f  '
+              'peak_step=%s firstF_max=%.1f jerk=%.3f' % (
+                  key, r['fail_classes'], r['placed_frac_mean'],
+                  r['peak_force_p95'], r['peak_step_hist'],
+                  r['first_frame_force_max'], r['action_jerk_mean']),
+              flush=True)
 
 
 def _fmt(v):
@@ -393,9 +443,14 @@ def main():
                 row['episode'] = ep
                 rows.append(row)
                 ok += row['success']
-                print('[%s] ep %d/%d seed=%d success=%d fail=%s steps=%d placed=%d/%d %.1fs' % (
-                    cell, ep + 1, n_eps, seed, row['success'], row['fail_class'] or '-',
-                    row['steps'], row['placed'], row['active'], row['wall_s']), flush=True)
+                print('[%s] ep %d/%d seed=%d placed_ok=%d force_ok=%d '
+                      'peakF=%.1f peak_step=%d fail=%s steps=%d '
+                      'placed=%d/%d %.1fs' % (
+                          cell, ep + 1, n_eps, seed, row['success_placed'],
+                          row['success_force'], row['peak_force'],
+                          row['peak_step'], row['fail'] or row['fail_class'],
+                          row['steps'], row['placed'], row['active'],
+                          row['wall_s']), flush=True)
             run_info.append({'cell': cell, 'curriculum': curriculum, 'perception': use_perc,
                              'episodes': n_eps, 'success': ok,
                              'wall_s': round(time.time() - t_cell, 1)})
@@ -451,12 +506,20 @@ def main():
     print('\n=== per cell ===', flush=True)
     print_table(by_cell, ['cell', 'curriculum', 'perception'])
     print('=== overall ===', flush=True)
-    print('episodes=%d success=%d (%.2f%%, 95%% CI %.2f-%.2f%%) grasp=%.1f%% lift=%.1f%% '
+    print('episodes=%d placed_success=%.2f%% (95%% CI %.2f-%.2f%%) '
+          'force_success(<=%.0fN)=%.2f%% (95%% CI %.2f-%.2f%%) '
+          'placed_but_force_fail=%d grasp=%.1f%% lift=%.1f%% '
           'place=%.1f%% steps=%.0f' % (
-              overall['episodes'], overall['success_n'], 100 * overall['success_rate'],
+              overall['episodes'], 100 * overall['placed_success_rate'],
               100 * overall['ci95_low'], 100 * overall['ci95_high'],
+              FORCE_LIMIT_N, 100 * overall['force_success_rate'],
+              100 * overall['force_ci95_low'], 100 * overall['force_ci95_high'],
+              overall['placed_but_force_fail'],
               100 * overall['grasp_rate'], 100 * overall['lift_rate'],
               100 * overall['place_rate'], overall['steps_mean']), flush=True)
+    print('peak_step_hist=%s first_frame_force_max=%.1f' % (
+        overall['peak_step_hist'], overall['first_frame_force_max']),
+        flush=True)
     print('fail classes: %s' % overall['fail_classes'], flush=True)
     print('[eval] wrote %s and %s' % (csv_path, json_path), flush=True)
     return 0

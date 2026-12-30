@@ -26,7 +26,6 @@ Outputs logs/skills/diagnose_<stamp>.json and prints the gate table.
 from __future__ import annotations
 
 import argparse
-import copy
 import json
 import os
 import sys
@@ -38,6 +37,7 @@ import numpy as np
 SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 PROJ = os.path.dirname(SCRIPTS)
 sys.path.insert(0, SCRIPTS)
+from skill_cfg import FORCE_LIMIT_N, dual_rates  # noqa: E402
 
 GATE_A_TARGET = 0.98
 GATE_B_TARGET = 0.90
@@ -50,27 +50,49 @@ SCENES = {  # skill -> [(scene_type, abnormal_mode)]
 
 
 def summarize(stats):
+    from skill_cfg import collect_stats
     n = len(stats)
     if not n:
         return {'episodes': 0}
-    peak_steps = [st['peak_step'] for st in stats]
+    peak_steps = [st['peak_step'] for st in stats
+                  if st.get('peak_step') is not None]
+    cs = collect_stats(stats)
+    # dual caliber on the usable (pre-roll-ok) denominator: pre-roll
+    # failures are reported/gated separately, not folded into the rates
+    dual = dual_rates([st for st in stats if st.get('preroll_ok', True)])
     return {
         'episodes': n,
-        'expert_success': round(float(np.mean([st['success'] for st in stats])), 3),
-        'preroll_fail_rate': round(float(np.mean(
-            [not st['preroll_ok'] for st in stats])), 3),
+        'usable': cs['usable'],
+        # expert_success = force caliber (what both gates judge);
+        # placed caliber beside it exposes placed-but-over-18N episodes
+        'expert_success': dual['force_success_rate'],
+        'expert_placed_success': dual['placed_success_rate'],
+        'expert_force_success': dual['force_success_rate'],
+        'placed_but_force_fail': dual['placed_but_force_fail'],
+        'force_over_limit_rate': dual['force_over_limit_rate'],
+        'force_limit_n': FORCE_LIMIT_N,
+        'placed_count_mean': round(float(np.mean(
+            [st.get('placed_count', 0) for st in stats
+             if st.get('preroll_ok', True)] or [0])), 3),
+        'preroll_fail_rate': round(cs['preroll_fail_rate'], 3),
         'peak_force_p95': round(float(np.percentile(
             [st['peak_force'] for st in stats], 95)), 2),
         'crush_rate': round(float(np.mean(
             [st['fail'] == 'crush' for st in stats])), 3),
-        # frame distribution of the force peak: ~0 = reset penetration /
-        # control-target jump; late = grasp/carry contact
+        # frame distribution of the force peak. v7 step convention: negative
+        # = reset/pre-roll sample before handover (phase in peak_phase_hist),
+        # 0-2 = handover/control-target jump, late = grasp/carry contact
         'peak_step_hist': {
-            '0-2': int(sum(1 for x in peak_steps if x <= 2)),
+            'reset(<0)': int(sum(1 for x in peak_steps if x < 0)),
+            '0-2': int(sum(1 for x in peak_steps if 0 <= x <= 2)),
             '3-10': int(sum(1 for x in peak_steps if 3 <= x <= 10)),
             '11-50': int(sum(1 for x in peak_steps if 11 <= x <= 50)),
             '>50': int(sum(1 for x in peak_steps if x > 50)),
         },
+        'peak_phase_hist': {str(k): int(v) for k, v in
+                            zip(*np.unique([str(st.get('peak_phase'))
+                                            for st in stats],
+                                           return_counts=True))},
         'first_frame_force_max': round(float(max(
             (st['first_forces'][0] if st['first_forces'] else 0.0)
             for st in stats)), 2),
@@ -111,11 +133,18 @@ def run_gate(gate, skills, episodes, workers, seed=0, perception=False):
             stats = [r['stat'] for r in results]
             summ = summarize(stats)
             summ['target'] = target
-            summ['pass'] = bool(summ.get('expert_success', 0) >= target)
+            # pre-roll reliability is part of the gate: excluding its
+            # failures from the denominator must not hide a broken handover
+            summ['pass'] = bool(summ.get('usable', 0) > 0
+                                and summ.get('expert_success', 0) >= target
+                                and summ.get('preroll_fail_rate', 1.0)
+                                <= 1.0 - target + 1e-9)
             report.setdefault(skill, {})[scene] = summ
-            print('[gate-%s] %-10s %-9s expert=%.3f target=%.2f %s '
-                  'peakF_p95=%.1f peak_step=%s firstF_max=%.1f' %
-                  (gate, skill, scene, summ['expert_success'], target,
+            print('[gate-%s] %-10s %-9s placed=%.3f force=%.3f '
+                  'target=%.2f %s peakF_p95=%.1f peak_step=%s '
+                  'firstF_max=%.1f' %
+                  (gate, skill, scene, summ['expert_placed_success'],
+                   summ['expert_force_success'], target,
                    'PASS' if summ['pass'] else 'FAIL', summ['peak_force_p95'],
                    summ['peak_step_hist'], summ['first_frame_force_max']),
                   flush=True)
@@ -124,55 +153,20 @@ def run_gate(gate, skills, episodes, workers, seed=0, perception=False):
 
 # ------------------------------------------------------------------ snapshot
 def snapshot_state(env, expert):
-    """Full restorable state at an expert phase transition."""
-    return {
-        'steps': env.steps,
-        'arm_q': {s: env._q_arm(s).copy() for s in env.tgt_pos},
-        'grip_q': dict(env.grip_q),
-        'tgt_pos': {s: v.copy() for s, v in env.tgt_pos.items()},
-        'tgt_R': {s: v.copy() for s, v in env.tgt_R.items()},
-        'obj_poses': {n: env._obj_pose(n) for n in env.active},
-        'active': list(env.active),
-        'expert': expert.snapshot(),
-        'phases': dict(expert.phases),
-        'forces': {s: np.asarray(v).copy() for s, v in env.forces.items()},
-    }
+    """Full restorable state at an expert phase transition.
+
+    v7: canonical implementation lives in skill_env (complete bookkeeping:
+    z0, ever_*/placed, held, obj_map, ...); this wrapper keeps the diagnose
+    API. The v6 local version omitted that state, so restore inherited it
+    from an unrelated reset and could report false snapshot success."""
+    from skill_env import snapshot_state as _snapshot_state
+    return _snapshot_state(env, expert)
 
 
 def restore_state(skill_env, snap):
-    """Restore a snapshot into a SkillEnv (same scene/curriculum assumed)."""
-    from clutter_env import SIDES, rot_to_quat_xyzw
-    env = skill_env.env
-    for n, (p, R) in snap['obj_poses'].items():
-        if n not in env.obj_fb:
-            continue
-        b = env.obj_fb[n]
-        b.set_translation(env.data, np.asarray(p, dtype=float))
-        b.set_rotation(env.data, rot_to_quat_xyzw(np.asarray(R, dtype=float)))
-        b.set_global_linear_velocity(env.data, np.zeros(3))
-        b.set_global_angular_velocity(env.data, np.zeros(3))
-    for s in SIDES:
-        env._set_arm(s, snap['arm_q'][s], float(snap['grip_q'][s]))
-    env._hold_step(2)
-    env._update_proprio()
-    env.tgt_pos = {s: v.copy() for s, v in snap['tgt_pos'].items()}
-    env.tgt_R = {s: v.copy() for s, v in snap['tgt_R'].items()}
-    env.q_cmd = {s: env._q_arm(s) for s in SIDES}
-    env.gt = {n: env._obj_pose(n) for n in env.active}
-    env.obj_map = []
-    if env.use_perception:
-        env._perceive()
-    else:
-        env._perceive_gt()
-    env._update_focus()
-    env._build_obs()
-    skill_env.expert.restore(copy.deepcopy(snap['expert']))
-    skill_env.peak_force = 0.0
-    skill_env.dropped = False
-    skill_env._was_held = bool(env.held)
-    env.steps = 0
-    env.done = False
-    return env.obs.copy()
+    """Restore a snapshot into a SkillEnv (see skill_env.restore_state)."""
+    from skill_env import restore_state as _restore_state
+    return _restore_state(skill_env, snap)
 
 
 def run_snapshot(episodes, seed=0):
@@ -202,25 +196,37 @@ def run_snapshot(episodes, seed=0):
             senv.reset(seed=seed + ep)   # build scene, then overwrite state
             restore_state(senv, snap)
             steps = 0
-            ok = False
+            ok = placed_ok = False
             while not senv.done and steps < senv.spec['max_steps']:
                 _o, _r, done, info = senv.step(
                     np.clip(senv.expert.act(senv.env), -1.0, 1.0))
-                ok = bool(info.get('skill_success'))
+                ok = bool(info.get('skill_success'))       # force caliber
+                placed_ok = bool(info.get('placed_success', ok))
                 steps += 1
                 if done:
                     break
-            results[skill].append({'success': ok, 'steps': steps,
-                                   'peak_force': senv.peak_force})
+            results[skill].append({
+                'success': ok,
+                'placed_success': placed_ok,
+                'force_success': ok,
+                'steps': steps, 'peak_force': senv.peak_force})
             senv.close()
         print('[snapshot] ep %d %s' % (ep, {k: [r['success'] for r in v]
                                             for k, v in results.items()}),
               flush=True)
-    return {k: {'episodes': len(v),
-                'expert_success': round(float(np.mean(
-                    [r['success'] for r in v])), 3) if v else None,
-                'target': GATE_A_TARGET}
-            for k, v in results.items()}
+    out = {}
+    for k, v in results.items():
+        dual = dual_rates(v)
+        out[k] = {'episodes': len(v),
+                  'expert_success': dual['force_success_rate'] if v else None,
+                  'expert_placed_success': dual['placed_success_rate']
+                  if v else None,
+                  'expert_force_success': dual['force_success_rate']
+                  if v else None,
+                  'target': GATE_A_TARGET,
+                  'pass': bool(v) and dual['force_success_rate']
+                  >= GATE_A_TARGET}
+    return out
 
 
 def main():

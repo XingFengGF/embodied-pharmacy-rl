@@ -56,7 +56,9 @@ train_src = read('train_skills.py')
 check('worker uses skill_env expert', 'expert = env.expert' in train_src)
 check('no reset after preroll', "_PREROLL_SKILLS = ('lift_carry', 'place')" in train_src
       and 'if skill_env.skill not in _PREROLL_SKILLS' in train_src)
-check('gate wired', 'gate_pass(collect_sr' in train_src and 'BLOCKED' in train_src)
+check('gate wired', 'expert_gate_ok(stats' in train_src
+      and 'gate_by_scene(stats, s' in train_src
+      and 'BLOCKED' in train_src)
 check('full line evaluated', "eval_probs['full'] = 0.0" in train_src)
 skill_env_src = read('skill_env.py')
 check('orient expert abnormal', "allow_abnormal=(skill == 'orient')" in skill_env_src)
