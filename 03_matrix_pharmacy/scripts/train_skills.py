@@ -33,7 +33,8 @@ PROJ = os.path.dirname(SCRIPTS)
 sys.path.insert(0, SCRIPTS)
 
 from ppo_numpy import PPOAgent  # noqa: E402
-from skill_cfg import (DECISION_SEED_BASE, EXPERT_GATE, METRICS_FIELDS,  # noqa: E402
+from skill_cfg import (ACTIVE_SKILL_ORDER, DECISION_SEED_BASE,  # noqa: E402
+                       DEFERRED_SKILLS, EXPERT_GATE, METRICS_FIELDS,
                        SELECTION_SEED_BASE, SKILLS, SKILL_ORDER,
                        allocate_workers, checkpoint_key, collect_stats,
                        default_workers, dual_rates, expert_gate_ok,
@@ -341,7 +342,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--workers', type=int, default=default_workers(),
                     help='total env processes across skill lines (default: cores-4, max 12)')
-    ap.add_argument('--skills', type=str, default=','.join(SKILL_ORDER),
+    ap.add_argument('--skills', type=str,
+                    default=','.join(ACTIVE_SKILL_ORDER),  # v13: orient deferred
                     help='comma list of skill lines to run')
     ap.add_argument('--rounds', type=int, default=4, help='BC + DAgger rounds per line')
     ap.add_argument('--episodes-per-round', type=int, default=48)

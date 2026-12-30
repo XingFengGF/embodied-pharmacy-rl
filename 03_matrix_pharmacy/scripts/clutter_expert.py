@@ -110,6 +110,7 @@ class _ArmExpert:
         self.cmd_grasp = 0.0         # gripper cmd achieved at close (floor)
         self.target_up_z = 1.0       # target up_z at setup (side pinch)
         self.rel_yaw = 0.0           # box yaw minus hand yaw at setup (rad)
+        self.desc_contact_cnt = 0    # v13: sustained single-finger contact in descend
 
     # state that is rolled back during DAgger policy steps so the state machine only advances
     # on steps where its own action was actually executed (see ClutterExpert.act(advance=False))
@@ -121,7 +122,7 @@ class _ArmExpert:
         'done_pads', 'grasp_center', 'moved_abort', 'desc_stage', 'place_retries',
         'retreat_wait', '_moved_cnt', 'rescan_cycles', 'drop_cnt',
         'reorient_stage', 'reorient_angle', 'reorient_extra', 'R_mid',
-        'cmd_grasp', 'target_up_z', 'rel_yaw',
+        'cmd_grasp', 'target_up_z', 'rel_yaw', 'desc_contact_cnt',
     )
 
     def snapshot(self):
@@ -626,6 +627,39 @@ class _ArmExpert:
 
         if self.phase == 'descend':
             self._refresh_target(env)
+            # v13 descend force guard: gripper is OPEN here, so any pad
+            # force is a collision, not a pinch. Side/tilted boxes
+            # (footprint 50 mm wide / raised edge) put one finger ON TOP
+            # of the box; without a guard the servo kept pressing to
+            # pos_err<5 mm -- v12 side/tilted fmin median 0, fmax median
+            # 27-33 N, crush_phase=descend 15/20, then retry loops ate
+            # the horizon. Sustained single-finger load (or any hard
+            # load) aborts to select; the retry lateral-search offset in
+            # _refresh_grasp then shifts the pinch line. Upright boxes
+            # (25 mm wide, pads straddle with >30 mm slack) never load
+            # a pad in descend, so normal picks are unaffected.
+            fmin_d = float(env.forces[s].min())
+            fmax_d = float(env.forces[s].max())
+            if (fmax_d > 6.0 and fmin_d < 0.35 * fmax_d) or fmax_d > 12.0:
+                self.desc_contact_cnt += 1
+            else:
+                self.desc_contact_cnt = 0
+            if self.desc_contact_cnt >= 3:
+                self.attempts += 1
+                self.cmd = 0.0
+                self.desc_contact_cnt = 0
+                self._note('descend single-finger contact fmin=%.1f fmax=%.1f'
+                           ' -> retry %d' % (fmin_d, fmax_d, self.attempts))
+                self.task = None
+                self.target = None
+                if self.attempts <= self._max_attempts(env):
+                    self.retreat_wait = True
+                    self._goto('select')
+                else:
+                    self.failed = True
+                    self.fail_reason = 'descend_contact'
+                    self._goto('done')
+                return self._servo(env, cur, env.tgt_R[s], 0.0)
             if self.desc_stage == 0:
                 # stage 1: hover 4 cm above the object's top face so the last perception update
                 # (fresh centre) arrives before the fingers enter the bin, and the palm clears

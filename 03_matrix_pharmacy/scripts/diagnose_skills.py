@@ -257,7 +257,7 @@ def run_snapshot(episodes, seed=0):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--gate', choices=('a', 'b', 'both'), default='both')
-    ap.add_argument('--skills', default='grasp,orient,lift_carry,place')
+    ap.add_argument('--skills', default='grasp,lift_carry,place')  # v13 orient deferred
     ap.add_argument('--episodes', type=int, default=100,
                     help='per skill x scene type (gate standard: >=100)')
     ap.add_argument('--workers', type=int, default=11)

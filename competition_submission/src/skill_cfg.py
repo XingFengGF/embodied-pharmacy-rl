@@ -179,6 +179,12 @@ SKILLS = {
         'abnormal': ('inverted', 'side', 'tilted'),
         'start_noise': {'yaw': 0.10, 'pos_m': 0.01},
         'success': 'upright_front',
+        # v13 (user decision 2026-12-30, plan 2): orient deferred until
+        # 2027-01-01 confirms whether official placement checks
+        # orientation. Deferred lines do not block grasp/lift/place
+        # training and need no checkpoint; abnormal boxes route to the
+        # expert fallback in the selector.
+        'deferred': True,
         'desc': 'inverted/side/tilted box -> upright, front facing -Y',
     },
     'lift_carry': {
@@ -207,6 +213,10 @@ SKILLS = {
     },
 }
 SKILL_ORDER = ('grasp', 'orient', 'lift_carry', 'place', 'full')
+DEFERRED_SKILLS = tuple(s for s in SKILL_ORDER
+                        if SKILLS[s].get('deferred'))
+ACTIVE_SKILL_ORDER = tuple(s for s in SKILL_ORDER
+                           if s not in DEFERRED_SKILLS)
 # relative worker share per line when allocating a pool
 SKILL_WORKER_SHARE = {'grasp': 3, 'orient': 2, 'lift_carry': 2, 'place': 2, 'full': 2}
 

@@ -169,7 +169,10 @@ class SkillSelector:
                  total_step_budget=9000, confirm_steps=5,
                  max_retries_per_box=2, place_retries=1,
                  min_steps_per_box=600, seed=0, expert_takeover=None):
-        missing = [s for s in ('grasp', 'orient', 'lift_carry', 'place')
+        # v13: orient deferred (awaiting 2027-01-01 orientation ruling);
+        # its agent is optional -- abnormal boxes then go straight to
+        # the expert fallback instead of a missing/stale orient policy.
+        missing = [s for s in ('grasp', 'lift_carry', 'place')
                    if s not in agents]
         if missing:
             raise ValueError('missing skill agents: %s' % missing)
@@ -266,7 +269,17 @@ class SkillSelector:
         else:   # cos-only legacy state: sign-blind conservative bound
             abnormal = up_z < EXPERT_UP_Z_MIN or cos_front < ABNORMAL_COS_FRONT
             detail = 'up_z=%.2f cos=%.2f (no psi)' % (up_z, cos_front)
-        if abnormal:
+        if abnormal and 'orient' not in self.agents:
+            if self.expert_action is not None:
+                if self.expert_takeover is not None:
+                    self.expert_takeover(dict(state, skill='orient',
+                                              box=self.box))
+                self._enter('expert', 'abnormal, orient deferred: '
+                            + detail, state)
+            else:
+                self._enter('grasp', 'abnormal, no orient/expert: '
+                            + detail, state)
+        elif abnormal:
             self._enter('orient', 'abnormal ' + detail, state)
         else:
             self._enter('grasp', 'normal pose ' + detail, state)
@@ -568,6 +581,8 @@ def load_skill_agents(ckpt_dir, agent_factory, prefer_best=True):
     agents, missing = {}, []
     for name, path in skill_agent_paths(ckpt_dir, prefer_best).items():
         if not os.path.exists(path):
+            if name == 'orient':
+                continue  # v13 deferred: optional checkpoint
             missing.append(path)
             continue
         agent = agent_factory()
