@@ -78,13 +78,18 @@ try:
     from skill_cfg import HARD_CLAMP as _HARD_CLAMP, \
         hard_clamp_action as _hard_clamp_action, \
         terminal_penalty as _terminal_penalty, lift_shaping as _lift_shaping, \
-        grasp_no_lift_penalty as _grasp_no_lift_penalty
+        grasp_no_lift_penalty as _grasp_no_lift_penalty, \
+        force_penalty_v8 as _force_penalty_v8, force_cross_penalty as _force_cross_penalty, \
+        FORCE_LIMIT_N as _FORCE_LIMIT_N
 except Exception:  # pragma: no cover
     _HARD_CLAMP = False
     _hard_clamp_action = None
     _terminal_penalty = None
     _lift_shaping = None
     _grasp_no_lift_penalty = None
+    _force_penalty_v8 = None
+    _force_cross_penalty = None
+    _FORCE_LIMIT_N = 18.0
 K_PHI = float(_AC_K_PHI)  # anti-collapse: 20 -> 5 (phi in [0, 1])
 R_TIME = 0.01            # per-step time cost (T-06: 0.03 -> 0.01; stalling must cost less than exploring)
 R_SMOOTH = 0.002
@@ -568,6 +573,8 @@ class ClutterEnv:
         self.hard_clamp_triggers = {s: 0 for s in SIDES}
         self._clamp_step = [0, 0]
         self._held_steps = {s: 0 for s in SIDES}      # v5 grasp-no-lift ramp
+        self._force_streak = {s: 0 for s in SIDES}    # v8 sustained over-force
+        self._peak_force_ep = 0.0                     # v8 18N crossing charge
         self._lift_best_z = {n: 0.0 for n in self.active}  # v5 lift shaping (max progress)
         self.held_by = {'right': set(), 'left': set()}
         self.held_est = {s: {'active': False, 'kind': 'box', 'center': np.zeros(3), 'R': np.eye(3),
@@ -1186,10 +1193,16 @@ class ClutterEnv:
             fmax = float(self.forces[s].max())
             fn = self.focus.get(s)
             f_safe = self.F_safe[self.kind[fn] if fn else 'box']
-            if fmax > f_safe:
-                # Round 2: log scale, so crushing at 276 N costs far more than 20 N.
+            # v8: segmented penalty, 18 N hard boundary, transient vs sustained
+            self._force_streak[s] = self._force_streak[s] + 1 if fmax > f_safe else 0
+            if _force_penalty_v8 is not None:
+                r -= _force_penalty_v8(fmax, f_safe, limit=_FORCE_LIMIT_N,
+                                       streak=max(1, self._force_streak[s]))
+                r -= _force_cross_penalty(self._peak_force_ep, fmax, limit=_FORCE_LIMIT_N)
+            elif fmax > f_safe:
                 r -= (_over_force_penalty(fmax, f_safe) if _over_force_penalty is not None
                       else R_OVER_FORCE * _clip((fmax - f_safe) / max(f_safe, 1e-6), 0.0, 1.0))
+            self._peak_force_ep = max(self._peak_force_ep, fmax)
         # no-grasp timeout: empty-handed for more than GRASP_GRACE_STEPS -> penalty every step.
         # The grace only restarts on a *sustained* grip (10 consecutive steps), not on a 1-step
         # pinch squirted out by random actions.

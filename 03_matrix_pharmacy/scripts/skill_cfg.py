@@ -595,3 +595,114 @@ def metrics_row(**kw):
     if unknown:
         raise KeyError('unknown metrics field(s): %s' % sorted(unknown))
     return [kw.get(f, '') for f in METRICS_FIELDS]
+
+# ---- v8 reward redesign: align with v7 dual caliber ----------------------
+# Audit (doc 22): v5 over-force penalty keyed on f_safe only -- at f_safe=10
+# it charged 0.22/step at the 18 N hard line and 5.6/step at 50 N, with no
+# special cost for crossing 18 N even though v7 counts ANY peak >18 N as
+# whole-episode failure. Skill completion was a flat +10 with no shaping
+# toward each skill's own predicate (carry distribution, expert window).
+# Expert p95 peak is 45.2 N (mean 17.67 N): peaks are contact transients,
+# not sustained squeeze (expert holds 5-8 N). So v8 separates:
+#   * one-time crossing charge (aligns reward with whole-episode failure)
+#   * transient discount (streak<=2 steps = <=40 ms at 50 Hz): do not teach
+#     fear of unavoidable contact onset
+#   * sustained escalation: holding over-force gets rapidly worse
+REWARD_V8 = True
+FORCE_SOFT_N = 8.0        # expert hold band top; below: free
+FORCE_CROSS_PENALTY = 15.0  # one-time, first step peak crosses the 18 N line
+FORCE_TRANSIENT_STEPS = 2
+FORCE_TRANSIENT_FRAC = 0.25
+
+
+def force_penalty_v8(fmax, f_safe=10.0, limit=FORCE_LIMIT_N, streak=1):
+    """Segmented per-step over-force penalty, 18 N as hard boundary.
+
+    f<=8: 0 | 8-10: <=0.01 | 10-14: 0.05..0.35 | 14-18: 0.35..2.0 |
+    >18: 2.0 + quadratic (45 N sustained ~20.8/step before streak factor).
+    streak = consecutive steps above f_safe. Transient (streak<=2) over-limit
+    part discounted; sustained streak>3 escalates up to 3x. Monotone in fmax
+    for fixed streak. Crossing charge is separate (force_cross_penalty)."""
+    f = float(fmax); fs = max(float(f_safe), 1e-6); lim = float(limit)
+    if f <= FORCE_SOFT_N:
+        return 0.0
+    if f <= fs:
+        return float(0.01 * ((f - FORCE_SOFT_N) / max(fs - FORCE_SOFT_N, 1e-6)) ** 2)
+    mid = fs + 0.5 * (lim - fs)  # 14 N for box
+    if f <= mid:
+        return float(0.05 + 0.30 * ((f - fs) / max(mid - fs, 1e-6)) ** 2)
+    if f <= lim:
+        return float(0.35 + 1.65 * ((f - mid) / max(lim - mid, 1e-6)) ** 2)
+    over = (f - lim) / lim
+    base = 2.0 + 8.0 * over * over + 0.5 * over
+    if int(streak) <= FORCE_TRANSIENT_STEPS:
+        return float(2.0 + (base - 2.0) * FORCE_TRANSIENT_FRAC)
+    esc = min(3.0, 1.0 + 0.2 * (int(streak) - 3)) if int(streak) > 3 else 1.0
+    return float(base * esc)
+
+
+def force_cross_penalty(prev_peak, new_peak, limit=FORCE_LIMIT_N):
+    """One-time charge when the episode peak first crosses the 18 N line:
+    from then on force_success is impossible, reward must say so at once."""
+    return float(FORCE_CROSS_PENALTY) if float(prev_peak) <= limit < float(new_peak) else 0.0
+
+
+# Per-skill reward table: completion (force caliber only) + potential shaping
+# toward that skill's own predicate. Shaping is potential-difference (no
+# farming by oscillation), K=5 so full shaping = half the completion bonus.
+SKILL_REWARD = {
+    'grasp':      {'complete': 10.0, 'shape_k': 5.0, 'fail': 20.0},
+    'orient':     {'complete': 10.0, 'shape_k': 5.0, 'fail': 20.0},
+    'lift_carry': {'complete': 10.0, 'shape_k': 5.0, 'fail': 20.0},
+    'place':      {'complete': 12.0, 'shape_k': 5.0, 'fail': 20.0},
+    'full':       {'complete': 20.0, 'shape_k': 5.0, 'fail': 60.0},
+}
+
+
+def _clip01(x):
+    return float(min(1.0, max(0.0, float(x))))
+
+
+def skill_potential(skill, state):
+    """[0,1] progress toward the skill's v7 predicate, from _state() keys."""
+    if skill == 'grasp':
+        return 1.0 if (state.get('cur_grasped') or state.get('grasped')) and state.get('held') else (
+            0.5 if state.get('held') else 0.0)
+    if skill == 'orient':
+        up = _clip01((float(state.get('up_z', 0.0)) - 0.0) / 0.97)
+        cf = _clip01((float(state.get('cos_front', 0.0)) + 1.0) / 1.94)
+        return float(0.6 * up + 0.4 * cf) if state.get('held') else 0.0
+    if skill == 'lift_carry':
+        if not state.get('held') or state.get('dropped'):
+            return 0.0
+        d = state.get('carry_dist_xy'); c = state.get('carry_clearance_m')
+        if d is None or c is None:
+            return 0.3
+        dxy = _clip01(1.0 - float(d) / 0.30)
+        clr = _clip01(1.0 - abs(float(c) - 0.08) / 0.10)
+        return float(0.7 * dxy + 0.3 * clr)
+    if skill == 'place':
+        if state.get('placed'):
+            return 1.0
+        d = state.get('carry_dist_xy')
+        return _clip01(1.0 - float(d) / 0.15) if d is not None else 0.0
+    return 0.0
+
+
+def skill_shaping(skill, prev_state, state):
+    """Potential-difference shaping reward for one step."""
+    k = SKILL_REWARD.get(skill, {}).get('shape_k', 5.0)
+    return float(k * (skill_potential(skill, state) - skill_potential(skill, prev_state)))
+
+
+# PPO verdict (doc 22): downgrade to optional fine-tune. History: PPO never
+# produced a successful policy in any round (KL-anchored to a grasp-only
+# reference, sparse milestones); BC/DAgger carry the model line. PPO may run
+# only as fine-tune once a skill already works, where reward is dense.
+PPO_MIN_SKILL_RATE = 0.50
+PPO_MAX_CRUSH_RATE = 0.05
+
+
+def ppo_allowed(skill_success_rate, crush_rate):
+    return bool(float(skill_success_rate) >= PPO_MIN_SKILL_RATE
+                and float(crush_rate) <= PPO_MAX_CRUSH_RATE)

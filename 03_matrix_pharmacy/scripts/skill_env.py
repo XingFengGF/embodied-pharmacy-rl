@@ -31,7 +31,7 @@ from clutter_env import ClutterEnv, SIDES, rot_to_quat_xyzw  # noqa: E402
 from clutter_expert import ClutterExpert  # noqa: E402
 from g1_dual_arm_ik import axis_angle, rot_z  # noqa: E402
 from skill_cfg import (PREROLL_MAX_STEPS, SKILLS, carry_ready,  # noqa: E402
-                       dual_success, skill_success,
+                       dual_success, skill_success, SKILL_REWARD, skill_shaping,
                        summarize_reset_trace)
 
 # v6: stop AT the entry phase only. Stopping at air/lower meant the skill
@@ -298,6 +298,7 @@ class SkillEnv:
         self._episode_seed = seed
         self.scene_type = self.abnormal_mode or 'normal'
         self.peak_force = 0.0
+        self._prev_reward_state = None
         self.preroll_peak_force = 0.0
         self.reset_force_peak = 0.0
         self.dropped = False
@@ -596,6 +597,11 @@ class SkillEnv:
         # stacked success: current-box increment (a scoped state) AND
         # carry-distribution arrival (b, inside skill_placed_success)
         # AND peak <= 18N (c force caliber, inside dual_success)
+        # v8: potential-difference shaping toward this skill's predicate
+        prev_state = getattr(self, '_prev_reward_state', None)
+        if prev_state is not None:
+            r += skill_shaping(self.skill, prev_state, state)
+        self._prev_reward_state = dict(state)
         dual = dual_success(self.skill, self._scoped_state(state))
         info = dict(info)
         info.update({'skill': self.skill,
@@ -628,7 +634,7 @@ class SkillEnv:
             if not done:
                 done = True
                 if dual['force_success']:
-                    r += 10.0  # skill completion bonus, same scale as M_PLACE
+                    r += SKILL_REWARD[self.skill]['complete']  # v8 per-skill table
             info['success'] = dual['force_success']
             if not dual['force_success'] and not info.get('fail'):
                 info['fail'] = 'force_over_18'
