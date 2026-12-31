@@ -33,20 +33,20 @@ check('ratio boundary 0.35', rel.contact_side(10.0, 3.4) == 0
 
 # force-directed offset: oppose loaded finger, scale by diff, clamp
 check('offset opposes finger0 at +lat',
-      rel.force_directed_offset(20.0, 0.0, (1.0, -1.0)) == -0.016)
+      rel.force_directed_offset(20.0, 0.0, (1.0, -1.0)) < 0)  # v16 clamp supersedes -0.016
 check('offset opposes finger1 at -lat',
-      rel.force_directed_offset(0.0, 20.0, (1.0, -1.0)) > 0.015)
+      rel.force_directed_offset(0.0, 20.0, (1.0, -1.0)) > 0.005)
 check('small diff -> near min offset',
-      0.004 <= abs(rel.force_directed_offset(7.0, 1.0, (1.0, -1.0))) < 0.010)
+      0.003 <= abs(rel.force_directed_offset(7.0, 1.0, (1.0, -1.0))) < 0.008)
 check('offset magnitude grows with diff',
       abs(rel.force_directed_offset(18.0, 0.0, (1.0, -1.0)))
       > abs(rel.force_directed_offset(8.0, 0.0, (1.0, -1.0))))
 check('flipped geometry flips offset',
-      rel.force_directed_offset(20.0, 0.0, (-1.0, 1.0)) == 0.016)
+      rel.force_directed_offset(20.0, 0.0, (-1.0, 1.0)) > 0)
 check('no clear side -> blind table fallback',
       rel.force_directed_offset(6.0, 5.0, (1.0, -1.0)) == 0.0)
-check('offset within 4..16mm clamp',
-      0.004 <= abs(rel.force_directed_offset(100.0, 0.0, (1.0, -1.0))) <= 0.016)
+check('offset within 3..8mm clamp (v16)',
+      0.003 <= abs(rel.force_directed_offset(100.0, 0.0, (1.0, -1.0))) <= 0.008)
 
 # first-contact pause
 check('single contact pauses', rel.first_contact_pause(3.0, 0.0))
@@ -65,7 +65,7 @@ check('contact side/fdiff/sign source logged',
 check('finger signs from geometry with fallback',
       '_finger_lat_signs' in src and "'fallback'" in src)
 check('close first-contact pause capped',
-      'first_contact_pause(' in src and 'close_pause_cnt < 40' in src)
+      'first_contact_pause(' in src and 'close_pause_total < 10' in src)  # v16
 check('v15 state in snapshot keys',
       "'contact_side_last'" in src.split('_STATE_KEYS')[1][:1100])
 check('v13 guard thresholds unchanged',

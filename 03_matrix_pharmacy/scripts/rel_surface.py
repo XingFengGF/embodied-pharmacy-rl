@@ -103,11 +103,20 @@ def contact_side(f0, f1, ratio=0.35):
 
 
 def force_directed_offset(f0, f1, finger_lat_signs,
-                          min_off=0.004, max_off=0.016, diff_full=20.0):
+                          min_off=0.003, max_off=0.008, diff_full=30.0):
     """Retry lateral offset (metres, box-lateral axis) opposing the
     force-loaded finger. Magnitude scales with the force difference:
-    diff 0 -> min_off, diff >= diff_full -> max_off (same 4..16 mm
-    clamp as the v13/v14 search range). finger_lat_signs[i] = sign of
+    diff 0 -> min_off, diff >= diff_full -> max_off. v16: clamp cut
+    16 -> 8 mm. The v15 gate-B regression (placed .96->.82, force
+    .77->.64) traced to systematic overshoot: the guard fires only
+    after fmax > 6/12 N sustained 3 steps under servo pressure, so
+    diff >= 20 N (v15 full scale) was the common case and nearly
+    every directed retry jumped the full 16 mm -- past the ~9 mm
+    lateral slack the open finger links have before clipping the
+    box end (see clutter_expert._refresh_grasp), guaranteeing a
+    fresh single-finger contact on the other side. 8 mm matches the
+    first step of the blind search table that gate B tolerated.
+    finger_lat_signs[i] = sign of
     finger i's position along the box lateral axis (+1/-1), measured
     from finger geometry when available. No clear single-finger side
     -> 0.0, caller falls back to the blind offset table."""

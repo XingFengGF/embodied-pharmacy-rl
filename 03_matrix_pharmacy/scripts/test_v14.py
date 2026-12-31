@@ -62,7 +62,7 @@ check('descend samples surface coords on pad load',
 check('guard trigger sets directed retry offset',
       'force_directed_offset(' in src and 'self.retry_lat_off = directed' in src)
 check('directed offset wins over blind table',
-      'off = self.retry_lat_off or' in src)
+      'off = self.active_lat_off or' in src)  # v16 one-shot
 check('v14 state in snapshot keys',
       "'retry_lat_off'" in src.split('_STATE_KEYS')[1][:900])
 check('v13 guard thresholds unchanged',

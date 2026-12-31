@@ -56,6 +56,16 @@ def wrap_half_pi(a):
     return (a + 0.5 * math.pi) % math.pi - 0.5 * math.pi
 
 
+def _ablation(name, default):
+    """v16 ablation switches (env vars, inherited by spawn workers):
+    EPR_DIRECTED_OFFSET=0/1, EPR_FIRST_CONTACT_PAUSE=0/1. Read per
+    call so diagnose_skills flags can set them before pools spawn."""
+    v = os.environ.get(name)
+    if v is None:
+        return bool(default)
+    return v.strip().lower() not in ('0', 'false', 'no', 'off', '')
+
+
 class _ArmExpert:
     """State machine of one arm (sensor-only: uses this arm's wrist perception)."""
 
@@ -124,6 +134,18 @@ class _ArmExpert:
         self.contact_side_last = None   # finger index 0/1 or None
         self.contact_fdiff_last = 0.0   # |f0-f1| at guard trigger (N)
         self.close_pause_cnt = 0        # first-contact pause steps
+        # v16: directed offset is ONE-SHOT. v14/v15 left retry_lat_off
+        # set forever, so _refresh_grasp never advanced the blind table
+        # again: a wrong/overshooting offset repeated identically on
+        # every retry until attempts/horizon ran out (gate-B v15:
+        # fail phase select 45/100, timeout 18/100). active_lat_off is
+        # the offset consumed by the current setup; directed_tried_sign
+        # remembers the last directed sign so a repeat guard trigger on
+        # the same side falls back to the blind table instead of
+        # re-applying the offset that just failed.
+        self.active_lat_off = 0.0
+        self.directed_tried_sign = 0.0
+        self.close_pause_total = 0      # pause steps this close (no flicker reset)
 
     # state that is rolled back during DAgger policy steps so the state machine only advances
     # on steps where its own action was actually executed (see ClutterExpert.act(advance=False))
@@ -138,6 +160,7 @@ class _ArmExpert:
         'cmd_grasp', 'target_up_z', 'rel_yaw', 'desc_contact_cnt',
         'desc_surf_prev', 'desc_surf_last', 'desc_slip_last', 'retry_lat_off',
         'contact_side_last', 'contact_fdiff_last', 'close_pause_cnt',
+        'active_lat_off', 'directed_tried_sign', 'close_pause_total',
     )
 
     def snapshot(self):
@@ -446,7 +469,15 @@ class _ArmExpert:
             t.get('up', [0, 0, 1]), dtype=float)[2])
         if self.attempts == 0:
             self.retry_lat_off = 0.0
+            self.directed_tried_sign = 0.0
             self.desc_surf_prev = None
+        # v16 one-shot: consume the pending directed offset into the
+        # active slot for this setup only; the next retry without fresh
+        # guard evidence returns to the blind table progression.
+        self.active_lat_off = self.retry_lat_off
+        self.retry_lat_off = 0.0
+        self.close_pause_cnt = 0
+        self.close_pause_total = 0
         self._refresh_grasp(env)
 
     def _refresh_grasp(self, env):
@@ -456,7 +487,7 @@ class _ArmExpert:
         # lateral search offset on retries: one-finger contact means the estimate is a bit off
         # v14: directed offset from the relative-surface contact side
         # wins over the blind search table when evidence exists
-        off = self.retry_lat_off or \
+        off = self.active_lat_off or \
             [0.0, 0.008, -0.008, 0.016, -0.016][min(self.attempts, 4)]
         if off != 0.0:
             lat = np.cross(np.asarray(t['up'], dtype=float), np.asarray(t['front'], dtype=float))
@@ -724,8 +755,20 @@ class _ArmExpert:
                 directed = _rel.force_directed_offset(f0_d, f1_d, signs)
                 self.contact_side_last = _rel.contact_side(f0_d, f1_d)
                 self.contact_fdiff_last = abs(f0_d - f1_d)
+                # v16: ablation switch + same-sign repeat suppression.
+                # If the directed offset just tried already pointed this
+                # way and the guard fired again, the offset is not
+                # converging (wrong sign mapping or yaw-corner contact
+                # that lateral shift cannot fix): fall back to the
+                # blind table for the next retry instead of looping.
+                if not _ablation('EPR_DIRECTED_OFFSET', True):
+                    directed = 0.0
+                elif directed != 0.0 and \
+                        math.copysign(1.0, directed) == self.directed_tried_sign:
+                    directed = 0.0
                 if directed != 0.0:
                     self.retry_lat_off = directed
+                    self.directed_tried_sign = math.copysign(1.0, directed)
                 self._note(
                     'descend contact side=%s f0=%.1f f1=%.1f fdiff=%.1f '
                     'directed_off=%.1fmm sign_src=%s lat_log=%.1fmm' % (
@@ -808,21 +851,29 @@ class _ArmExpert:
                 ramp = 0.008 if self.target_up_z < 0.30 else 0.015
                 ramp *= max(0.35, 1.0 - abs(self.rel_yaw)
                             / math.radians(25.0))
-                # v15 first-contact pause: one pad loaded, other free ->
-                # hold cmd so the free pad arrives instead of the loaded
-                # pad pushing the box off-centre. Capped at 40 steps so
-                # a corner contact still progresses to the v12 backoff /
-                # abort logic below; normal pinch (both pads load
-                # together) never pauses.
-                if _rel.first_contact_pause(float(env.forces[s][0]),
-                                            float(env.forces[s][1])) \
-                        and self.close_pause_cnt < 40:
-                    self.close_pause_cnt += 1
-                else:
-                    if not _rel.first_contact_pause(
+                # v15 first-contact pause, v16 DEFAULT OFF (ablation:
+                # EPR_FIRST_CONTACT_PAUSE=1). The literature mechanism
+                # pauses the LOADED finger of a 2-DoF gripper while the
+                # free finger keeps closing; this gripper has ONE cmd
+                # driving both fingers symmetrically, so holding cmd
+                # pauses both -- the free pad can never arrive, the
+                # loaded corner keeps taking servo pressure, and the
+                # 40 dead steps (re-armable on force-ratio flicker,
+                # since the counter reset whenever the condition
+                # dropped) pushed close past the t_phase>55
+                # close-missed abort and ate the 680-step grasp
+                # horizon, which carries no retry cycle. Gate-B v15
+                # fail phase close 19 + select 45 is that churn.
+                # When enabled for ablation: 10-step TOTAL cap per
+                # close, no flicker reset.
+                if _ablation('EPR_FIRST_CONTACT_PAUSE', False) \
+                        and _rel.first_contact_pause(
                             float(env.forces[s][0]),
-                            float(env.forces[s][1])):
-                        self.close_pause_cnt = 0
+                            float(env.forces[s][1])) \
+                        and self.close_pause_total < 10:
+                    self.close_pause_cnt += 1
+                    self.close_pause_total += 1
+                else:
                     self.cmd = min(1.0, self.cmd + ramp)
             fmin = float(env.forces[s].min())
             fmax = float(env.forces[s].max())
@@ -860,7 +911,15 @@ class _ArmExpert:
             if reached:
                 self.hold_cnt += 1
             # closed on nothing / jammed: go back to the observe pose and retry the pick
-            if not reached and self.t_phase > 55 and fmin < 0.8:
+            # v16: fmin<0.8 alone is also the corner-contact signature
+            # (free pad ~0 while the loaded pad works the box into the
+            # pinch under v12 backoff); aborting at 55 steps churned
+            # recoverable corner contacts into select retries. Only
+            # abort early when NOTHING is loaded (closed on air); a
+            # loaded-but-unresolved corner gets until 160 steps.
+            if not reached and fmin < 0.8 and (
+                    (self.t_phase > 55 and fmax < 2.0)
+                    or self.t_phase > 160):
                 self.attempts += 1
                 self.cmd = 0.0
                 self.task = None

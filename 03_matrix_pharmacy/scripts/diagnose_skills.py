@@ -266,9 +266,21 @@ def main():
     ap.add_argument('--snapshot', action='store_true',
                     help='also run phase-snapshot restore test')
     ap.add_argument('--out', default='')
+    # v16 ablation switches (forwarded to spawn workers via env vars;
+    # defaults = v16 behaviour: directed offset ON, pause OFF)
+    ap.add_argument('--no-directed-offset', action='store_true',
+                    help='ablation: descend guard retries use blind table only')
+    ap.add_argument('--first-contact-pause', action='store_true',
+                    help='ablation: re-enable v15 close first-contact pause (10-step cap)')
     args = ap.parse_args()
+    os.environ['EPR_DIRECTED_OFFSET'] = '0' if args.no_directed_offset else '1'
+    os.environ['EPR_FIRST_CONTACT_PAUSE'] = \
+        '1' if args.first_contact_pause else '0'
     skills = [s.strip() for s in args.skills.split(',') if s.strip() in SCENES]
-    report = {'episodes_per_cell': args.episodes, 'gates': {}}
+    report = {'episodes_per_cell': args.episodes, 'gates': {},
+              'ablation': {
+                  'directed_offset': not args.no_directed_offset,
+                  'first_contact_pause': bool(args.first_contact_pause)}}
     t0 = time.time()
     if args.snapshot:
         report['snapshot'] = run_snapshot(min(args.episodes, 20), args.seed)
