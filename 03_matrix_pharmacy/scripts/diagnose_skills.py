@@ -380,6 +380,12 @@ def main():
                     help='ablation: no v22 hard z floor (top-12mm)')
     ap.add_argument('--no-descend-v22-admit2', action='store_true',
                     help='ablation: v21 admittance params (6mm cap)')
+    ap.add_argument('--no-descend-v23-hover', action='store_true',
+                    help='ablation: v22 pregrasp/hover heights')
+    ap.add_argument('--no-descend-v23-stage0', action='store_true',
+                    help='ablation: v22 stage0/1 cap+gain')
+    ap.add_argument('--no-descend-v23-zfloor8', action='store_true',
+                    help='ablation: v22 hard floor top-12mm')
     ap.add_argument('--tier', choices=SCENE_TIER_ORDER, default='current',
                     help='scene randomization tier (default current = '
                          'gate-B cell, behaviour unchanged)')
@@ -412,6 +418,12 @@ def main():
         '0' if args.no_descend_v22_zfloor else '1'
     os.environ['EPR_DESCEND_V22_ADMIT2'] = \
         '0' if args.no_descend_v22_admit2 else '1'
+    os.environ['EPR_DESCEND_V23_HOVER'] = \
+        '0' if args.no_descend_v23_hover else '1'
+    os.environ['EPR_DESCEND_V23_STAGE0'] = \
+        '0' if args.no_descend_v23_stage0 else '1'
+    os.environ['EPR_DESCEND_V23_ZFLOOR8'] = \
+        '0' if args.no_descend_v23_zfloor8 else '1'
     skills = [s.strip() for s in args.skills.split(',') if s.strip() in SCENES]
     report = {'episodes_per_cell': args.episodes, 'gates': {},
               'tier': args.tier,
@@ -430,7 +442,10 @@ def main():
                   'descend_v21_soft': not args.no_descend_v21_soft,
                   'descend_v20_height': not args.no_descend_v20_height,
                   'descend_v22_zfloor': not args.no_descend_v22_zfloor,
-                  'descend_v22_admit2': not args.no_descend_v22_admit2}}
+                  'descend_v22_admit2': not args.no_descend_v22_admit2,
+                  'descend_v23_hover': not args.no_descend_v23_hover,
+                  'descend_v23_stage0': not args.no_descend_v23_stage0,
+                  'descend_v23_zfloor8': not args.no_descend_v23_zfloor8}}
     t0 = time.time()
     if args.snapshot:
         report['snapshot'] = run_snapshot(min(args.episodes, 20), args.seed)

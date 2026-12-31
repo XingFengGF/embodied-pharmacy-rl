@@ -580,8 +580,13 @@ class _ArmExpert:
             # bottom on the top face is pressed toward a target
             # 12 mm inside the box instead of 20 mm. Literal
             # top+margin would leave ~3 mm pad overlap (tip pinch).
-            z = _desc.hard_z_floor(z, t.get('top_z'),
-                                   env.obj_half_h[kind], up_z)
+            # v23 cluster B (64号 stage2 aligned 18-25 N): floor
+            # top-12 -> top-8 mm, PD depth 12 -> 8 mm
+            z = _desc.hard_z_floor(
+                z, t.get('top_z'), env.obj_half_h[kind], up_z,
+                below_top=(_desc.HARD_BELOW_TOP_V23
+                           if _ablation('EPR_DESCEND_V23_ZFLOOR8', True)
+                           else None))
         self.grasp_pos = np.array([c[0] - env.pinch_ahead * a_w[0], c[1] - env.pinch_ahead * a_w[1], z])
         # keep the fully open gripper off the bin's side walls: objects sit only ~7 mm from
         # the inner wall face and the hand envelope (measured over all gripper geom AABBs at
@@ -599,7 +604,11 @@ class _ArmExpert:
         else:
             reach = 0.0887 + 0.033 * math.sin(th_yaw) + 0.002
             self.grasp_pos[0] = min(self.grasp_pos[0], env.ix1 - reach)
-        self.pregrasp_pos = self.grasp_pos - 0.09 * a_w + np.array([0.0, 0.0, 0.035])
+        # v23 cluster A (64号 stage0 t=3 xy90): raise approach
+        # corridor, pregrasp z offset 35 -> 55 mm
+        self.pregrasp_pos = self.grasp_pos - 0.09 * a_w + np.array(
+            [0.0, 0.0, _desc.pregrasp_z_off(
+                _ablation('EPR_DESCEND_V23_HOVER', True))])
         self.R_grasp = R_des
 
     def _refresh_target(self, env):
@@ -899,12 +908,16 @@ class _ArmExpert:
             # bypass into descent with xy unaligned (v20 stage-0
             # t>80 path). EPR_DESCEND_V21_SEGMENT=0 restores v20.
             top_z = self.target.get('top_z')
-            hz = self.grasp_pos[2] + 0.030
-            if top_z is not None:
-                hz = max(hz, float(top_z) + 0.040)
+            # v23: hover top+40 -> top+60 mm; stage0/1 cap halved
+            # and gain softened (cluster A lift scrape)
+            hover_on = _ablation('EPR_DESCEND_V23_HOVER', True)
+            hz = _desc.hover_z(self.grasp_pos[2], top_z, hover_on)
             hover = np.array([self.grasp_pos[0], self.grasp_pos[1], hz])
-            cap0 = _desc.HOVER_CAP if _ablation(
-                'EPR_DESCEND_V20_SPEED', True) else None
+            cap0 = _desc.stage01_cap(
+                _ablation('EPR_DESCEND_V23_STAGE0', True),
+                speed_on=_ablation('EPR_DESCEND_V20_SPEED', True))
+            ps01 = _desc.stage01_pos_step(
+                _ablation('EPR_DESCEND_V23_STAGE0', True))
             if _ablation('EPR_DESCEND_V21_SEGMENT', True) \
                     and self.desc_stage < 2:
                 tgt = env.tgt_pos[s]
@@ -915,14 +928,14 @@ class _ArmExpert:
                 if self.desc_stage == 0:
                     lift_tgt = np.array([tgt[0], tgt[1], hz])
                     return self._servo(env, lift_tgt, self.R_grasp,
-                                       0.0, pos_step=0.020,
+                                       0.0, pos_step=ps01,
                                        pos_cap=cap0)
                 if self.desc_stage == 1:
                     return self._servo(env, hover, self.R_grasp, 0.0,
-                                       pos_step=0.020, pos_cap=cap0)
+                                       pos_step=ps01, pos_cap=cap0)
             elif self.desc_stage == 0:
                 a = self._servo(env, hover, self.R_grasp, 0.0,
-                                pos_step=0.020, pos_cap=cap0)
+                                pos_step=ps01, pos_cap=cap0)
                 if self._pos_err(env, hover) < 0.008 or \
                         self.t_phase > 80:
                     self.desc_stage = 1
@@ -965,7 +978,11 @@ class _ArmExpert:
                 fz = _desc.hard_floor_z(
                     self.target.get('top_z'),
                     env.obj_half_h[self.target_kind],
-                    self.target_up_z)
+                    self.target_up_z,
+                    below_top=(_desc.HARD_BELOW_TOP_V23
+                               if _ablation(
+                                   'EPR_DESCEND_V23_ZFLOOR8', True)
+                               else None))
                 if fz is not None and des[2] < fz:
                     des = np.array([des[0], des[1], fz])
             if _ablation('EPR_DESCEND_V21_ADMIT', True):

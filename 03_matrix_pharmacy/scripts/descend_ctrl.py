@@ -176,7 +176,7 @@ ADMIT2_STEP = 0.003
 ADMIT2_PROP = 0.0004
 
 
-def hard_floor_z(top_z, half_h, up_z):
+def hard_floor_z(top_z, half_h, up_z, below_top=None):
     """Hard descend-target z floor from the top-face estimate.
     None when top_z unknown (no floor, v21 behaviour)."""
     if top_z is None:
@@ -184,14 +184,15 @@ def hard_floor_z(top_z, half_h, up_z):
     if abs(float(up_z)) < 0.30:
         below = HARD_BELOW_TOP_SIDE
     else:
-        below = min(HARD_BELOW_TOP, float(half_h))
+        below = min(HARD_BELOW_TOP if below_top is None
+                    else float(below_top), float(half_h))
     return float(top_z) - below
 
 
-def hard_z_floor(z, top_z, half_h, up_z):
+def hard_z_floor(z, top_z, half_h, up_z, below_top=None):
     """Raise grasp/descend target z to the hard floor (never lower)."""
     z = float(z)
-    floor = hard_floor_z(top_z, half_h, up_z)
+    floor = hard_floor_z(top_z, half_h, up_z, below_top)
     return z if floor is None else max(z, floor)
 
 
@@ -208,3 +209,65 @@ def admittance_lift2(fmax, prev_lift, strong=True):
     if f < ADMIT2_CLEAR_N:
         return lift * 0.7 if lift > 0.0002 else 0.0
     return lift
+
+# ---- v23: stage-0 collision + stage-2 floor raise (64号: spikes
+# 26->13, p95 33.2->24.7, force still 0.75. Cluster A 9/13:
+# desc_stage=0, t=3, xy_err=90.0 mm, peak 22-26 N. Cluster B
+# 4/13: stage2, xy_err 0.3 mm, aligned descent 18-25 N).
+# Investigation (static geometry):
+# - xy_err 90 mm is EXACTLY the pregrasp offset (pregrasp =
+#   grasp - 0.09*a_w + 35 mm z, a_w=[0,1,0] into the bin), so
+#   cluster A fires on the first stage-0 lift steps from the
+#   normal pregrasp pose, not deep in the bin. t=3 with force
+#   sampled at act() start means steps 1-2 of the lift caused it.
+# - Pregrasp TCP z = grasp(top-12) + 35 = top+23 mm; finger
+#   bottoms ~TCP-5 = top+18 mm nominal. Rows are 62 mm apart
+#   (inner_y 2.508-2.692, rows iy0+30/centre/iy1-30); for a
+#   back-row target the pregrasp TCP sits between front/mid rows
+#   and the open fingers (forward reach past pinch_ahead=20 mm,
+#   closing-axis envelope 89 mm) overlap the mid-row box
+#   footprint. Tilt randomization 0.10 rad raises a 100 mm box
+#   edge ~5 mm, PD sag ~4 mm (bottle note), perception/top_z
+#   error a few mm: the 18 mm nominal clearance is mostly eaten
+#   before the lift even starts, and stage-0 lift at cap
+#   3 mm/step with pos_step 0.020 (gain 0.75) plus simultaneous
+#   rotation servo scrapes the neighbour top/corner or bin wall.
+# - Hover hz = top+40 mm is also only ~35 mm of finger-bottom
+#   clearance for the stage-1 90 mm xy translation over rows.
+# Fix: raise the whole approach corridor (pregrasp +55 mm,
+# hover top+60 mm), halve stage-0/1 step cap, soften stage-0/1
+# gain; cluster B: hard floor top-12 -> top-8 mm (pad bottom
+# ~top-13, ~13 mm side contact band, PD depth 12 -> 8 mm).
+HARD_BELOW_TOP_V23 = 0.008   # upright floor v23 (m below top)
+PREGRASP_Z_OFF_V22 = 0.035
+PREGRASP_Z_OFF_V23 = 0.055
+HOVER_ABOVE_GRASP_V22 = 0.030
+HOVER_ABOVE_GRASP_V23 = 0.050
+HOVER_ABOVE_TOP_V22 = 0.040
+HOVER_ABOVE_TOP_V23 = 0.060
+STAGE01_CAP_V23 = 0.0015     # stage-0/1 TCP cap (m/step)
+STAGE01_POS_STEP_V22 = 0.020
+STAGE01_POS_STEP_V23 = 0.040
+
+
+def pregrasp_z_off(v23_on):
+    return PREGRASP_Z_OFF_V23 if v23_on else PREGRASP_Z_OFF_V22
+
+
+def hover_z(grasp_z, top_z, v23_on):
+    hz = float(grasp_z) + (HOVER_ABOVE_GRASP_V23 if v23_on
+                           else HOVER_ABOVE_GRASP_V22)
+    if top_z is not None:
+        hz = max(hz, float(top_z) + (HOVER_ABOVE_TOP_V23 if v23_on
+                                     else HOVER_ABOVE_TOP_V22))
+    return hz
+
+
+def stage01_cap(v23_on, speed_on=True):
+    if not speed_on:
+        return None
+    return STAGE01_CAP_V23 if v23_on else HOVER_CAP
+
+
+def stage01_pos_step(v23_on):
+    return STAGE01_POS_STEP_V23 if v23_on else STAGE01_POS_STEP_V22

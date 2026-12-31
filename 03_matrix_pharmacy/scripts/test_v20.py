@@ -58,7 +58,7 @@ check('contact stop reuses directed retry',
 check('height floor wired in refresh_grasp',
       '_desc.grasp_z_floor' in ex)
 check('stage caps wired', '_desc.step_cap' in ex
-      and '_desc.HOVER_CAP' in ex
+      and ('_desc.HOVER_CAP' in ex or '_desc.stage01_cap' in ex)
       and '_desc.descend_timeout(speed_on)' in ex)
 check('train contact-stop stat', 'desc_contact_stop_count' in tr)
 check('diagnose contact-stop summary + flags',
