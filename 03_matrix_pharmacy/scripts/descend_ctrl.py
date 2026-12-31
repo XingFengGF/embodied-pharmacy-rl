@@ -142,3 +142,69 @@ def descend_segment(stage, xy_err_m, hover_z_err_m):
     if stage == 1:
         return 2 if float(xy_err_m) < XY_ALIGN_TOL else 1
     return 2
+
+# ---- v22: hard z floor + stronger admittance (61号: force 0.75,
+# 26 spike events unchanged, amplitude 18-35 N; segment/admit/soft
+# did not reduce events). Investigation: the descend TARGET sits
+# 20 mm below the box top (grasp z = centre+5 mm, half_h 25 mm),
+# so when a finger bottom lands on the top face the kp-5000 PD
+# presses toward a target 20 mm inside the box -- penetration and
+# the one-step force jump are set by that target depth, not by
+# approach speed (v20) or post-contact lift (v21, one sample late).
+# Lever: raise the pinch target itself. Literal top+margin is NOT
+# usable: finger bottoms sit ~5 mm below TCP (side-lying pinch
+# centre+6 mm works ~15 mm off the floor; bottle pinch +32 mm
+# leaves bottoms ~20 mm over the 0.804 wall top after ~4 mm sag),
+# so TCP at top+2 mm leaves ~3 mm of pad overlap on the side face
+# -- a tip pinch that cannot be trusted to hold. Hard floor is
+# therefore top-12 mm upright/inverted/tilted (TCP 8 mm above the
+# v21 pinch height, pad bottom ~top-17 mm, ~17 mm of the 50 mm
+# side face engaged, pinch in the upper third) and top-6 mm
+# side-lying (|up_z|<0.30; current side pinch is already
+# top-6.5 mm, so side behaviour is essentially unchanged and the
+# floor-jam clearance is kept). PD target depth below the contact
+# surface drops 20 -> 12 mm.
+HARD_BELOW_TOP = 0.012       # upright/tilted/inverted floor (m)
+HARD_BELOW_TOP_SIDE = 0.006  # side-lying floor (m)
+# v22 stronger admittance parameter set (61号: 6 mm lift too
+# little/too late; events unchanged). Earlier trigger, faster and
+# higher lift; still inert unloaded (gate A unchanged).
+ADMIT2_F_N = 0.5
+ADMIT2_CLEAR_N = 0.2
+ADMIT2_MAX_LIFT = 0.012
+ADMIT2_STEP = 0.003
+ADMIT2_PROP = 0.0004
+
+
+def hard_floor_z(top_z, half_h, up_z):
+    """Hard descend-target z floor from the top-face estimate.
+    None when top_z unknown (no floor, v21 behaviour)."""
+    if top_z is None:
+        return None
+    if abs(float(up_z)) < 0.30:
+        below = HARD_BELOW_TOP_SIDE
+    else:
+        below = min(HARD_BELOW_TOP, float(half_h))
+    return float(top_z) - below
+
+
+def hard_z_floor(z, top_z, half_h, up_z):
+    """Raise grasp/descend target z to the hard floor (never lower)."""
+    z = float(z)
+    floor = hard_floor_z(top_z, half_h, up_z)
+    return z if floor is None else max(z, floor)
+
+
+def admittance_lift2(fmax, prev_lift, strong=True):
+    """v22 admittance: strong=True uses the enlarged parameter set;
+    strong=False is exactly the v21 curve (ablation)."""
+    if not strong:
+        return admittance_lift(fmax, prev_lift)
+    f = float(fmax)
+    lift = float(prev_lift)
+    if f > ADMIT2_F_N:
+        return min(ADMIT2_MAX_LIFT,
+                   lift + ADMIT2_STEP + ADMIT2_PROP * f)
+    if f < ADMIT2_CLEAR_N:
+        return lift * 0.7 if lift > 0.0002 else 0.0
+    return lift

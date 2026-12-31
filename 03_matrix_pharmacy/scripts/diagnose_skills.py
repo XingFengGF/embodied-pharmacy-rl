@@ -376,6 +376,10 @@ def main():
                     help='ablation: no soft gain near grasp point')
     ap.add_argument('--no-descend-v20-height', action='store_true',
                     help='ablation: no grasp-z top floor')
+    ap.add_argument('--no-descend-v22-zfloor', action='store_true',
+                    help='ablation: no v22 hard z floor (top-12mm)')
+    ap.add_argument('--no-descend-v22-admit2', action='store_true',
+                    help='ablation: v21 admittance params (6mm cap)')
     ap.add_argument('--tier', choices=SCENE_TIER_ORDER, default='current',
                     help='scene randomization tier (default current = '
                          'gate-B cell, behaviour unchanged)')
@@ -404,6 +408,10 @@ def main():
         '0' if args.no_descend_v21_soft else '1'
     os.environ['EPR_DESCEND_V20_HEIGHT'] = \
         '0' if args.no_descend_v20_height else '1'
+    os.environ['EPR_DESCEND_V22_ZFLOOR'] = \
+        '0' if args.no_descend_v22_zfloor else '1'
+    os.environ['EPR_DESCEND_V22_ADMIT2'] = \
+        '0' if args.no_descend_v22_admit2 else '1'
     skills = [s.strip() for s in args.skills.split(',') if s.strip() in SCENES]
     report = {'episodes_per_cell': args.episodes, 'gates': {},
               'tier': args.tier,
@@ -420,7 +428,9 @@ def main():
                   'descend_v21_segment': not args.no_descend_v21_segment,
                   'descend_v21_admit': not args.no_descend_v21_admit,
                   'descend_v21_soft': not args.no_descend_v21_soft,
-                  'descend_v20_height': not args.no_descend_v20_height}}
+                  'descend_v20_height': not args.no_descend_v20_height,
+                  'descend_v22_zfloor': not args.no_descend_v22_zfloor,
+                  'descend_v22_admit2': not args.no_descend_v22_admit2}}
     t0 = time.time()
     if args.snapshot:
         report['snapshot'] = run_snapshot(min(args.episodes, 20), args.seed)

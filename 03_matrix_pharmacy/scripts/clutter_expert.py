@@ -574,6 +574,14 @@ class _ArmExpert:
             # the box top (55号: arm pressing rigid contact, 0->57 N)
             z = _desc.grasp_z_floor(z, t.get('top_z'),
                                     env.obj_half_h[kind], zoff, up_z)
+        if kind == 'box' and _ablation('EPR_DESCEND_V22_ZFLOOR', True):
+            # v22 hard z floor (61号): pinch target never more than
+            # 12 mm below the box top (6 mm side-lying), so a finger
+            # bottom on the top face is pressed toward a target
+            # 12 mm inside the box instead of 20 mm. Literal
+            # top+margin would leave ~3 mm pad overlap (tip pinch).
+            z = _desc.hard_z_floor(z, t.get('top_z'),
+                                   env.obj_half_h[kind], up_z)
         self.grasp_pos = np.array([c[0] - env.pinch_ahead * a_w[0], c[1] - env.pinch_ahead * a_w[1], z])
         # keep the fully open gripper off the bin's side walls: objects sit only ~7 mm from
         # the inner wall face and the hand envelope (measured over all gripper geom AABBs at
@@ -648,11 +656,17 @@ class _ArmExpert:
         if self.task is not None and self.phase in ('pregrasp', 'descend'):
             self.task['center'] = np.array(t['center'], dtype=float)
 
-    def _trace_spike(self, phase, f0, f1, reason=''):
+    def _trace_spike(self, phase, f0, f1, reason='', xy_err_m=None):
+        # v22: desc_stage + xy error in every window row (61号 gap:
+        # window could not say which descend stage / how far xy was
+        # off when the spike fired)
         row = {'phase': phase, 't': int(self.t_phase),
                'f0': round(float(f0), 2), 'f1': round(float(f1), 2),
                'cmd': round(float(self.cmd), 4), 'reason': reason,
-               'rel_yaw_deg': round(math.degrees(self.rel_yaw), 1)}
+               'rel_yaw_deg': round(math.degrees(self.rel_yaw), 1),
+               'desc_stage': int(getattr(self, 'desc_stage', -1)),
+               'xy_err_mm': (None if xy_err_m is None else
+                             round(float(xy_err_m) * 1e3, 1))}
         self.spike_trace.append(row)
         del self.spike_trace[:-12]
         fmax = max(float(f0), float(f1))
@@ -790,8 +804,10 @@ class _ArmExpert:
             # a pad in descend, so normal picks are unaffected.
             fmin_d = float(env.forces[s].min())
             fmax_d = float(env.forces[s].max())
-            self._trace_spike('descend', env.forces[s][0],
-                              env.forces[s][1])
+            self._trace_spike(
+                'descend', env.forces[s][0], env.forces[s][1],
+                xy_err_m=float(np.linalg.norm(
+                    env.tgt_pos[s][:2] - self.grasp_pos[:2])))
             # v14 relative-surface sample: pinch point (TCP advanced by
             # pinch_ahead along approach) in the box frame. Recorded on
             # any pad load >1 N so the guard trigger carries where on
@@ -942,14 +958,25 @@ class _ArmExpert:
             # inverse gain grows near the grasp point. Both inert
             # with no pad load far above grasp (gate A unchanged).
             des = self.grasp_pos
+            if _ablation('EPR_DESCEND_V22_ZFLOOR', True) \
+                    and self.target_kind == 'box':
+                # v22: enforce the hard floor on the stage-2 target
+                # too (grasp_pos may predate a top_z refresh)
+                fz = _desc.hard_floor_z(
+                    self.target.get('top_z'),
+                    env.obj_half_h[self.target_kind],
+                    self.target_up_z)
+                if fz is not None and des[2] < fz:
+                    des = np.array([des[0], des[1], fz])
             if _ablation('EPR_DESCEND_V21_ADMIT', True):
-                new_lift = _desc.admittance_lift(fmax_d, self.adm_lift)
+                new_lift = _desc.admittance_lift2(
+                    fmax_d, self.adm_lift,
+                    strong=_ablation('EPR_DESCEND_V22_ADMIT2', True))
                 if new_lift > self.adm_lift:
                     self.adm_events += 1
                 self.adm_lift = new_lift
                 if self.adm_lift > 0.0:
-                    des = self.grasp_pos + np.array(
-                        [0.0, 0.0, self.adm_lift])
+                    des = des + np.array([0.0, 0.0, self.adm_lift])
             if _ablation('EPR_DESCEND_V21_SOFT', True):
                 ps = _desc.soft_pos_step(
                     ps, float(env.tgt_pos[s][2] - self.grasp_pos[2]))
@@ -1011,9 +1038,11 @@ class _ArmExpert:
                 v19_predict=_ablation('EPR_CLOSE_V19_PREDICT', True),
                 v19_rate=_ablation('EPR_CLOSE_V19_RATE', True),
                 ) if close_v17 else None
-            self._trace_spike('close', env.forces[s][0],
-                              env.forces[s][1],
-                              dec['reason'] if dec else 'v16')
+            self._trace_spike(
+                'close', env.forces[s][0], env.forces[s][1],
+                dec['reason'] if dec else 'v16',
+                xy_err_m=float(np.linalg.norm(
+                    env.tgt_pos[s][:2] - self.grasp_pos[:2])))
             if dec is not None:
                 self.close_reason_counts[dec['reason']] = \
                     self.close_reason_counts.get(dec['reason'], 0) + 1
