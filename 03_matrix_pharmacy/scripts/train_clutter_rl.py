@@ -281,12 +281,18 @@ def collect_demos(env, expert, episodes, seed0=1000, curriculum=2, noise=0.0, ag
 
 
 def fit_policy(agent, obs, cobs, act, ret, epochs=80, batch=128, lr_actor=1.5e-3, lr_critic=1.5e-3,
-               seed=0, tag='bc', val_obs=None, val_act=None):
+               seed=0, tag='bc', val_obs=None, val_act=None, sample_weight=None):
     """Actor BC + critic value fit. If val_obs/val_act (clean expert demos) are given, the best
     actor snapshot is selected by MSE on that validation set (including the epoch-0 network),
     not by the training loss on the mixed dataset."""
     rng = np.random.default_rng(seed)
     n = len(obs)
+    # v14: optional per-sample BC weight (transition-window samples x2).
+    # Normalised to mean 1 so lr/loss scale are unchanged; None = old path.
+    sw = None
+    if sample_weight is not None and len(sample_weight) == n and n:
+        sw = np.asarray(sample_weight, dtype=float)
+        sw = sw / max(float(sw.mean()), 1e-9)
     # anti-collapse: fit on the frozen normalized observations (stats fitted on BC demos)
     nobs = agent._norm_actor(obs)
     ncobs = agent._norm_critic(cobs)
@@ -336,6 +342,8 @@ def fit_policy(agent, obs, cobs, act, ret, epochs=80, batch=128, lr_actor=1.5e-3
             mean, cache = agent.actor.forward(noisy)
             # anti-collapse: weighted Huber (pos 2, rot 1, gripper 4) instead of plain MSE
             loss, dmean = weighted_huber_loss_and_grad(mean, act[mb], BC_WEIGHTS)
+            if sw is not None:
+                dmean = dmean * sw[mb][:, None]
             tot += loss
             nb += 1
             dW, db = agent.actor.backward(cache, dmean)

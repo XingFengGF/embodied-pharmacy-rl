@@ -45,6 +45,7 @@ from g1_dual_arm_ik import axis_angle, rot_err, rot_z
 from clutter_env import ClutterEnv, ACT_DIM, ACT_POS, ACT_ROT, GRIPPER_CMD_MAX, SIDES
 from skill_cfg import grasp_z as _grasp_z
 import identity as _identity  # v10 pluggable drug-identity source
+import rel_surface as _rel  # v14 relative-surface descend diagnostic
 
 
 def wrap_pi(a):
@@ -111,6 +112,13 @@ class _ArmExpert:
         self.target_up_z = 1.0       # target up_z at setup (side pinch)
         self.rel_yaw = 0.0           # box yaw minus hand yaw at setup (rad)
         self.desc_contact_cnt = 0    # v13: sustained single-finger contact in descend
+        # v14: relative-surface descend diagnostic (FastWhirl-inspired
+        # quantity only): last contact coords in box frame, slip since
+        # previous sample, and the directed retry offset they imply.
+        self.desc_surf_prev = None   # np array (lat, front_back, up) m
+        self.desc_surf_last = None
+        self.desc_slip_last = None
+        self.retry_lat_off = 0.0     # directed offset for next retry
 
     # state that is rolled back during DAgger policy steps so the state machine only advances
     # on steps where its own action was actually executed (see ClutterExpert.act(advance=False))
@@ -123,6 +131,7 @@ class _ArmExpert:
         'retreat_wait', '_moved_cnt', 'rescan_cycles', 'drop_cnt',
         'reorient_stage', 'reorient_angle', 'reorient_extra', 'R_mid',
         'cmd_grasp', 'target_up_z', 'rel_yaw', 'desc_contact_cnt',
+        'desc_surf_prev', 'desc_surf_last', 'desc_slip_last', 'retry_lat_off',
     )
 
     def snapshot(self):
@@ -399,6 +408,9 @@ class _ArmExpert:
             if t['kind'] == 'box' else float(psi - theta)
         self.target_up_z = float(np.asarray(
             t.get('up', [0, 0, 1]), dtype=float)[2])
+        if self.attempts == 0:
+            self.retry_lat_off = 0.0
+            self.desc_surf_prev = None
         self._refresh_grasp(env)
 
     def _refresh_grasp(self, env):
@@ -406,7 +418,10 @@ class _ArmExpert:
         t = self.target
         c = np.asarray(t['center'], dtype=float)
         # lateral search offset on retries: one-finger contact means the estimate is a bit off
-        off = [0.0, 0.008, -0.008, 0.016, -0.016][min(self.attempts, 4)]
+        # v14: directed offset from the relative-surface contact side
+        # wins over the blind search table when evidence exists
+        off = self.retry_lat_off or \
+            [0.0, 0.008, -0.008, 0.016, -0.016][min(self.attempts, 4)]
         if off != 0.0:
             lat = np.cross(np.asarray(t['up'], dtype=float), np.asarray(t['front'], dtype=float))
             lat[2] = 0.0
@@ -640,11 +655,46 @@ class _ArmExpert:
             # a pad in descend, so normal picks are unaffected.
             fmin_d = float(env.forces[s].min())
             fmax_d = float(env.forces[s].max())
+            # v14 relative-surface sample: pinch point (TCP advanced by
+            # pinch_ahead along approach) in the box frame. Recorded on
+            # any pad load >1 N so the guard trigger carries where on
+            # the box surface the finger landed and how it slipped.
+            if fmax_d > 1.0 and self.target is not None:
+                try:
+                    a_w = env.Rtcp[s] @ env.ik.arm[s]['B_l'][:, 0]
+                    pinch = np.asarray(env.tcp[s], dtype=float) \
+                        + env.pinch_ahead * a_w
+                except Exception:
+                    pinch = np.asarray(self.grasp_pos, dtype=float)
+                coords = _rel.surface_coords(
+                    pinch, self.target['center'],
+                    self.target.get('up', [0, 0, 1]),
+                    self.target.get('front', [0, -1, 0]))
+                if self.desc_surf_prev is not None:
+                    self.desc_slip_last, _ = _rel.slip(
+                        self.desc_surf_prev, coords)
+                self.desc_surf_prev = coords
+                self.desc_surf_last = coords
             if (fmax_d > 6.0 and fmin_d < 0.35 * fmax_d) or fmax_d > 12.0:
                 self.desc_contact_cnt += 1
             else:
                 self.desc_contact_cnt = 0
             if self.desc_contact_cnt >= 3:
+                if self.desc_surf_last is not None:
+                    directed = _rel.suggested_retry_offset(
+                        self.desc_surf_last)
+                    if directed != 0.0:
+                        self.retry_lat_off = directed
+                    self._note(
+                        'descend surface coords lat=%.1fmm fb=%.1fmm '
+                        'up=%.1fmm slip=%s directed_off=%.1fmm' % (
+                            self.desc_surf_last[0] * 1e3,
+                            self.desc_surf_last[1] * 1e3,
+                            self.desc_surf_last[2] * 1e3,
+                            ('%.1fmm' % (float(np.linalg.norm(
+                                self.desc_slip_last)) * 1e3))
+                            if self.desc_slip_last is not None else 'n/a',
+                            self.retry_lat_off * 1e3))
                 self.attempts += 1
                 self.cmd = 0.0
                 self.desc_contact_cnt = 0

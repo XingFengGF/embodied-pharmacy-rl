@@ -50,6 +50,58 @@ except Exception:  # no motrixsim (synthetic checks): main() will refuse
 
 GAMMA = 0.99
 
+# v14 (LingYu-inspired): keep stage-transition segments in demos instead
+# of trimming them. Skill chaining loses exactly at the seams (grasp
+# success state vs lift_carry start distribution, seam zero-action), and
+# LingYu v1.1.0 long-task demos keep transitions uncut for the same
+# reason. We mark a window around every expert phase change, keep those
+# samples in BC (they already were -- success-only filter is per
+# episode, not per step; this makes retention explicit and measured),
+# up-weight them in the BC fit, and report their share separately.
+TRANSITION_WINDOW = 10        # steps either side of a phase change
+TRANSITION_WEIGHT = 2.0       # BC sample weight inside the window
+
+
+def transition_mask(phases_seq, window=TRANSITION_WINDOW):
+    """phases_seq: per-step tuple/dict of expert phases. Returns bool
+    array, True within `window` steps of any phase change (either arm).
+    Pure logic, synthetic-tested; empty input -> empty mask."""
+    n = len(phases_seq)
+    mask = np.zeros(n, dtype=bool)
+    if n == 0:
+        return mask
+    def key(ph):
+        return tuple(sorted(ph.items())) if isinstance(ph, dict) else ph
+    keys = [key(ph) for ph in phases_seq]
+    for i in range(1, n):
+        if keys[i] != keys[i - 1]:
+            mask[max(0, i - window):min(n, i + window)] = True
+    return mask
+
+
+def training_record_template(skill=''):
+    """v14 ABot-Sim-style training-record table (template only; the
+    training algorithm is unchanged). ABot-Sim reported ~1000 pure-sim
+    trajectories fine-tuned to 91.67% real success on shelf restocking;
+    the comparable quantities for our records are demo count, fine-tune
+    rounds and success by caliber -- recorded side by side so the
+    2027-01-08 decision and MODEL.md cite measured numbers, not vibes.
+    External figure is a feed summary, unverified against the paper;
+    do not copy it into submission material without checking source."""
+    return (
+        '# 训练记录 %s\n\n'
+        '| 项 | 本轮实测 | ABot-Sim 对照（外部摘要，未核原文） |\n'
+        '|---|---|---|\n'
+        '| 演示条数（成功局/采集局） | TODO | 约 1000 条纯仿真轨迹 |\n'
+        '| 演示步数 / 过渡段占比 | TODO | 长任务过渡段保留 |\n'
+        '| BC epochs / DAgger 轮次 | TODO | 微调（细节未核） |\n'
+        '| placed 成功率（局数/种子块） | TODO | 真机 91.67%%（拣选） |\n'
+        '| 力口径成功率（>18N 失败） | TODO | 无对应口径 |\n'
+        '| crush 率 / 峰值力 p95 | TODO | 无对应口径 |\n'
+        '| ckpt 文件 | TODO | - |\n\n'
+        '注：对照列仅作量级参考；初赛口径以 placed/力口径双报为准，'
+        '判定种子块 970000 不参与选模。\n' % (skill or '<skill>'))
+
 
 # ---------------------------------------------------------------------- worker
 _PREROLL_SKILLS = ('lift_carry', 'place')
@@ -69,6 +121,8 @@ def _skill_episode(skill_env, expert, agent, seed, policy_prob, rng, determinist
         return {'obs': np.zeros((0,) + np.asarray(obs).shape),
                 'cobs': np.zeros((0,) + np.asarray(skill_env.critic_obs).shape),
                 'act': np.zeros((0, 14)), 'ret': np.zeros((0,)),
+                'trans': np.zeros((0,), dtype=bool),
+                'wgt': np.zeros((0,)),
                 'stat': {'seed': seed, 'success': False,
                          'placed_success': False, 'force_success': False,
                          'scene_type': info.get(
@@ -96,6 +150,8 @@ def _skill_episode(skill_env, expert, agent, seed, policy_prob, rng, determinist
                              'preroll_fail_reason'),
                          'first_forces': list(info.get('first_forces_reset', [])),
                          'expert_phases': dict(skill_env.expert.phases),
+                         'transition_steps': 0,
+                         'transition_frac': 0.0,
                          'return': 0.0}}
     # v6 ROOT CAUSE: expert must be skill_env.expert (the instance that ran
     # pre-roll) and must NOT be reset for pre-roll skills. v5 created a second
@@ -107,6 +163,7 @@ def _skill_episode(skill_env, expert, agent, seed, policy_prob, rng, determinist
     if skill_env.skill not in _PREROLL_SKILLS:
         expert.reset()
     ep_obs, ep_cobs, ep_act, ep_rew = [], [], [], []
+    ep_phases = []  # v14 transition-window marking
     peak = 0.0
     peak_step = -1
     first_forces = []
@@ -136,6 +193,7 @@ def _skill_episode(skill_env, expert, agent, seed, policy_prob, rng, determinist
         ep_cobs.append(np.asarray(skill_env.critic_obs).copy())
         ep_act.append(np.clip(a_exp, -1.0, 1.0))
         phases_before = dict(expert.phases)
+        ep_phases.append(phases_before)
         obs, r, done, info = skill_env.step(a_exec)
         ep_rew.append(r)
         # arm that produced the largest finger force this step
@@ -170,8 +228,11 @@ def _skill_episode(skill_env, expert, agent, seed, policy_prob, rng, determinist
         rets = rs[::-1]
     else:
         rets = [float('nan')] * len(ep_rew)
+    trans = transition_mask(ep_phases)
+    wgt = np.where(trans, TRANSITION_WEIGHT, 1.0)
     return {'obs': np.asarray(ep_obs), 'cobs': np.asarray(ep_cobs),
             'act': np.asarray(ep_act), 'ret': np.asarray(rets),
+            'trans': trans, 'wgt': wgt,
             'stat': {'seed': seed, 'success': ok, 'placed_success': placed_ok,
                      'force_success': ok,
                      'scene_type': info.get('scene_type', 'normal'),
@@ -198,6 +259,9 @@ def _skill_episode(skill_env, expert, agent, seed, policy_prob, rng, determinist
                      'crush_phase': crush_phase,
                      'first_forces': first_forces,
                      'expert_phases': dict(expert.phases),
+                     'transition_steps': int(trans.sum()),
+                     'transition_frac': round(
+                         float(trans.mean()) if len(trans) else 0.0, 3),
                      'return': round(float(sum(ep_rew)), 2)}}
 
 
@@ -384,6 +448,10 @@ def main():
                    'skill_specs': {s: SKILLS[s] for s in skills}}, f,
                   ensure_ascii=False, indent=2, default=str)
     print('[run] out_dir=%s allocation=%s' % (out_dir, alloc), flush=True)
+    with open(os.path.join(out_dir, 'training_record.md'), 'w',
+              encoding='utf-8') as f:
+        for s_ in skills:
+            f.write(training_record_template(s_) + '\n')
 
     env_kwargs = dict(seed=args.seed, use_perception=bool(args.perception),
                       force_shield=not args.no_force_shield,
@@ -394,7 +462,7 @@ def main():
     for s in skills:
         pools[s] = start_line(s, alloc[s], env_kwargs, agent_kwargs)
         agents[s] = PPOAgent(**agent_kwargs)
-        data[s] = {'obs': [], 'cobs': [], 'act': [], 'ret': []}
+        data[s] = {'obs': [], 'cobs': [], 'act': [], 'ret': [], 'wgt': []}
     mf = open(os.path.join(out_dir, 'metrics.csv'), 'w', newline='', encoding='utf-8')
     mw = csv.writer(mf)
     mw.writerow(METRICS_FIELDS)  # v7: rows built via metrics_row(), never short
@@ -425,6 +493,7 @@ def main():
                         data[s]['cobs'] += list(r['cobs'])
                         data[s]['act'] += list(r['act'])
                         data[s]['ret'] += list(r['ret'])
+                        data[s]['wgt'] += list(r.get('wgt', []))
                 # collect denominator = usable (pre-roll-ok) episodes only;
                 # pre-roll failures are gated on their own rate (per scene
                 # and pooled), not folded into collect. collect_success is
@@ -458,7 +527,9 @@ def main():
                     fit_policy(agents[s], obs, np.asarray(data[s]['cobs'], dtype=float),
                                np.asarray(data[s]['act'], dtype=float),
                                np.asarray(data[s]['ret'], dtype=float),
-                               epochs=args.bc_epochs, seed=args.seed + rnd, tag=s)
+                               epochs=args.bc_epochs, seed=args.seed + rnd, tag=s,
+                               sample_weight=np.asarray(data[s]['wgt'],
+                                                        dtype=float))
                     agents[s].save(os.path.join(out_dir, 'ckpt_skill_%s.npz' % s))
                 line_stats[s] = (stats, collect_sr, collect_dual, gate_report)
                 if s in blocked:
