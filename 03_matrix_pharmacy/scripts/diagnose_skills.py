@@ -130,7 +130,35 @@ def summarize(stats):
             [st.get('close_corner_freezes', 0) for st in stats])), 2),
         'close_df_freezes_mean': round(float(np.mean(
             [st.get('close_df_freezes', 0) for st in stats])), 2),
+        # v18: full close-reason accounting (doc 48 blind spot:
+        # over_safe/contact interventions were uncounted, freeze
+        # mean 0.0 was uninterpretable). reason hist = total close
+        # steps by branch; intervention = non-free steps/episode;
+        # per-episode rows enable same-seed ablation on/off diff
+        # (cmd hash differs => curve ran, even if rates coincide)
+        'close_reason_hist': _reason_hist(stats),
+        'close_intervention_steps': _count_dist(
+            [st.get('close_intervention_steps', 0) for st in stats]),
+        'close_steps': _count_dist(
+            [st.get('close_steps', 0) for st in stats]),
+        'close_episodes': [
+            {'seed': st.get('seed'),
+             'reasons': st.get('close_reason_counts') or {},
+             'intervention_steps': st.get(
+                 'close_intervention_steps', 0),
+             'close_steps': st.get('close_steps', 0),
+             'cmd_hash': st.get('close_cmd_hash') or {},
+             'peak_force': st.get('peak_force')}
+            for st in stats],
     }
+
+
+def _reason_hist(stats):
+    hist = {}
+    for st in stats:
+        for k, v in (st.get('close_reason_counts') or {}).items():
+            hist[str(k)] = hist.get(str(k), 0) + int(v)
+    return hist
 
 
 def _count_dist(values):

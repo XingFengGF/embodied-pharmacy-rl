@@ -156,6 +156,17 @@ class _ArmExpert:
         self.directed_offs = []         # applied directed offsets (m)
         self.close_corner_freezes = 0   # v17 corner interventions (steps)
         self.close_df_freezes = 0       # v17 df/dt freezes (steps)
+        # v18: full close-reason accounting. v17 counted only
+        # corner/df_freeze; over_safe (fmax>f_safe freeze+backoff)
+        # and contact (scaled creep) interventions were invisible,
+        # so gate-B ablation freeze-mean 0.0 could not distinguish
+        # "curve not running" from "curve intervening via the
+        # uncounted branches" (doc 48). Count every close step.
+        self.close_reason_counts = {'free': 0, 'contact': 0,
+                                    'corner': 0, 'over_safe': 0,
+                                    'df_freeze': 0}
+        self.close_steps = 0            # close steps decided (v17 on)
+        self.close_cmd_hash = 0         # rolling hash of cmd, close phase
 
     # state that is rolled back during DAgger policy steps so the state machine only advances
     # on steps where its own action was actually executed (see ClutterExpert.act(advance=False))
@@ -173,6 +184,7 @@ class _ArmExpert:
         'active_lat_off', 'directed_tried_sign', 'close_pause_total',
         'close_prev_fmax', 'guard_trigger_count', 'directed_offs',
         'close_corner_freezes', 'close_df_freezes',
+        'close_reason_counts', 'close_steps', 'close_cmd_hash',
     )
 
     def snapshot(self):
@@ -880,6 +892,10 @@ class _ArmExpert:
                 self.rel_yaw, side_lying=self.target_up_z < 0.30,
                 prev_fmax=self.close_prev_fmax,
                 f_hi=f_hi, f_safe=f_safe) if close_v17 else None
+            if dec is not None:
+                self.close_reason_counts[dec['reason']] = \
+                    self.close_reason_counts.get(dec['reason'], 0) + 1
+                self.close_steps += 1
             if self.t_phase > 2:
                 ramp = 0.008 if self.target_up_z < 0.30 else 0.015
                 ramp *= max(0.35, 1.0 - abs(self.rel_yaw)
@@ -923,6 +939,13 @@ class _ArmExpert:
                 # first 2 steps: no ramp (v16 parity), backoff only
                 self.cmd = max(0.0, self.cmd - dec['backoff'])
             self.close_prev_fmax = fmax
+            # v18: per-episode cmd trajectory hash (close phase).
+            # Ablation on/off same-seed comparison: identical hash +
+            # identical reason counts = curve truly inert; differing
+            # hash = curve ran even if summary rates coincide.
+            self.close_cmd_hash = (self.close_cmd_hash * 131
+                                   + int(round(self.cmd * 10000.0))) \
+                % 2147483647
             if fmax > f_abort and self.t_phase > 6:
                 # one finger jammed against the object/neighbour: release immediately, do not crush
                 self.attempts += 1

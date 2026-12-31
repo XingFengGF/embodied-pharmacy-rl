@@ -114,7 +114,9 @@ def _contact_baseline(expert):
     return {side: (getattr(arm, 'guard_trigger_count', 0),
                    len(getattr(arm, 'directed_offs', [])),
                    getattr(arm, 'close_corner_freezes', 0),
-                   getattr(arm, 'close_df_freezes', 0))
+                   getattr(arm, 'close_df_freezes', 0),
+                   dict(getattr(arm, 'close_reason_counts', {}) or {}),
+                   getattr(arm, 'close_steps', 0))
             for side, arm in expert.arms.items()}
 
 
@@ -123,19 +125,34 @@ def _contact_stats(expert, base=None):
     directed-offset magnitudes (mm), close corner/df freeze steps.
     base=None reports cumulative counters (pre-roll failure path,
     where the counters ARE the pre-roll evidence)."""
-    guard = corner = df = 0
+    guard = corner = df = steps = 0
     offs_mm = []
+    reasons = {}
+    cmd_hashes = {}
     for side, arm in expert.arms.items():
-        g0, n0, c0, d0 = (base or {}).get(side, (0, 0, 0, 0))
+        g0, n0, c0, d0, r0, s0 = (base or {}).get(
+            side, (0, 0, 0, 0, {}, 0))
         guard += getattr(arm, 'guard_trigger_count', 0) - g0
         corner += getattr(arm, 'close_corner_freezes', 0) - c0
         df += getattr(arm, 'close_df_freezes', 0) - d0
+        steps += getattr(arm, 'close_steps', 0) - s0
+        for k, v in (getattr(arm, 'close_reason_counts', {})
+                     or {}).items():
+            reasons[k] = reasons.get(k, 0) + int(v) - int(r0.get(k, 0))
+        cmd_hashes[side] = int(getattr(arm, 'close_cmd_hash', 0))
         offs_mm += [round(abs(o) * 1e3, 2)
                     for o in getattr(arm, 'directed_offs', [])[n0:]]
+    # v18: intervention steps = every non-free close decision
+    # (contact creep scaling counts: ramp differs from v16 there)
+    interv = sum(v for k, v in reasons.items() if k != 'free')
     return {'guard_trigger_count': int(guard),
             'directed_off_mm': offs_mm,
             'close_corner_freezes': int(corner),
-            'close_df_freezes': int(df)}
+            'close_df_freezes': int(df),
+            'close_reason_counts': reasons,
+            'close_steps': int(steps),
+            'close_intervention_steps': int(interv),
+            'close_cmd_hash': cmd_hashes}
 
 
 def _skill_episode(skill_env, expert, agent, seed, policy_prob, rng, deterministic=False):
