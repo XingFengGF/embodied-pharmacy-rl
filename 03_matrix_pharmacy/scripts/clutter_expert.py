@@ -119,6 +119,11 @@ class _ArmExpert:
         self.desc_surf_last = None
         self.desc_slip_last = None
         self.retry_lat_off = 0.0     # directed offset for next retry
+        # v15: per-finger force contact side (lat position estimate was
+        # mixed 2:1 in the v14 small sample and cannot name the finger)
+        self.contact_side_last = None   # finger index 0/1 or None
+        self.contact_fdiff_last = 0.0   # |f0-f1| at guard trigger (N)
+        self.close_pause_cnt = 0        # first-contact pause steps
 
     # state that is rolled back during DAgger policy steps so the state machine only advances
     # on steps where its own action was actually executed (see ClutterExpert.act(advance=False))
@@ -132,6 +137,7 @@ class _ArmExpert:
         'reorient_stage', 'reorient_angle', 'reorient_extra', 'R_mid',
         'cmd_grasp', 'target_up_z', 'rel_yaw', 'desc_contact_cnt',
         'desc_surf_prev', 'desc_surf_last', 'desc_slip_last', 'retry_lat_off',
+        'contact_side_last', 'contact_fdiff_last', 'close_pause_cnt',
     )
 
     def snapshot(self):
@@ -147,6 +153,36 @@ class _ArmExpert:
 
     def _max_attempts(self, env):
         return int(getattr(env, 'expert_cfg', {}).get('max_attempts', 5))
+
+    def _finger_lat_signs(self, env):
+        """Sign of each finger along the box lateral axis, measured from
+        finger-link geometry when the env exposes it; fallback assumes
+        finger order [r, l] sits at (+lat, -lat). The source is logged
+        at guard trigger so the small sample can validate the mapping
+        (same-sign rate of directed_off)."""
+        try:
+            _, axes = _rel.box_frame(
+                self.target['center'], self.target.get('up', [0, 0, 1]),
+                self.target.get('front', [0, -1, 0]))
+            lat_axis = axes[0]
+            signs = []
+            for tag in ('r', 'l'):
+                link = env.model.get_link(
+                    '%s_gripper_%s_finger_link' % (self.side, tag))
+                try:
+                    pos = np.asarray(link.get_position(env.data),
+                                     dtype=float)[:3]
+                except Exception:
+                    pos = np.asarray(link.get_pose(env.data),
+                                     dtype=float)[:3]
+                signs.append(1.0 if float(
+                    (pos - np.asarray(self.grasp_pos, dtype=float))
+                    @ lat_axis) >= 0.0 else -1.0)
+            if signs[0] != signs[1]:
+                return tuple(signs), 'geom'
+        except Exception:
+            pass
+        return (1.0, -1.0), 'fallback'
 
     def _recover_to_select(self, env, reason):
         """v4 failure recovery: slip/drop/empty grasp returns to select for a re-grasp
@@ -680,21 +716,24 @@ class _ArmExpert:
             else:
                 self.desc_contact_cnt = 0
             if self.desc_contact_cnt >= 3:
-                if self.desc_surf_last is not None:
-                    directed = _rel.suggested_retry_offset(
-                        self.desc_surf_last)
-                    if directed != 0.0:
-                        self.retry_lat_off = directed
-                    self._note(
-                        'descend surface coords lat=%.1fmm fb=%.1fmm '
-                        'up=%.1fmm slip=%s directed_off=%.1fmm' % (
-                            self.desc_surf_last[0] * 1e3,
-                            self.desc_surf_last[1] * 1e3,
-                            self.desc_surf_last[2] * 1e3,
-                            ('%.1fmm' % (float(np.linalg.norm(
-                                self.desc_slip_last)) * 1e3))
-                            if self.desc_slip_last is not None else 'n/a',
-                            self.retry_lat_off * 1e3))
+                # v15: contact side from per-finger force (the loaded
+                # finger), offset opposing it scaled by force diff.
+                # v14 lat sign was mixed 2:1 -- log-only cross-check.
+                f0_d, f1_d = float(env.forces[s][0]), float(env.forces[s][1])
+                signs, sign_src = self._finger_lat_signs(env)
+                directed = _rel.force_directed_offset(f0_d, f1_d, signs)
+                self.contact_side_last = _rel.contact_side(f0_d, f1_d)
+                self.contact_fdiff_last = abs(f0_d - f1_d)
+                if directed != 0.0:
+                    self.retry_lat_off = directed
+                self._note(
+                    'descend contact side=%s f0=%.1f f1=%.1f fdiff=%.1f '
+                    'directed_off=%.1fmm sign_src=%s lat_log=%.1fmm' % (
+                        self.contact_side_last, f0_d, f1_d,
+                        self.contact_fdiff_last,
+                        self.retry_lat_off * 1e3, sign_src,
+                        (self.desc_surf_last[0] * 1e3
+                         if self.desc_surf_last is not None else float('nan'))))
                 self.attempts += 1
                 self.cmd = 0.0
                 self.desc_contact_cnt = 0
@@ -769,7 +808,22 @@ class _ArmExpert:
                 ramp = 0.008 if self.target_up_z < 0.30 else 0.015
                 ramp *= max(0.35, 1.0 - abs(self.rel_yaw)
                             / math.radians(25.0))
-                self.cmd = min(1.0, self.cmd + ramp)
+                # v15 first-contact pause: one pad loaded, other free ->
+                # hold cmd so the free pad arrives instead of the loaded
+                # pad pushing the box off-centre. Capped at 40 steps so
+                # a corner contact still progresses to the v12 backoff /
+                # abort logic below; normal pinch (both pads load
+                # together) never pauses.
+                if _rel.first_contact_pause(float(env.forces[s][0]),
+                                            float(env.forces[s][1])) \
+                        and self.close_pause_cnt < 40:
+                    self.close_pause_cnt += 1
+                else:
+                    if not _rel.first_contact_pause(
+                            float(env.forces[s][0]),
+                            float(env.forces[s][1])):
+                        self.close_pause_cnt = 0
+                    self.cmd = min(1.0, self.cmd + ramp)
             fmin = float(env.forces[s].min())
             fmax = float(env.forces[s].max())
             kind = self.target_kind or 'box'

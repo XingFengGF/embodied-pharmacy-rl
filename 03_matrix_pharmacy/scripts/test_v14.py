@@ -58,8 +58,9 @@ src = read('clutter_expert.py')
 check('expert imports rel_surface', 'import rel_surface as _rel' in src)
 check('descend samples surface coords on pad load',
       'surface_coords(' in src and 'fmax_d > 1.0' in src)
+# v15 superseded: directed offset now from per-finger force, lat log-only
 check('guard trigger sets directed retry offset',
-      'suggested_retry_offset(' in src and 'self.retry_lat_off = directed' in src)
+      'force_directed_offset(' in src and 'self.retry_lat_off = directed' in src)
 check('directed offset wins over blind table',
       'off = self.retry_lat_off or' in src)
 check('v14 state in snapshot keys',

@@ -81,3 +81,48 @@ def suggested_retry_offset(coords, min_off=0.004, max_off=0.016):
     if abs(lat) < min_off:
         return 0.0
     return float(-np.sign(lat) * min(abs(lat), max_off))
+
+
+# ------------------------------------------------ v15 per-finger force side
+# v14 small sample: lat sign from the pinch-point position estimate was
+# mixed ~2:1 across sides -- position cannot tell which finger touched.
+# Industry practice (tactile parallel grippers) decides the contact side
+# from per-finger force: the loaded finger IS the contact side, first
+# contact pauses that finger, and the retry/centre correction opposes
+# the loaded side with magnitude scaled by the force difference
+# (admittance-style). lat stays as a log-only cross-check.
+
+def contact_side(f0, f1, ratio=0.35):
+    """Index (0/1) of the single loaded finger, or None when both pads
+    are loaded comparably (a real pinch) or neither is loaded."""
+    f = [float(f0), float(f1)]
+    i = 0 if f[0] >= f[1] else 1
+    if f[i] <= 0.0 or f[1 - i] >= ratio * f[i]:
+        return None
+    return i
+
+
+def force_directed_offset(f0, f1, finger_lat_signs,
+                          min_off=0.004, max_off=0.016, diff_full=20.0):
+    """Retry lateral offset (metres, box-lateral axis) opposing the
+    force-loaded finger. Magnitude scales with the force difference:
+    diff 0 -> min_off, diff >= diff_full -> max_off (same 4..16 mm
+    clamp as the v13/v14 search range). finger_lat_signs[i] = sign of
+    finger i's position along the box lateral axis (+1/-1), measured
+    from finger geometry when available. No clear single-finger side
+    -> 0.0, caller falls back to the blind offset table."""
+    i = contact_side(f0, f1)
+    if i is None:
+        return 0.0
+    sign = float(np.sign(float(finger_lat_signs[i]))) or 1.0
+    diff = abs(float(f0) - float(f1))
+    mag = min_off + (max_off - min_off) * min(diff / diff_full, 1.0)
+    return float(-sign * mag)
+
+
+def first_contact_pause(f0, f1, f_contact=1.0, ratio=0.35):
+    """Close phase: one finger in contact, the other still free ->
+    pause closing so the free finger can arrive instead of the loaded
+    finger pushing the box off-centre (first-contact pause)."""
+    i = contact_side(f0, f1, ratio=ratio)
+    return i is not None and max(float(f0), float(f1)) > f_contact
