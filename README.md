@@ -141,6 +141,18 @@ T-02 独立评估（run23 PPO checkpoint，报告见 `01_文档/03_评估报告_
 - 门槛 B `grasp` normal 小样本 placed 0.900 / force 0.850（v10 的 100 局为 0.96 / 0.77，小样本仅作定位）；力尖峰 16/20 在 close，fmax 中位 4.69 N，少数局尖峰拉高 p95。
 - v12 修复未对症 orient 主因，按 31 号文档停在第 1 步回传，未跑 100 局门槛、未进第 3 步训练。当前核心瓶颈仍是 **orient 专家策略本身**。
 
+### 3.9 第十三至十四轮 v13–v14：descend 护栏、定向偏移探针与初赛/决赛分层
+
+完整说明见 `01_文档/33_v13方案2-orient降级与descend修复.md` 至 `01_文档/37_v14第0-1步小样本本地回传结果.md`（含 `35_v14初赛决赛分层整合.md`）。v13 新增 descend 力护栏与 orient 降级不阻塞；v14 增加相对表面 descend 诊断、转移保持与初赛/决赛分层。自检 v13 16 组 **523 项**、v14 17 组 **550 项**全过。
+
+**v13 第 0–1 步小样本（`diagnose_v13_orient20` / `diagnose_v13_grasp20`）**：
+- orient 三场景仍全 0%（inverted / side / tilted），>18N 率 50% / 80% / 60%；descend 护栏对 side/tilted 的 descend 压盒有部分缓解（descend crush 15→6、8→6，fmax 中位 32.84→26.33 N、26.76→20.96 N），但单指压盒未消失、峰值/失败大量转到 done/select，inverted 与 v12 完全一致。
+- grasp 门槛 A normal：placed 1.000 / force 1.000 PASS，crush 0，>18N 率 0，peakF_p95 5.74 N，峰值相位 close 20/20，护栏未误触发正常抓取。
+
+**v14 第 0–1 步小样本（`diagnose_v14_orient20` / `diagnose_v14_grasp20` / `probe_v14_surface.log`）**：
+- orient 三场景仍 0 / 0 / 0，>18N 率 40% / 70% / 65%，descend crush 与 v13 持平（side 6 / tilted 8）；grasp 门槛 A normal placed 1.000 / force 1.000 PASS、peakF_p95 5.71 N，护栏无回归。
+- 逐局 surface coords 探针显示定向偏移方向**不稳定**：side `lat` 正 13 / 负 7、tilted 正 15 / 负 7，幅值聚在 ±15–16 mm（tilted 另有 ±30 mm），符号两侧都有，说明捏取点估计能反映「偏了约半指宽」但不能稳定判断哪只指垫接触。按 36 号文档停在第 1 步回传，未硬跑第 2 步 100 局门槛；后续需改为基于分指力（fmin/fmax）判定接触侧。
+
 ---
 
 ## 4. 仓库内容（原样目录结构）
@@ -150,7 +162,7 @@ README.md                              本文件（背景 / 目标 / 问题 / �
 00_README_迁移说明.md                   迁移与目录说明
 AGENTS.md, CLAUDE.md                    协作 agent 说明
 01_文档/                                设计、Sprint 0 审计、环境配置、接入指南、
-                                        03/04/06/07/08/09/10/11/12/13/14/15–32 各阶段评估与回传报告
+                                        03/04/06/07/08/09/10/11/12/13/14/15–37 各阶段评估与回传报告
 competition_submission/                 比赛提交骨架（run_control / run_model、src 适配层与文档）
 03_matrix_pharmacy/
   README.md, CREDITS.md                 场景说明与素材来源
@@ -176,8 +188,8 @@ competition_submission/                 比赛提交骨架（run_control / run_m
     eval.csv / eval_summary.json / .log；v5 技能线 logs/skills/run_20261229_220435、
     ablation_no_hard_clamp、run_full_20261229_224335 与 v5_expert_c1_20 专家对照；
     v9 专家 c1 100 局双口径 v9_expert_c1_100_{dev,comp}、v10 门槛 A/B 诊断
-    diagnose_v10_gate*.{json,log} 及 v12 小样本相位复跑
-    diagnose_v12_{orient,grasp}20.{json,log}
+    diagnose_v10_gate*.{json,log} 及 v12/v13/v14 小样本相位与 descend 诊断
+    diagnose_v1{2,3,4}_{orient,grasp}20.{json,log}、probe_v14_surface.log
 04_medicine_yolo/
   README.md, requirements.txt           视觉模块说明与依赖
   configs/                              数据与训练配置（含 160 张隔离集 data_clutter_holdout.yaml）
@@ -208,6 +220,6 @@ competition_submission/                 比赛提交骨架（run_control / run_m
 - `.claude/settings.local.json`（含 `SWITCHBOARD_CLONE_TOKEN`）
 - `07_switchboard/HUB_INFO.md`（含 Hub 加入密钥）
 
-其余所有文件（含 `.switchboard/config.json`、`hook.mjs`、IDE 与 MCP 配置、环境配置与接入指南、协作说明）均按原样保留；这些配置中的鉴权字段均使用环境变量占位符，不含真实密钥。模型权重（`.npz` / `.pt` / `.torchscript` / `.onnx`）、采集数据集与其余历史训练日志因体积原因未上传；`03_matrix_pharmacy/logs/` 下仅公开了防塌缩、v3、v4 pose-oracle、v5 技能线与 v9/v10/v12 专家门槛诊断的文本指标与逐局评估结果。
+其余所有文件（含 `.switchboard/config.json`、`hook.mjs`、IDE 与 MCP 配置、环境配置与接入指南、协作说明）均按原样保留；这些配置中的鉴权字段均使用环境变量占位符，不含真实密钥。模型权重（`.npz` / `.pt` / `.torchscript` / `.onnx`）、采集数据集与其余历史训练日志因体积原因未上传；`03_matrix_pharmacy/logs/` 下仅公开了防塌缩、v3、v4 pose-oracle、v5 技能线与 v9/v10/v12/v13/v14 专家门槛诊断的文本指标与逐局评估结果。
 
 > 本仓库用于技术交流与问题讨论，未附加开源许可证；未经作者许可请勿商用或再分发。若你希望复现实验或讨论上述瓶颈，欢迎通过 GitHub Issue 交流。

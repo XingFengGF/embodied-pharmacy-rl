@@ -1,0 +1,111 @@
+﻿python.exe : Motphys profiler initialized: disabled
+所在位置 行:15 字符: 2069
++ ... ython.exe'; & $py -u 'scripts\diagnose_skills.py' --gate a --skills o ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Motphys profiler initialized: disabled:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] orient worker 1/11 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] orient worker 2/11 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] orient worker 3/11 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] orient worker 4/11 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] orient worker 5/11 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] orient worker 6/11 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] orient worker 7/11 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] orient worker 8/11 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] orient worker 9/11 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] orient worker 10/11 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] orient worker 11/11 ready
+[gate-a] orient     inverted  placed=0.000 force=0.000 target=0.98 FAIL peakF_p95=128.2 peak_step={'reset(<0)': 0, '0-2': 0, '3-10': 0, '11-50': 0, '>50': 20} firstF_max=0.0
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] orient worker 1/11 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] orient worker 2/11 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] orient worker 3/11 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] orient worker 4/11 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] orient worker 5/11 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] orient worker 6/11 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] orient worker 7/11 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] orient worker 8/11 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] orient worker 9/11 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] orient worker 10/11 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] orient worker 11/11 ready
+[gate-a] orient     side      placed=0.000 force=0.000 target=0.98 FAIL peakF_p95=84.0 peak_step={'reset(<0)': 0, '0-2': 0, '3-10': 0, '11-50': 0, '>50': 20} firstF_max=0.0
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] orient worker 1/11 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] orient worker 2/11 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] orient worker 3/11 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] orient worker 4/11 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] orient worker 5/11 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] orient worker 6/11 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] orient worker 7/11 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] orient worker 8/11 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] orient worker 9/11 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] orient worker 10/11 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] orient worker 11/11 ready
+[gate-a] orient     tilted    placed=0.000 force=0.000 target=0.98 FAIL peakF_p95=56.8 peak_step={'reset(<0)': 0, '0-2': 0, '3-10': 0, '11-50': 0, '>50': 20} firstF_max=0.0
+[diagnose] wrote logs\skills\diagnose_v14_orient20.json
+[diagnose] GATE FAILURES: [('a', 'orient', 'inverted'), ('a', 'orient', 'side'), ('a', 'orient', 'tilted')]

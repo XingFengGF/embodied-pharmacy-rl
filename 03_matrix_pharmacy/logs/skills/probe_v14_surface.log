@@ -1,0 +1,99 @@
+﻿python.exe : Motphys profiler initialized: disabled
+所在位置 行:15 字符: 2515
++ ... TEXITCODE"; & $py -u 'C:\Users\Lenovo\AppData\Local\Temp\probe_v14_su ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Motphys profiler initialized: disabled:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+=== scene=side eps=20 eps_with_surface=14 lines=20 success=0 crush=1 fell=4 timeout=15
+  lat: n=20 pos=13 neg=7 zero=0 median=14.70 mean=4.13 min=-16.60 max=16.80
+  directed_off: n=20 pos=7 neg=12 zero=1 median=-14.70 mean=-3.94
+  lats=[15.5, -15.4, 15.6, -16.6, 15.8, -14.7, 14.5, 15.6, -15.2, 16.2, 14.9, -14.2, -15.1, 16.8, 3.1, 16.1, -15.3, 15.4, 16.1, 13.4]
+  offs=[-15.5, 15.4, -15.6, 16.0, -15.8, 14.7, -14.5, -15.6, 15.2, -16.0, -14.9, 14.2, 15.1, -16.0, 0.0, -16.0, 15.3, -15.4, -16.0, -13.4]
+  LINE ep0 [left descend] descend surface coords lat=15.5mm fb=-22.9mm up=-0.4mm slip=0.1mm directed_off=-15.5mm
+  LINE ep2 [right descend] descend surface coords lat=-15.4mm fb=-22.1mm up=-0.4mm slip=0.4mm directed_off=15.4mm
+  LINE ep3 [left descend] descend surface coords lat=15.6mm fb=-24.8mm up=-0.3mm slip=0.3mm directed_off=-15.6mm
+  LINE ep4 [right descend] descend surface coords lat=-16.6mm fb=-19.3mm up=0.3mm slip=0.5mm directed_off=16.0mm
+  LINE ep4 [left descend] descend surface coords lat=15.8mm fb=-24.4mm up=-0.4mm slip=0.4mm directed_off=-15.8mm
+  LINE ep4 [left descend] descend surface coords lat=-14.7mm fb=-21.0mm up=-0.3mm slip=0.8mm directed_off=14.7mm
+  LINE ep4 [left descend] descend surface coords lat=14.5mm fb=-26.2mm up=-0.1mm slip=0.4mm directed_off=-14.5mm
+  LINE ep5 [left descend] descend surface coords lat=15.6mm fb=-21.0mm up=-0.5mm slip=0.5mm directed_off=-15.6mm
+  LINE ep6 [right descend] descend surface coords lat=-15.2mm fb=-24.7mm up=-0.9mm slip=0.4mm directed_off=15.2mm
+  LINE ep6 [left descend] descend surface coords lat=16.2mm fb=-23.2mm up=-0.1mm slip=0.3mm directed_off=-16.0mm
+  LINE ep7 [right descend] descend surface coords lat=14.9mm fb=-19.9mm up=-0.6mm slip=0.5mm directed_off=-14.9mm
+  LINE ep7 [right descend] descend surface coords lat=-14.2mm fb=-22.0mm up=0.0mm slip=0.3mm directed_off=14.2mm
+  LINE ep8 [right descend] descend surface coords lat=-15.1mm fb=-24.0mm up=-0.5mm slip=0.2mm directed_off=15.1mm
+  LINE ep11 [right descend] descend surface coords lat=16.8mm fb=-21.7mm up=0.6mm slip=0.2mm directed_off=-16.0mm
+  LINE ep12 [right descend] descend surface coords lat=3.1mm fb=97.0mm up=14.1mm slip=5.2mm directed_off=0.0mm
+  LINE ep13 [left descend] descend surface coords lat=16.1mm fb=-22.7mm up=-0.4mm slip=0.7mm directed_off=-16.0mm
+  LINE ep14 [right descend] descend surface coords lat=-15.3mm fb=-26.2mm up=1.1mm slip=0.5mm directed_off=15.3mm
+  LINE ep14 [left descend] descend surface coords lat=15.4mm fb=-25.2mm up=-0.4mm slip=1.0mm directed_off=-15.4mm
+  LINE ep16 [left descend] descend surface coords lat=16.1mm fb=-21.7mm up=-0.4mm slip=0.2mm directed_off=-16.0mm
+  LINE ep18 [right descend] descend surface coords lat=13.4mm fb=-18.1mm up=0.9mm slip=0.3mm directed_off=-13.4mm
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+=== scene=tilted eps=20 eps_with_surface=8 lines=22 success=0 crush=3 fell=8 timeout=9
+  lat: n=22 pos=15 neg=7 zero=0 median=15.10 mean=9.83 min=-30.90 max=31.90
+  directed_off: n=22 pos=7 neg=15 zero=0 median=-15.10 mean=-6.07
+  lats=[17.0, -18.7, -9.7, -13.3, -11.3, -12.4, 9.6, 25.2, 30.7, 30.2, 29.6, 31.4, -30.1, -30.9, 15.2, 15.1, 14.6, 15.1, 14.6, 31.9, 31.6, 30.8]
+  offs=[-16.0, 16.0, 9.7, 13.3, 11.3, 12.4, -9.6, -16.0, -16.0, -16.0, -16.0, -16.0, 16.0, 16.0, -15.2, -15.1, -14.6, -15.1, -14.6, -16.0, -16.0, -16.0]
+  LINE ep0 [right descend] descend surface coords lat=17.0mm fb=-23.4mm up=0.6mm slip=0.2mm directed_off=-16.0mm
+  LINE ep1 [right descend] descend surface coords lat=-18.7mm fb=-23.9mm up=22.0mm slip=0.4mm directed_off=16.0mm
+  LINE ep1 [right descend] descend surface coords lat=-9.7mm fb=-18.0mm up=23.5mm slip=0.3mm directed_off=9.7mm
+  LINE ep1 [right descend] descend surface coords lat=-13.3mm fb=-18.5mm up=20.2mm slip=0.2mm directed_off=13.3mm
+  LINE ep1 [right descend] descend surface coords lat=-11.3mm fb=-18.2mm up=22.2mm slip=0.4mm directed_off=11.3mm
+  LINE ep1 [right descend] descend surface coords lat=-12.4mm fb=-18.2mm up=21.2mm slip=0.4mm directed_off=12.4mm
+  LINE ep3 [right descend] descend surface coords lat=9.6mm fb=19.6mm up=58.6mm slip=7.2mm directed_off=-9.6mm
+  LINE ep8 [left descend] descend surface coords lat=25.2mm fb=-79.8mm up=5.4mm slip=2.1mm directed_off=-16.0mm
+  LINE ep8 [left descend] descend surface coords lat=30.7mm fb=-76.9mm up=6.9mm slip=0.5mm directed_off=-16.0mm
+  LINE ep8 [left descend] descend surface coords lat=30.2mm fb=-51.7mm up=-13.2mm slip=0.1mm directed_off=-16.0mm
+  LINE ep8 [left descend] descend surface coords lat=29.6mm fb=-52.3mm up=-13.6mm slip=0.7mm directed_off=-16.0mm
+  LINE ep8 [left descend] descend surface coords lat=31.4mm fb=-50.7mm up=-11.9mm slip=0.5mm directed_off=-16.0mm
+  LINE ep9 [left descend] descend surface coords lat=-30.1mm fb=81.0mm up=-2.6mm slip=0.6mm directed_off=16.0mm
+  LINE ep9 [left descend] descend surface coords lat=-30.9mm fb=78.7mm up=-9.4mm slip=0.7mm directed_off=16.0mm
+  LINE ep10 [left descend] descend surface coords lat=15.2mm fb=-25.3mm up=2.3mm slip=0.7mm directed_off=-15.2mm
+  LINE ep10 [left descend] descend surface coords lat=15.1mm fb=-25.2mm up=1.1mm slip=0.3mm directed_off=-15.1mm
+  LINE ep10 [left descend] descend surface coords lat=14.6mm fb=-25.1mm up=1.1mm slip=0.3mm directed_off=-14.6mm
+  LINE ep10 [left descend] descend surface coords lat=15.1mm fb=-24.9mm up=1.0mm slip=0.6mm directed_off=-15.1mm
+  LINE ep10 [left descend] descend surface coords lat=14.6mm fb=-26.3mm up=1.6mm slip=0.1mm directed_off=-14.6mm
+  LINE ep11 [left descend] descend surface coords lat=31.9mm fb=-26.1mm up=2.9mm slip=0.3mm directed_off=-16.0mm
+  LINE ep15 [left descend] descend surface coords lat=31.6mm fb=-25.7mm up=1.8mm slip=0.8mm directed_off=-16.0mm
+  LINE ep15 [left descend] descend surface coords lat=30.8mm fb=-26.2mm up=1.7mm slip=0.5mm directed_off=-16.0mm
