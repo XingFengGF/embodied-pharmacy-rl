@@ -174,6 +174,8 @@ class _ArmExpert:
         # (prev sample -> peak sample -> reaction), which summary
         # rates cannot. Cap 8 events/episode/arm.
         self.desc_contact_stop_count = 0  # v20 immediate contact stops
+        self.adm_lift = 0.0           # v21 admittance z lift (m)
+        self.adm_events = 0           # v21 admittance lift steps
         self.spike_trace = []
         self.spike_events = []
         self.spike_pending = 0
@@ -196,7 +198,7 @@ class _ArmExpert:
         'close_corner_freezes', 'close_df_freezes',
         'close_reason_counts', 'close_steps', 'close_cmd_hash',
         'spike_trace', 'spike_events', 'spike_pending',
-        'desc_contact_stop_count',
+        'desc_contact_stop_count', 'adm_lift', 'adm_events',
     )
 
     def snapshot(self):
@@ -820,7 +822,7 @@ class _ArmExpert:
             # step (0->57 N) and repeat (4 events/episode), so waiting
             # only records more peaks. Stop now, retreat, and let the
             # directed-offset retry below shift the pinch line.
-            contact_stop = _ablation('EPR_DESCEND_V20_CONTACT', True) \
+            contact_stop = _ablation('EPR_DESCEND_V20_CONTACT', False) \
                 and _desc.contact_stop(fmax_d)
             if contact_stop:
                 self.desc_contact_stop_count += 1
@@ -872,21 +874,41 @@ class _ArmExpert:
                     self.fail_reason = 'descend_contact'
                     self._goto('done')
                 return self._servo(env, cur, env.tgt_R[s], 0.0)
-            if self.desc_stage == 0:
-                # stage 1: hover 4 cm above the object's top face so the last perception update
-                # (fresh centre) arrives before the fingers enter the bin, and the palm clears
-                # the object while crossing over it (transit sag/overshoot is > 1 cm; a hover
-                # only 8 mm above a box top knocked the next row's box flat in testing)
-                top_z = self.target.get('top_z')
-                hz = self.grasp_pos[2] + 0.030
-                if top_z is not None:
-                    hz = max(hz, float(top_z) + 0.040)
-                hover = np.array([self.grasp_pos[0], self.grasp_pos[1], hz])
-                cap0 = _desc.HOVER_CAP if _ablation(
-                    'EPR_DESCEND_V20_SPEED', True) else None
+            # v21 segmented approach (58号: PD stiffness dominates,
+            # spikes are one-step rigid-contact jumps; a finger
+            # sweeping horizontally at box-top height is the
+            # preventable geometry). Stage 0: lift to hover z with
+            # xy held. Stage 1: translate xy at hover height.
+            # Stage 2: pure vertical descent, xy frozen. No timeout
+            # bypass into descent with xy unaligned (v20 stage-0
+            # t>80 path). EPR_DESCEND_V21_SEGMENT=0 restores v20.
+            top_z = self.target.get('top_z')
+            hz = self.grasp_pos[2] + 0.030
+            if top_z is not None:
+                hz = max(hz, float(top_z) + 0.040)
+            hover = np.array([self.grasp_pos[0], self.grasp_pos[1], hz])
+            cap0 = _desc.HOVER_CAP if _ablation(
+                'EPR_DESCEND_V20_SPEED', True) else None
+            if _ablation('EPR_DESCEND_V21_SEGMENT', True) \
+                    and self.desc_stage < 2:
+                tgt = env.tgt_pos[s]
+                xy_err = float(np.linalg.norm(
+                    tgt[:2] - self.grasp_pos[:2]))
+                self.desc_stage = _desc.descend_segment(
+                    self.desc_stage, xy_err, hz - float(tgt[2]))
+                if self.desc_stage == 0:
+                    lift_tgt = np.array([tgt[0], tgt[1], hz])
+                    return self._servo(env, lift_tgt, self.R_grasp,
+                                       0.0, pos_step=0.020,
+                                       pos_cap=cap0)
+                if self.desc_stage == 1:
+                    return self._servo(env, hover, self.R_grasp, 0.0,
+                                       pos_step=0.020, pos_cap=cap0)
+            elif self.desc_stage == 0:
                 a = self._servo(env, hover, self.R_grasp, 0.0,
                                 pos_step=0.020, pos_cap=cap0)
-                if self._pos_err(env, hover) < 0.008 or self.t_phase > 80:
+                if self._pos_err(env, hover) < 0.008 or \
+                        self.t_phase > 80:
                     self.desc_stage = 1
                 return a
             # stage 2: slow final descent (avoid pushing the object / neighbours). pos_step 0.10
@@ -914,7 +936,24 @@ class _ArmExpert:
             speed_on = _ablation('EPR_DESCEND_V20_SPEED', True)
             cap = _desc.step_cap(self._pos_err(env, self.grasp_pos)) \
                 if speed_on else None
-            a = self._servo(env, self.grasp_pos, self.R_grasp, 0.0,
+            # v21 admittance force limit + soft gain: pad load in
+            # descend raises the z target (PD target retreats above
+            # the contact) instead of pressing on or full retry;
+            # inverse gain grows near the grasp point. Both inert
+            # with no pad load far above grasp (gate A unchanged).
+            des = self.grasp_pos
+            if _ablation('EPR_DESCEND_V21_ADMIT', True):
+                new_lift = _desc.admittance_lift(fmax_d, self.adm_lift)
+                if new_lift > self.adm_lift:
+                    self.adm_events += 1
+                self.adm_lift = new_lift
+                if self.adm_lift > 0.0:
+                    des = self.grasp_pos + np.array(
+                        [0.0, 0.0, self.adm_lift])
+            if _ablation('EPR_DESCEND_V21_SOFT', True):
+                ps = _desc.soft_pos_step(
+                    ps, float(env.tgt_pos[s][2] - self.grasp_pos[2]))
+            a = self._servo(env, des, self.R_grasp, 0.0,
                             pos_step=ps, pos_cap=cap)
             if self._pos_err(env, self.grasp_pos) < 0.005 or \
                     self.t_phase > _desc.descend_timeout(speed_on):

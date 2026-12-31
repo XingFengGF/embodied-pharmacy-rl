@@ -154,6 +154,8 @@ def summarize(stats):
         # v19: frozen +-5-step windows around every >18 N sample
         'desc_contact_stop_count': _count_dist(
             [st.get('desc_contact_stop_count', 0) for st in stats]),
+        'adm_events': _count_dist(
+            [st.get('adm_events', 0) for st in stats]),
         'spike_event_count': sum(len(st.get('spike_events') or [])
                                  for st in stats),
         'spike_events': [dict(ev, seed=st.get('seed'))
@@ -363,6 +365,15 @@ def main():
                     help='ablation: no staged descend step cap')
     ap.add_argument('--no-descend-v20-contact', action='store_true',
                     help='ablation: v13 3-step descend guard only')
+    ap.add_argument('--descend-v20-contact', action='store_true',
+                    help='v21: contact-stop default OFF (58号 harmful);'
+                         ' opt back in for ablation')
+    ap.add_argument('--no-descend-v21-segment', action='store_true',
+                    help='ablation: v20 single-stage hover approach')
+    ap.add_argument('--no-descend-v21-admit', action='store_true',
+                    help='ablation: no admittance z lift in descend')
+    ap.add_argument('--no-descend-v21-soft', action='store_true',
+                    help='ablation: no soft gain near grasp point')
     ap.add_argument('--no-descend-v20-height', action='store_true',
                     help='ablation: no grasp-z top floor')
     ap.add_argument('--tier', choices=SCENE_TIER_ORDER, default='current',
@@ -384,7 +395,13 @@ def main():
     os.environ['EPR_DESCEND_V20_SPEED'] = \
         '0' if args.no_descend_v20_speed else '1'
     os.environ['EPR_DESCEND_V20_CONTACT'] = \
-        '0' if args.no_descend_v20_contact else '1'
+        '1' if args.descend_v20_contact else '0'
+    os.environ['EPR_DESCEND_V21_SEGMENT'] = \
+        '0' if args.no_descend_v21_segment else '1'
+    os.environ['EPR_DESCEND_V21_ADMIT'] = \
+        '0' if args.no_descend_v21_admit else '1'
+    os.environ['EPR_DESCEND_V21_SOFT'] = \
+        '0' if args.no_descend_v21_soft else '1'
     os.environ['EPR_DESCEND_V20_HEIGHT'] = \
         '0' if args.no_descend_v20_height else '1'
     skills = [s.strip() for s in args.skills.split(',') if s.strip() in SCENES]
@@ -399,7 +416,10 @@ def main():
                   'close_v19_rate': not args.no_close_v19_rate,
                   'descend_v19_slow': not args.no_descend_v19_slow,
                   'descend_v20_speed': not args.no_descend_v20_speed,
-                  'descend_v20_contact': not args.no_descend_v20_contact,
+                  'descend_v20_contact': bool(args.descend_v20_contact),
+                  'descend_v21_segment': not args.no_descend_v21_segment,
+                  'descend_v21_admit': not args.no_descend_v21_admit,
+                  'descend_v21_soft': not args.no_descend_v21_soft,
                   'descend_v20_height': not args.no_descend_v20_height}}
     t0 = time.time()
     if args.snapshot:

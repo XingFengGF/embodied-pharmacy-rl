@@ -80,3 +80,65 @@ def approach_steps_estimate(dist_m=0.070):
             steps += (d - lo) / cap
             d = lo
     return steps
+
+# ---- v21: force-limited soft approach (58号: PD stiffness dominates;
+# 0.4 mm/step still jumps 30-49 N in one step, contact-stop only adds
+# retries). The sim actuator kp (5000/3400/1400) lives in the scene
+# MJCF and cannot be lowered from the expert / submission side, so
+# "降刚度" here is expert-side: (a) segmented approach -- lift to
+# hover z first, translate xy at hover height, then PURE VERTICAL
+# descent with xy frozen, so a finger never sweeps horizontally at
+# box-top height into the top/corner (stage-0 timeout bypass in v20
+# could start descent with xy still >8 mm off); (b) admittance
+# target lift -- any pad load in descend raises the z target instead
+# of pressing on, decaying when the load clears, WITHOUT the full
+# select-retry churn of contact-stop; (c) soft gain -- pos_step
+# (inverse gain) grows as height above the grasp point shrinks.
+ADMIT_F_N = 0.8            # pad load that starts admittance lift (N)
+ADMIT_CLEAR_N = 0.3        # below this the lift decays away
+ADMIT_MAX_LIFT = 0.006     # cap on admittance z lift (m)
+ADMIT_STEP = 0.002         # lift added per loaded step (m)
+XY_ALIGN_TOL = 0.003       # xy error allowed before vertical descent
+HOVER_Z_TOL = 0.005        # z error allowed before xy translation
+
+
+def admittance_lift(fmax, prev_lift):
+    """Next admittance z-lift (m) added to the descend target.
+
+    Loaded step: lift grows (force-proportional, capped) so the PD
+    target retreats above the contact instead of pressing deeper.
+    Clear step: lift decays geometrically back to the grasp height.
+    Inert at zero load with zero lift (gate A unchanged)."""
+    f = float(fmax)
+    lift = float(prev_lift)
+    if f > ADMIT_F_N:
+        return min(ADMIT_MAX_LIFT, lift + ADMIT_STEP + 0.0002 * f)
+    if f < ADMIT_CLEAR_N:
+        return lift * 0.7 if lift > 0.0002 else 0.0
+    return lift
+
+
+def soft_pos_step(base_ps, height_above_grasp_m):
+    """Expert-side stiffness scaling: inverse gain (pos_step) grows
+    near the grasp point. >30 mm: base; 15-30 mm: x1.5; <15 mm:
+    x2.5, capped at 0.40 (gain ACT_POS/0.40)."""
+    h = float(height_above_grasp_m)
+    if h > 0.030:
+        scale = 1.0
+    elif h > 0.015:
+        scale = 1.5
+    else:
+        scale = 2.5
+    return min(0.40, float(base_ps) * scale)
+
+
+def descend_segment(stage, xy_err_m, hover_z_err_m):
+    """Segmented approach state machine (pure):
+    0 lift to hover z (xy held), 1 translate xy at hover height,
+    2 pure vertical descent (xy frozen). No timeout bypass: xy must
+    align within XY_ALIGN_TOL before any descent below hover."""
+    if stage == 0:
+        return 1 if abs(float(hover_z_err_m)) < HOVER_Z_TOL else 0
+    if stage == 1:
+        return 2 if float(xy_err_m) < XY_ALIGN_TOL else 1
+    return 2
