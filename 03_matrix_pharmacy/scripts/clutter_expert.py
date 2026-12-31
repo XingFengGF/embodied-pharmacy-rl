@@ -47,6 +47,7 @@ from skill_cfg import grasp_z as _grasp_z
 import identity as _identity  # v10 pluggable drug-identity source
 import rel_surface as _rel  # v14 relative-surface descend diagnostic
 import close_ctrl as _close  # v17 close force-control curve (pure)
+import descend_ctrl as _desc  # v20 descend contact-spike prevention (pure)
 
 
 def wrap_pi(a):
@@ -172,6 +173,7 @@ class _ArmExpert:
         # spike_events so the return data shows the force jump itself
         # (prev sample -> peak sample -> reaction), which summary
         # rates cannot. Cap 8 events/episode/arm.
+        self.desc_contact_stop_count = 0  # v20 immediate contact stops
         self.spike_trace = []
         self.spike_events = []
         self.spike_pending = 0
@@ -194,6 +196,7 @@ class _ArmExpert:
         'close_corner_freezes', 'close_df_freezes',
         'close_reason_counts', 'close_steps', 'close_cmd_hash',
         'spike_trace', 'spike_events', 'spike_pending',
+        'desc_contact_stop_count',
     )
 
     def snapshot(self):
@@ -267,7 +270,7 @@ class _ArmExpert:
         for k, v in kw.items():
             setattr(self, k, v)
 
-    def _servo(self, env, pos_des, R_des, cmd, pos_step=ACT_POS, rot_step=ACT_ROT, rot_scale=1.0):
+    def _servo(self, env, pos_des, R_des, cmd, pos_step=ACT_POS, rot_step=ACT_ROT, rot_scale=1.0, pos_cap=None):
         s = self.side
         a = np.zeros(7)
         tgt_p = env.tgt_pos[s]
@@ -284,6 +287,12 @@ class _ArmExpert:
         n = float(np.linalg.norm(dp))
         if n > 1.0:
             dp = dp / n
+        if pos_cap is not None:
+            # v20: hard cap on TCP step magnitude (m/step); dp is in
+            # units of ACT_POS, so |dp|*ACT_POS is the step length
+            step = float(np.linalg.norm(dp)) * ACT_POS
+            if step > float(pos_cap):
+                dp = dp * (float(pos_cap) / step)
         a[0:3] = np.clip(dp, -1.0, 1.0)
         er = rot_err(R_des, tgt_R)
         B_l = env.ik.arm[s]['B_l']
@@ -557,6 +566,12 @@ class _ArmExpert:
             # the 0.10 m body): with the ~4 mm PD sag the finger bottoms stay ~20 mm above the
             # wall top for the whole close.
             z += 0.032
+        if kind == 'box' and _ablation('EPR_DESCEND_V20_HEIGHT', True):
+            # v20: grasp-z floor from top-face estimate; a biased-low
+            # centre estimate must not drive the finger deeper into
+            # the box top (55号: arm pressing rigid contact, 0->57 N)
+            z = _desc.grasp_z_floor(z, t.get('top_z'),
+                                    env.obj_half_h[kind], zoff, up_z)
         self.grasp_pos = np.array([c[0] - env.pinch_ahead * a_w[0], c[1] - env.pinch_ahead * a_w[1], z])
         # keep the fully open gripper off the bin's side walls: objects sit only ~7 mm from
         # the inner wall face and the hand envelope (measured over all gripper geom AABBs at
@@ -799,7 +814,17 @@ class _ArmExpert:
                 self.desc_contact_cnt += 1
             else:
                 self.desc_contact_cnt = 0
-            if self.desc_contact_cnt >= 3:
+            # v20 contact-immediate-stop: gripper is OPEN in descend,
+            # any pad load >1.5 N is a collision. The v13 guard waits
+            # 3 sustained steps >6/12 N; 55号 spikes complete in ONE
+            # step (0->57 N) and repeat (4 events/episode), so waiting
+            # only records more peaks. Stop now, retreat, and let the
+            # directed-offset retry below shift the pinch line.
+            contact_stop = _ablation('EPR_DESCEND_V20_CONTACT', True) \
+                and _desc.contact_stop(fmax_d)
+            if contact_stop:
+                self.desc_contact_stop_count += 1
+            if contact_stop or self.desc_contact_cnt >= 3:
                 # v15: contact side from per-finger force (the loaded
                 # finger), offset opposing it scaled by force diff.
                 # v14 lat sign was mixed 2:1 -- log-only cross-check.
@@ -857,7 +882,10 @@ class _ArmExpert:
                 if top_z is not None:
                     hz = max(hz, float(top_z) + 0.040)
                 hover = np.array([self.grasp_pos[0], self.grasp_pos[1], hz])
-                a = self._servo(env, hover, self.R_grasp, 0.0, pos_step=0.020)
+                cap0 = _desc.HOVER_CAP if _ablation(
+                    'EPR_DESCEND_V20_SPEED', True) else None
+                a = self._servo(env, hover, self.R_grasp, 0.0,
+                                pos_step=0.020, pos_cap=cap0)
                 if self._pos_err(env, hover) < 0.008 or self.t_phase > 80:
                     self.desc_stage = 1
                 return a
@@ -878,8 +906,18 @@ class _ArmExpert:
                     ps = max(ps, 0.22)
                 elif abs(self.rel_yaw) >= math.radians(8.0):
                     ps = max(ps, 0.16)
-            a = self._servo(env, self.grasp_pos, self.R_grasp, 0.0, pos_step=ps)
-            if self._pos_err(env, self.grasp_pos) < 0.005 or self.t_phase > 140:
+            # v20 staged step cap (main lever): final 10 mm at
+            # 0.4 mm/step, an order below v19's ~3.3 mm/step, so a
+            # one-step rigid-contact penetration (and force jump)
+            # shrinks proportionally. Timeout 140->240 with speed on
+            # (approach estimate ~40 stage-2 steps + hover transit).
+            speed_on = _ablation('EPR_DESCEND_V20_SPEED', True)
+            cap = _desc.step_cap(self._pos_err(env, self.grasp_pos)) \
+                if speed_on else None
+            a = self._servo(env, self.grasp_pos, self.R_grasp, 0.0,
+                            pos_step=ps, pos_cap=cap)
+            if self._pos_err(env, self.grasp_pos) < 0.005 or \
+                    self.t_phase > _desc.descend_timeout(speed_on):
                 self.cmd = 0.0
                 self.hold_cnt = 0
                 self._goto('close')

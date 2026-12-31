@@ -152,6 +152,8 @@ def summarize(stats):
              'spike_events': len(st.get('spike_events') or [])}
             for st in stats],
         # v19: frozen +-5-step windows around every >18 N sample
+        'desc_contact_stop_count': _count_dist(
+            [st.get('desc_contact_stop_count', 0) for st in stats]),
         'spike_event_count': sum(len(st.get('spike_events') or [])
                                  for st in stats),
         'spike_events': [dict(ev, seed=st.get('seed'))
@@ -356,6 +358,13 @@ def main():
                     help='ablation: no cmd rate cap at |rel_yaw|>=8deg')
     ap.add_argument('--no-descend-v19-slow', action='store_true',
                     help='ablation: v18 descend final-approach speed')
+    # v20 descend pieces, each independently ablatable
+    ap.add_argument('--no-descend-v20-speed', action='store_true',
+                    help='ablation: no staged descend step cap')
+    ap.add_argument('--no-descend-v20-contact', action='store_true',
+                    help='ablation: v13 3-step descend guard only')
+    ap.add_argument('--no-descend-v20-height', action='store_true',
+                    help='ablation: no grasp-z top floor')
     ap.add_argument('--tier', choices=SCENE_TIER_ORDER, default='current',
                     help='scene randomization tier (default current = '
                          'gate-B cell, behaviour unchanged)')
@@ -372,6 +381,12 @@ def main():
         '0' if args.no_close_v19_rate else '1'
     os.environ['EPR_DESCEND_V19_SLOW'] = \
         '0' if args.no_descend_v19_slow else '1'
+    os.environ['EPR_DESCEND_V20_SPEED'] = \
+        '0' if args.no_descend_v20_speed else '1'
+    os.environ['EPR_DESCEND_V20_CONTACT'] = \
+        '0' if args.no_descend_v20_contact else '1'
+    os.environ['EPR_DESCEND_V20_HEIGHT'] = \
+        '0' if args.no_descend_v20_height else '1'
     skills = [s.strip() for s in args.skills.split(',') if s.strip() in SCENES]
     report = {'episodes_per_cell': args.episodes, 'gates': {},
               'tier': args.tier,
@@ -382,7 +397,10 @@ def main():
                   'close_v19_thresh': not args.no_close_v19_thresh,
                   'close_v19_predict': not args.no_close_v19_predict,
                   'close_v19_rate': not args.no_close_v19_rate,
-                  'descend_v19_slow': not args.no_descend_v19_slow}}
+                  'descend_v19_slow': not args.no_descend_v19_slow,
+                  'descend_v20_speed': not args.no_descend_v20_speed,
+                  'descend_v20_contact': not args.no_descend_v20_contact,
+                  'descend_v20_height': not args.no_descend_v20_height}}
     t0 = time.time()
     if args.snapshot:
         report['snapshot'] = run_snapshot(min(args.episodes, 20), args.seed)

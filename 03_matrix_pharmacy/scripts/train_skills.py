@@ -117,7 +117,8 @@ def _contact_baseline(expert):
                    getattr(arm, 'close_df_freezes', 0),
                    dict(getattr(arm, 'close_reason_counts', {}) or {}),
                    getattr(arm, 'close_steps', 0),
-                   len(getattr(arm, 'spike_events', []) or []))
+                   len(getattr(arm, 'spike_events', []) or []),
+                   getattr(arm, 'desc_contact_stop_count', 0))
             for side, arm in expert.arms.items()}
 
 
@@ -126,15 +127,16 @@ def _contact_stats(expert, base=None):
     directed-offset magnitudes (mm), close corner/df freeze steps.
     base=None reports cumulative counters (pre-roll failure path,
     where the counters ARE the pre-roll evidence)."""
-    guard = corner = df = steps = 0
+    guard = corner = df = steps = cstop = 0
     offs_mm = []
     spike_events = []
     reasons = {}
     cmd_hashes = {}
     for side, arm in expert.arms.items():
-        g0, n0, c0, d0, r0, s0, e0 = (base or {}).get(
-            side, (0, 0, 0, 0, {}, 0, 0))
+        g0, n0, c0, d0, r0, s0, e0, cs0 = (base or {}).get(
+            side, (0, 0, 0, 0, {}, 0, 0, 0))
         guard += getattr(arm, 'guard_trigger_count', 0) - g0
+        cstop += getattr(arm, 'desc_contact_stop_count', 0) - cs0
         corner += getattr(arm, 'close_corner_freezes', 0) - c0
         df += getattr(arm, 'close_df_freezes', 0) - d0
         steps += getattr(arm, 'close_steps', 0) - s0
@@ -157,6 +159,7 @@ def _contact_stats(expert, base=None):
             'close_steps': int(steps),
             'close_intervention_steps': int(interv),
             'close_cmd_hash': cmd_hashes,
+            'desc_contact_stop_count': int(cstop),
             'spike_events': spike_events}
 
 
