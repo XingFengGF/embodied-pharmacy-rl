@@ -148,8 +148,15 @@ def summarize(stats):
                  'close_intervention_steps', 0),
              'close_steps': st.get('close_steps', 0),
              'cmd_hash': st.get('close_cmd_hash') or {},
-             'peak_force': st.get('peak_force')}
+             'peak_force': st.get('peak_force'),
+             'spike_events': len(st.get('spike_events') or [])}
             for st in stats],
+        # v19: frozen +-5-step windows around every >18 N sample
+        'spike_event_count': sum(len(st.get('spike_events') or [])
+                                 for st in stats),
+        'spike_events': [dict(ev, seed=st.get('seed'))
+                         for st in stats
+                         for ev in (st.get('spike_events') or [])],
     }
 
 
@@ -340,6 +347,15 @@ def main():
     # v17: close-curve ablation + scene generalization tier
     ap.add_argument('--no-close-v17', action='store_true',
                     help='ablation: restore v16 reactive close path')
+    # v19 pieces, each independently ablatable
+    ap.add_argument('--no-close-v19-thresh', action='store_true',
+                    help='ablation: v17 thresholds (corner 5N/contact 2N/df 3N)')
+    ap.add_argument('--no-close-v19-predict', action='store_true',
+                    help='ablation: no pre-contact predictive ramp cap')
+    ap.add_argument('--no-close-v19-rate', action='store_true',
+                    help='ablation: no cmd rate cap at |rel_yaw|>=8deg')
+    ap.add_argument('--no-descend-v19-slow', action='store_true',
+                    help='ablation: v18 descend final-approach speed')
     ap.add_argument('--tier', choices=SCENE_TIER_ORDER, default='current',
                     help='scene randomization tier (default current = '
                          'gate-B cell, behaviour unchanged)')
@@ -348,13 +364,25 @@ def main():
     os.environ['EPR_FIRST_CONTACT_PAUSE'] = \
         '1' if args.first_contact_pause else '0'
     os.environ['EPR_CLOSE_V17'] = '0' if args.no_close_v17 else '1'
+    os.environ['EPR_CLOSE_V19_THRESH'] = \
+        '0' if args.no_close_v19_thresh else '1'
+    os.environ['EPR_CLOSE_V19_PREDICT'] = \
+        '0' if args.no_close_v19_predict else '1'
+    os.environ['EPR_CLOSE_V19_RATE'] = \
+        '0' if args.no_close_v19_rate else '1'
+    os.environ['EPR_DESCEND_V19_SLOW'] = \
+        '0' if args.no_descend_v19_slow else '1'
     skills = [s.strip() for s in args.skills.split(',') if s.strip() in SCENES]
     report = {'episodes_per_cell': args.episodes, 'gates': {},
               'tier': args.tier,
               'ablation': {
                   'directed_offset': not args.no_directed_offset,
                   'first_contact_pause': bool(args.first_contact_pause),
-                  'close_v17': not args.no_close_v17}}
+                  'close_v17': not args.no_close_v17,
+                  'close_v19_thresh': not args.no_close_v19_thresh,
+                  'close_v19_predict': not args.no_close_v19_predict,
+                  'close_v19_rate': not args.no_close_v19_rate,
+                  'descend_v19_slow': not args.no_descend_v19_slow}}
     t0 = time.time()
     if args.snapshot:
         report['snapshot'] = run_snapshot(min(args.episodes, 20), args.seed)

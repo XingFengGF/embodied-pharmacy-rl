@@ -63,6 +63,29 @@ ASYM_SLOW = 0.85           # scale -= ASYM_SLOW * asymmetry (0..1)
 YAW_SLOW = 0.5             # scale *= 1 - YAW_SLOW*min(|yaw|/0.30, 1)
 YAW_SLOW_REF = 0.30        # rad; gate-B yaw_range
 RAMP_FLOOR = 0.0012        # creep floor: never fully stall in contact
+# v19: v18 gate B showed the curve intervening (mean 10.92 steps/ep,
+# corner 49, df 6) with ZERO summary change vs v16 and over_safe never
+# hit in 100 episodes while 24 exceeded 18 N. Forces are sampled once
+# per 50 Hz control step after 5 physics substeps, and the expert
+# decides on the PREVIOUS sample: a corner spike crosses contact ->
+# corner -> safe -> crush inside one 20 ms sample interval, so every
+# reactive threshold is evaluated only after the peak is recorded.
+# over_safe=0 with peak phase close 76/100 is the signature: balanced
+# force never sits in the (10,18] band at a decision sample; spikes
+# are corner-type one-sample jumps. v19 therefore moves prevention
+# BEFORE contact (predictive ramp cap by rel_yaw), lowers thresholds
+# so the sample before the jump is more likely already intervening,
+# and hard-caps cmd rate where a jump is predictable. Each piece has
+# its own ablation flag; defaults in close_ramp keep v17 behaviour.
+CORNER_F_V19 = 3.5
+CONTACT_F_V19 = 1.2
+CONTACT_F_YAW_V19 = 0.6
+DF_FREEZE_N_V19 = 1.5
+RAMP_FLOOR_V19 = 0.0006
+CORNER_BACKOFF_V19 = 0.02
+PREDICT_YAW_RAD = math.radians(8.0)   # corner-first contact likely
+PREDICT_RAMP_CAP = 0.003              # free-segment cap when predicted
+RATE_CAP_YAW = 0.0035                 # cmd/step cap, |rel_yaw|>=8 deg
 
 
 def base_ramp(rel_yaw, side_lying=False):
@@ -73,7 +96,8 @@ def base_ramp(rel_yaw, side_lying=False):
 
 
 def close_ramp(f0, f1, rel_yaw, side_lying=False, prev_fmax=None,
-               f_hi=8.0, f_safe=10.0):
+               f_hi=8.0, f_safe=10.0, v19_thresh=False,
+               v19_predict=False, v19_rate=False):
     """One close-step decision from the two finger forces.
 
     Returns dict(ramp, backoff, freeze, reason, contact, corner,
@@ -86,19 +110,26 @@ def close_ramp(f0, f1, rel_yaw, side_lying=False, prev_fmax=None,
     fmax, fmin = max(f0, f1), min(f0, f1)
     yaw = abs(float(rel_yaw))
     df = 0.0 if prev_fmax is None else fmax - float(prev_fmax)
-    contact_f = CONTACT_F_YAW if yaw >= YAW_PREDICT_RAD else CONTACT_F
+    if v19_thresh:
+        contact_f = (CONTACT_F_YAW_V19 if yaw >= YAW_PREDICT_RAD
+                     else CONTACT_F_V19)
+        corner_f, df_lim = CORNER_F_V19, DF_FREEZE_N_V19
+    else:
+        contact_f = CONTACT_F_YAW if yaw >= YAW_PREDICT_RAD else CONTACT_F
+        corner_f, df_lim = CORNER_F, DF_FREEZE_N
     contact = fmax > contact_f
-    corner = fmax > CORNER_F and fmin < CORNER_RATIO * fmax
+    corner = fmax > corner_f and fmin < CORNER_RATIO * fmax
     out = {'ramp': 0.0, 'backoff': 0.0, 'freeze': False,
            'reason': 'free', 'contact': contact, 'corner': corner,
-           'df': df}
+           'df': df, 'capped': False}
     if corner:
         # early intervention, before f_hi/f_safe/f_abort: freeze +
         # backoff tiered by severity (v12 tiers kept above f_hi)
         out.update(freeze=True, reason='corner',
                    backoff=(SAFE_BACKOFF if fmax > f_safe
                             else CORNER_BACKOFF_HI if fmax > f_hi
-                            else CORNER_BACKOFF))
+                            else (CORNER_BACKOFF_V19 if v19_thresh
+                                  else CORNER_BACKOFF)))
         return out
     if fmax > f_safe:
         # balanced but past the safe window: v12 backoff, and no
@@ -106,7 +137,7 @@ def close_ramp(f0, f1, rel_yaw, side_lying=False, prev_fmax=None,
         out.update(freeze=True, reason='over_safe',
                    backoff=SAFE_BACKOFF)
         return out
-    if contact and df > DF_FREEZE_N:
+    if contact and df > df_lim:
         out.update(freeze=True, reason='df_freeze')
         return out
     ramp = base_ramp(rel_yaw, side_lying)
@@ -116,7 +147,18 @@ def close_ramp(f0, f1, rel_yaw, side_lying=False, prev_fmax=None,
         scale = (1.0 - ASYM_SLOW * asym) \
             * (1.0 - YAW_SLOW * min(yaw / YAW_SLOW_REF, 1.0)) \
             / (1.0 + diff / 8.0)
-        ramp = max(ramp * scale, RAMP_FLOOR)
+        ramp = max(ramp * scale,
+                   RAMP_FLOOR_V19 if v19_thresh else RAMP_FLOOR)
         out['reason'] = 'contact'
+    elif v19_predict and yaw >= PREDICT_YAW_RAD and ramp > PREDICT_RAMP_CAP:
+        # pre-contact: corner-first hit predictable from rel_yaw alone;
+        # arrive slowly so the one-sample force jump starts from a
+        # lower cmd velocity (the only lever that acts before the
+        # sample that records the peak)
+        ramp = PREDICT_RAMP_CAP
+        out['reason'] = 'predict'
+    if v19_rate and yaw >= PREDICT_YAW_RAD and ramp > RATE_CAP_YAW:
+        ramp = RATE_CAP_YAW
+        out['capped'] = True
     out['ramp'] = ramp
     return out

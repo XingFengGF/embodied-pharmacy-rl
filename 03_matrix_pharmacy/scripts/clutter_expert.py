@@ -164,9 +164,17 @@ class _ArmExpert:
         # uncounted branches" (doc 48). Count every close step.
         self.close_reason_counts = {'free': 0, 'contact': 0,
                                     'corner': 0, 'over_safe': 0,
-                                    'df_freeze': 0}
+                                    'df_freeze': 0, 'predict': 0}
         self.close_steps = 0            # close steps decided (v17 on)
         self.close_cmd_hash = 0         # rolling hash of cmd, close phase
+        # v19 spike-frame trace: ring of recent descend/close steps;
+        # on fmax>18 the window (5 before .. 5 after) is frozen into
+        # spike_events so the return data shows the force jump itself
+        # (prev sample -> peak sample -> reaction), which summary
+        # rates cannot. Cap 8 events/episode/arm.
+        self.spike_trace = []
+        self.spike_events = []
+        self.spike_pending = 0
 
     # state that is rolled back during DAgger policy steps so the state machine only advances
     # on steps where its own action was actually executed (see ClutterExpert.act(advance=False))
@@ -185,6 +193,7 @@ class _ArmExpert:
         'close_prev_fmax', 'guard_trigger_count', 'directed_offs',
         'close_corner_freezes', 'close_df_freezes',
         'close_reason_counts', 'close_steps', 'close_cmd_hash',
+        'spike_trace', 'spike_events', 'spike_pending',
     )
 
     def snapshot(self):
@@ -622,6 +631,23 @@ class _ArmExpert:
         if self.task is not None and self.phase in ('pregrasp', 'descend'):
             self.task['center'] = np.array(t['center'], dtype=float)
 
+    def _trace_spike(self, phase, f0, f1, reason=''):
+        row = {'phase': phase, 't': int(self.t_phase),
+               'f0': round(float(f0), 2), 'f1': round(float(f1), 2),
+               'cmd': round(float(self.cmd), 4), 'reason': reason,
+               'rel_yaw_deg': round(math.degrees(self.rel_yaw), 1)}
+        self.spike_trace.append(row)
+        del self.spike_trace[:-12]
+        fmax = max(float(f0), float(f1))
+        if self.spike_pending > 0 and self.spike_events:
+            self.spike_events[-1]['window'].append(row)
+            self.spike_pending -= 1
+        elif fmax > 18.0 and len(self.spike_events) < 8:
+            self.spike_events.append(
+                {'phase': phase, 'peak_fmax': round(fmax, 2),
+                 'window': list(self.spike_trace[-6:])})
+            self.spike_pending = 5
+
     # ------------------------------------------------------------------ main step
     def act(self, env):
         s = self.side
@@ -747,6 +773,8 @@ class _ArmExpert:
             # a pad in descend, so normal picks are unaffected.
             fmin_d = float(env.forces[s].min())
             fmax_d = float(env.forces[s].max())
+            self._trace_spike('descend', env.forces[s][0],
+                              env.forces[s][1])
             # v14 relative-surface sample: pinch point (TCP advanced by
             # pinch_ahead along approach) in the box frame. Recorded on
             # any pad load >1 N so the guard trigger carries where on
@@ -840,6 +868,16 @@ class _ArmExpert:
             # finger bottoms work ~15 mm off the floor and a 7.5 mm/step
             # sag drives them into the floor/bin wall before close starts
             ps = 0.16 if self.target_up_z < 0.30 else 0.10
+            # v19 descend-end speed limit (peak phase descend 24/100):
+            # guard needs 3 sustained steps, but at <=7.5 mm/step the
+            # finger can cross 18 N inside those 3 samples. Final
+            # 25 mm (and any large rel_yaw approach) descends at gain
+            # ACT_POS/0.22 resp. /0.16. Ablation EPR_DESCEND_V19_SLOW.
+            if _ablation('EPR_DESCEND_V19_SLOW', True):
+                if self._pos_err(env, self.grasp_pos) < 0.025:
+                    ps = max(ps, 0.22)
+                elif abs(self.rel_yaw) >= math.radians(8.0):
+                    ps = max(ps, 0.16)
             a = self._servo(env, self.grasp_pos, self.R_grasp, 0.0, pos_step=ps)
             if self._pos_err(env, self.grasp_pos) < 0.005 or self.t_phase > 140:
                 self.cmd = 0.0
@@ -891,7 +929,14 @@ class _ArmExpert:
                 float(env.forces[s][0]), float(env.forces[s][1]),
                 self.rel_yaw, side_lying=self.target_up_z < 0.30,
                 prev_fmax=self.close_prev_fmax,
-                f_hi=f_hi, f_safe=f_safe) if close_v17 else None
+                f_hi=f_hi, f_safe=f_safe,
+                v19_thresh=_ablation('EPR_CLOSE_V19_THRESH', True),
+                v19_predict=_ablation('EPR_CLOSE_V19_PREDICT', True),
+                v19_rate=_ablation('EPR_CLOSE_V19_RATE', True),
+                ) if close_v17 else None
+            self._trace_spike('close', env.forces[s][0],
+                              env.forces[s][1],
+                              dec['reason'] if dec else 'v16')
             if dec is not None:
                 self.close_reason_counts[dec['reason']] = \
                     self.close_reason_counts.get(dec['reason'], 0) + 1

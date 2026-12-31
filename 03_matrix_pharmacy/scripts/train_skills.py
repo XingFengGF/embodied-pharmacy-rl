@@ -116,7 +116,8 @@ def _contact_baseline(expert):
                    getattr(arm, 'close_corner_freezes', 0),
                    getattr(arm, 'close_df_freezes', 0),
                    dict(getattr(arm, 'close_reason_counts', {}) or {}),
-                   getattr(arm, 'close_steps', 0))
+                   getattr(arm, 'close_steps', 0),
+                   len(getattr(arm, 'spike_events', []) or []))
             for side, arm in expert.arms.items()}
 
 
@@ -127,11 +128,12 @@ def _contact_stats(expert, base=None):
     where the counters ARE the pre-roll evidence)."""
     guard = corner = df = steps = 0
     offs_mm = []
+    spike_events = []
     reasons = {}
     cmd_hashes = {}
     for side, arm in expert.arms.items():
-        g0, n0, c0, d0, r0, s0 = (base or {}).get(
-            side, (0, 0, 0, 0, {}, 0))
+        g0, n0, c0, d0, r0, s0, e0 = (base or {}).get(
+            side, (0, 0, 0, 0, {}, 0, 0))
         guard += getattr(arm, 'guard_trigger_count', 0) - g0
         corner += getattr(arm, 'close_corner_freezes', 0) - c0
         df += getattr(arm, 'close_df_freezes', 0) - d0
@@ -140,6 +142,8 @@ def _contact_stats(expert, base=None):
                      or {}).items():
             reasons[k] = reasons.get(k, 0) + int(v) - int(r0.get(k, 0))
         cmd_hashes[side] = int(getattr(arm, 'close_cmd_hash', 0))
+        for ev in (getattr(arm, 'spike_events', []) or [])[e0:]:
+            spike_events.append(dict(ev, side=side))
         offs_mm += [round(abs(o) * 1e3, 2)
                     for o in getattr(arm, 'directed_offs', [])[n0:]]
     # v18: intervention steps = every non-free close decision
@@ -152,7 +156,8 @@ def _contact_stats(expert, base=None):
             'close_reason_counts': reasons,
             'close_steps': int(steps),
             'close_intervention_steps': int(interv),
-            'close_cmd_hash': cmd_hashes}
+            'close_cmd_hash': cmd_hashes,
+            'spike_events': spike_events}
 
 
 def _skill_episode(skill_env, expert, agent, seed, policy_prob, rng, deterministic=False):
