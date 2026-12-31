@@ -1,0 +1,122 @@
+# -*- coding: utf-8 -*-
+"""v17 close-phase gripper force-control curve (pure, no simulator import).
+
+Why: grasp gate B (v16) placed 0.96 but force caliber only 0.76,
+24/100 episodes over 18 N, peak phase close 76 / descend 24,
+peak-force p95 59 N. The v12-v16 close loop is reactive: it ramps
+the command first, then backs off 0.03 when fmax > f_hi (8 N) with
+a free second finger, 0.04 when fmax > f_safe (10 N), and aborts
+the attempt at f_abort = min(0.85*18, 1.25*10) = 12.5 N. A p95 of
+59 N means the force jumps past every one of those thresholds
+within one or two steps -- by the time a backoff is computed the
+spike has already happened. Reaction cannot fix a one-step spike;
+the approach to contact has to be slower where a spike is
+predictable. This module is that preventive curve:
+
+  * No contact (fmax <= 2 N, or <= 1 N when |rel_yaw| >= 10 deg
+    predicts a corner-first contact): ramp unchanged from v12-v16
+    (0.015/step, 0.008 side-lying, scaled by rel_yaw with the same
+    0.35 floor). Gate A (yaw ~ 0, no contact until the pinch) is
+    bit-identical on this segment.
+  * Contact (any finger past the contact threshold): ramp scaled
+    down by force asymmetry (fmax-fmin)/fmax and by |rel_yaw|.
+    A balanced pinch (fmin ~ fmax, the gate-A path) keeps
+    scale ~ 1 at yaw ~ 0, so the normal close is unchanged; a
+    single loaded finger creeps at a floor rate instead of driving
+    the corner in, giving the box steps to pivot/slide and the
+    free pad steps to arrive.
+  * Corner contact early intervention: fmax > 5 N with
+    fmin < 0.35*fmax (v12 waited for fmax > f_hi = 8 N) freezes
+    the ramp and backs the command off a small step (0.01; the
+    v12 0.03 backoff still applies above f_hi, 0.04 above
+    f_safe). Intervening at 5 N leaves 13 N of headroom to the
+    18 N crush line instead of 10 N, and -- more importantly --
+    the creep above means the command velocity at intervention
+    is far lower than the v16 ramp.
+  * Force-rise-rate freeze: dfmax/dt > 3 N/step while in contact
+    freezes the ramp for that step (no backoff: a fast rise that
+    is balanced is the pinch seating, it just must not be fed
+    another ramp step until it settles).
+
+The caller keeps the f_abort retry and the reached/hold logic
+unchanged. Ablation: EPR_CLOSE_V17=0 in clutter_expert restores
+the exact v16 close path. Synthetic-tested in test_v17.py.
+"""
+from __future__ import annotations
+
+import math
+
+# contact thresholds (N)
+CONTACT_F = 2.0            # any finger above this = contact segment
+CONTACT_F_YAW = 1.0        # earlier when rel_yaw predicts corner contact
+YAW_PREDICT_RAD = math.radians(10.0)
+# corner early intervention (v12: fmax > f_hi=8 N; v17: 5 N)
+CORNER_F = 5.0
+CORNER_RATIO = 0.35        # fmin < ratio * fmax = free second finger
+CORNER_BACKOFF = 0.01      # small backoff in the 5..f_hi band
+CORNER_BACKOFF_HI = 0.03   # v12 backoff above f_hi (unchanged)
+SAFE_BACKOFF = 0.04        # v12 backoff above f_safe (unchanged)
+# force-rise-rate freeze (N/step, contact segment only)
+DF_FREEZE_N = 3.0
+# contact-segment ramp scaling
+ASYM_SLOW = 0.85           # scale -= ASYM_SLOW * asymmetry (0..1)
+YAW_SLOW = 0.5             # scale *= 1 - YAW_SLOW*min(|yaw|/0.30, 1)
+YAW_SLOW_REF = 0.30        # rad; gate-B yaw_range
+RAMP_FLOOR = 0.0012        # creep floor: never fully stall in contact
+
+
+def base_ramp(rel_yaw, side_lying=False):
+    """v12-v16 ramp, unchanged: 0.015/step (0.008 side-lying),
+    scaled down with |rel_yaw|, floor 0.35 of nominal."""
+    ramp = 0.008 if side_lying else 0.015
+    return ramp * max(0.35, 1.0 - abs(float(rel_yaw)) / math.radians(25.0))
+
+
+def close_ramp(f0, f1, rel_yaw, side_lying=False, prev_fmax=None,
+               f_hi=8.0, f_safe=10.0):
+    """One close-step decision from the two finger forces.
+
+    Returns dict(ramp, backoff, freeze, reason, contact, corner,
+    df): apply cmd = clamp(cmd + ramp - backoff). Exactly one of
+    ramp/backoff is non-zero; freeze=True means ramp was forced
+    to 0 by the corner / df rules (backoff may still apply).
+    Monotone: ramp is non-increasing in force asymmetry, force
+    difference and |rel_yaw| within the contact segment."""
+    f0, f1 = float(f0), float(f1)
+    fmax, fmin = max(f0, f1), min(f0, f1)
+    yaw = abs(float(rel_yaw))
+    df = 0.0 if prev_fmax is None else fmax - float(prev_fmax)
+    contact_f = CONTACT_F_YAW if yaw >= YAW_PREDICT_RAD else CONTACT_F
+    contact = fmax > contact_f
+    corner = fmax > CORNER_F and fmin < CORNER_RATIO * fmax
+    out = {'ramp': 0.0, 'backoff': 0.0, 'freeze': False,
+           'reason': 'free', 'contact': contact, 'corner': corner,
+           'df': df}
+    if corner:
+        # early intervention, before f_hi/f_safe/f_abort: freeze +
+        # backoff tiered by severity (v12 tiers kept above f_hi)
+        out.update(freeze=True, reason='corner',
+                   backoff=(SAFE_BACKOFF if fmax > f_safe
+                            else CORNER_BACKOFF_HI if fmax > f_hi
+                            else CORNER_BACKOFF))
+        return out
+    if fmax > f_safe:
+        # balanced but past the safe window: v12 backoff, and no
+        # ramp step is added first (v16 netted +ramp-0.04)
+        out.update(freeze=True, reason='over_safe',
+                   backoff=SAFE_BACKOFF)
+        return out
+    if contact and df > DF_FREEZE_N:
+        out.update(freeze=True, reason='df_freeze')
+        return out
+    ramp = base_ramp(rel_yaw, side_lying)
+    if contact:
+        asym = (fmax - fmin) / fmax if fmax > 0.0 else 0.0
+        diff = fmax - fmin
+        scale = (1.0 - ASYM_SLOW * asym) \
+            * (1.0 - YAW_SLOW * min(yaw / YAW_SLOW_REF, 1.0)) \
+            / (1.0 + diff / 8.0)
+        ramp = max(ramp * scale, RAMP_FLOOR)
+        out['reason'] = 'contact'
+    out['ramp'] = ramp
+    return out

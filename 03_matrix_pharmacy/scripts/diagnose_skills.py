@@ -37,7 +37,7 @@ import numpy as np
 SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 PROJ = os.path.dirname(SCRIPTS)
 sys.path.insert(0, SCRIPTS)
-from skill_cfg import FORCE_LIMIT_N, dual_rates  # noqa: E402
+from skill_cfg import FORCE_LIMIT_N, SCENE_TIER_ORDER, dual_rates  # noqa: E402
 
 GATE_A_TARGET = 0.98
 GATE_B_TARGET = 0.90
@@ -116,7 +116,41 @@ def summarize(stats):
         'preroll_fail_reasons': _hist(
             [st.get('preroll_fail_reason') for st in stats
              if st.get('preroll_fail_reason')]),
+        # v17 contact statistics (doc 43 asked, gate json could not
+        # answer): descend-guard triggers per episode, applied
+        # directed-offset magnitudes pooled across episodes (8 mm =
+        # v16 clamp; full_frac near 1 means still saturating), and
+        # close corner/df freeze steps (v17 intervention load)
+        'guard_trigger_count': _count_dist(
+            [st.get('guard_trigger_count', 0) for st in stats]),
+        'directed_off_mm': _directed_dist(
+            [mm for st in stats
+             for mm in (st.get('directed_off_mm') or [])]),
+        'close_corner_freezes_mean': round(float(np.mean(
+            [st.get('close_corner_freezes', 0) for st in stats])), 2),
+        'close_df_freezes_mean': round(float(np.mean(
+            [st.get('close_df_freezes', 0) for st in stats])), 2),
     }
+
+
+def _count_dist(values):
+    vals = [float(v) for v in values]
+    if not vals:
+        return {'mean': 0.0, 'max': 0, 'total': 0}
+    return {'mean': round(float(np.mean(vals)), 3),
+            'max': int(max(vals)), 'total': int(sum(vals))}
+
+
+def _directed_dist(mags_mm):
+    vals = [abs(float(v)) for v in mags_mm]
+    if not vals:
+        return {'count': 0, 'mean': 0.0, 'max': 0.0,
+                'full_8mm_frac': 0.0}
+    return {'count': len(vals),
+            'mean': round(float(np.mean(vals)), 2),
+            'max': round(float(max(vals)), 2),
+            'full_8mm_frac': round(float(np.mean(
+                [v >= 7.99 for v in vals])), 3)}
 
 
 def _hist(values):
@@ -127,7 +161,8 @@ def _hist(values):
             zip(*np.unique(vals, return_counts=True))}
 
 
-def run_gate(gate, skills, episodes, workers, seed=0, perception=False):
+def run_gate(gate, skills, episodes, workers, seed=0, perception=False,
+             tier='current'):
     """Expert-only episodes per skill x scene type, via train_skills pools."""
     from train_skills import dispatch, start_line, stop_line
     scale = 0.0 if gate == 'a' else 1.0
@@ -136,7 +171,8 @@ def run_gate(gate, skills, episodes, workers, seed=0, perception=False):
     for skill in skills:
         for scene, mode in SCENES[skill]:
             env_kwargs = dict(seed=seed, use_perception=perception,
-                              randomize_scale=scale, abnormal_mode=mode)
+                              randomize_scale=scale, abnormal_mode=mode,
+                              scene_tier=tier)
             agent_kwargs = dict(obs_dim=254, act_dim=14, hidden=256,
                                 critic_obs_dim=288, seed=seed)
             # obs dims are placeholders: policy_prob=0 never calls the agent,
@@ -165,10 +201,11 @@ def run_gate(gate, skills, episodes, workers, seed=0, perception=False):
                                 and summ.get('preroll_fail_rate', 1.0)
                                 <= 1.0 - target + 1e-9)
             report.setdefault(skill, {})[scene] = summ
-            print('[gate-%s] %-10s %-9s placed=%.3f force=%.3f '
+            print('[gate-%s tier=%s] %-10s %-9s placed=%.3f force=%.3f '
                   'target=%.2f %s peakF_p95=%.1f peak_step=%s '
                   'firstF_max=%.1f' %
-                  (gate, skill, scene, summ['expert_placed_success'],
+                  (gate, tier, skill, scene,
+                   summ['expert_placed_success'],
                    summ['expert_force_success'], target,
                    'PASS' if summ['pass'] else 'FAIL', summ['peak_force_p95'],
                    summ['peak_step_hist'], summ['first_frame_force_max']),
@@ -272,15 +309,24 @@ def main():
                     help='ablation: descend guard retries use blind table only')
     ap.add_argument('--first-contact-pause', action='store_true',
                     help='ablation: re-enable v15 close first-contact pause (10-step cap)')
+    # v17: close-curve ablation + scene generalization tier
+    ap.add_argument('--no-close-v17', action='store_true',
+                    help='ablation: restore v16 reactive close path')
+    ap.add_argument('--tier', choices=SCENE_TIER_ORDER, default='current',
+                    help='scene randomization tier (default current = '
+                         'gate-B cell, behaviour unchanged)')
     args = ap.parse_args()
     os.environ['EPR_DIRECTED_OFFSET'] = '0' if args.no_directed_offset else '1'
     os.environ['EPR_FIRST_CONTACT_PAUSE'] = \
         '1' if args.first_contact_pause else '0'
+    os.environ['EPR_CLOSE_V17'] = '0' if args.no_close_v17 else '1'
     skills = [s.strip() for s in args.skills.split(',') if s.strip() in SCENES]
     report = {'episodes_per_cell': args.episodes, 'gates': {},
+              'tier': args.tier,
               'ablation': {
                   'directed_offset': not args.no_directed_offset,
-                  'first_contact_pause': bool(args.first_contact_pause)}}
+                  'first_contact_pause': bool(args.first_contact_pause),
+                  'close_v17': not args.no_close_v17}}
     t0 = time.time()
     if args.snapshot:
         report['snapshot'] = run_snapshot(min(args.episodes, 20), args.seed)
@@ -288,7 +334,7 @@ def main():
         if args.gate in (gate, 'both'):
             report['gates'][gate] = run_gate(
                 gate, skills, args.episodes, args.workers, args.seed,
-                perception=args.perception)
+                perception=args.perception, tier=args.tier)
     report['elapsed_s'] = round(time.time() - t0, 1)
     out = args.out or os.path.join(
         PROJ, 'logs', 'skills',

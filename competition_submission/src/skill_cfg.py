@@ -217,6 +217,42 @@ DEFERRED_SKILLS = tuple(s for s in SKILL_ORDER
                         if SKILLS[s].get('deferred'))
 ACTIVE_SKILL_ORDER = tuple(s for s in SKILL_ORDER
                            if s not in DEFERRED_SKILLS)
+
+# ---- v17: scene generalization tiers -------------------------------------
+# Gate B measures ONE randomization cell (grasp yaw +-0.30 rad, tilt
+# +-0.10 rad); the finals scene/medicines may differ entirely, so a
+# policy/expert tuned to that cell has unknown margin outside it.
+# Tiers widen the cell in steps so degradation is measured, not
+# discovered: current = gate B as-is, extended = plausible finals
+# drift, stress = beyond-spec probe (failure here is information,
+# not a gate). pos_xy_m is an ADDITIONAL uniform xy perturbation
+# (metres, +-) on top of start_noise['pos_m'] gaussian jitter,
+# applied in skill_env._randomize_poses and clipped to the bin.
+SCENE_TIERS = {
+    'current':  {'yaw_range': 0.30, 'tilt_range': 0.10, 'pos_xy_m': 0.0},
+    'extended': {'yaw_range': 0.45, 'tilt_range': 0.15, 'pos_xy_m': 0.015},
+    'stress':   {'yaw_range': 0.60, 'tilt_range': 0.20, 'pos_xy_m': 0.030},
+}
+SCENE_TIER_ORDER = ('current', 'extended', 'stress')
+
+
+def apply_scene_tier(spec, tier):
+    """Skill spec copy under a scene tier. 'current' returns the spec
+    unchanged (pos_xy_m=0): gate-B behaviour and RNG draw sequence
+    are bit-identical, and lift_carry/place keep their narrower
+    0.20/0.05 baseline -- the tier table is written against the
+    grasp cell. extended/stress override yaw/tilt/pos_xy for any
+    skill (for pre-roll skills this widens the pre-roll grasp too,
+    which is the point: the handover distribution widens with it)."""
+    if tier not in SCENE_TIERS:
+        raise ValueError('unknown scene tier %r (want %s)'
+                         % (tier, '/'.join(SCENE_TIER_ORDER)))
+    out = dict(spec)
+    if tier == 'current':
+        out['pos_xy_m'] = 0.0
+        return out
+    out.update(SCENE_TIERS[tier])
+    return out
 # relative worker share per line when allocating a pool
 SKILL_WORKER_SHARE = {'grasp': 3, 'orient': 2, 'lift_carry': 2, 'place': 2, 'full': 2}
 

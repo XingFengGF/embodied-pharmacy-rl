@@ -30,9 +30,9 @@ sys.path.insert(0, SCRIPTS)
 from clutter_env import ClutterEnv, SIDES, rot_to_quat_xyzw  # noqa: E402
 from clutter_expert import ClutterExpert  # noqa: E402
 from g1_dual_arm_ik import axis_angle, rot_z  # noqa: E402
-from skill_cfg import (PREROLL_MAX_STEPS, SKILLS, carry_ready,  # noqa: E402
-                       dual_success, skill_success, SKILL_REWARD, skill_shaping,
-                       summarize_reset_trace)
+from skill_cfg import (PREROLL_MAX_STEPS, SKILLS, apply_scene_tier,  # noqa: E402
+                       carry_ready, dual_success, skill_success,
+                       SKILL_REWARD, skill_shaping, summarize_reset_trace)
 
 # v6: stop AT the entry phase only. Stopping at air/lower meant the skill
 # success predicate (ever_lifted / placed progress) was already partly true
@@ -54,11 +54,14 @@ class SkillEnv:
     def __init__(self, skill, seed=0, use_perception=False, perception_every=6,
                  force_shield=True, hard_clamp=True, randomize_scale=1.0,
                  abnormal_mode=None, curriculum=None, max_steps=None,
-                 crush_terminates=None):
+                 crush_terminates=None, scene_tier='current'):
         if skill not in SKILLS:
             raise ValueError('unknown skill %r' % (skill,))
         self.skill = skill
-        self.spec = SKILLS[skill]
+        # v17 scene tier: 'current' = gate-B cell, spec unchanged;
+        # extended/stress widen yaw/tilt/xy (skill_cfg.SCENE_TIERS)
+        self.scene_tier = scene_tier
+        self.spec = apply_scene_tier(SKILLS[skill], scene_tier)
         # curriculum override: chained eval runs the 2-box cell (curriculum 0)
         # before the 4-box cell (1) without editing the skill spec
         self.curriculum = self.spec['curriculum'] if curriculum is None \
@@ -222,6 +225,13 @@ class SkillEnv:
             pos = np.asarray(p, dtype=float).copy()
             pos[0] += float(rng.normal(0.0, noise.get('pos_m', 0.0) * scale))
             pos[1] += float(rng.normal(0.0, noise.get('pos_m', 0.0) * scale))
+            # v17 tier xy perturbation (uniform +-pos_xy_m). Drawn ONLY
+            # when pos_xy_m > 0 so the current tier keeps the exact
+            # pre-v17 RNG sequence; bin clipping below bounds it.
+            pos_xy = float(self.spec.get('pos_xy_m', 0.0)) * scale
+            if pos_xy > 0.0:
+                pos[0] += float(rng.uniform(-pos_xy, pos_xy))
+                pos[1] += float(rng.uniform(-pos_xy, pos_xy))
             # v6: rest height from the ROTATED half-extent. The old
             # floor+half_h+0.002 penetrated the floor for tilted boxes (pop-out
             # force spike) and floor+half_h+0.03 dropped abnormal boxes 3-4 cm

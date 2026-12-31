@@ -46,6 +46,7 @@ from clutter_env import ClutterEnv, ACT_DIM, ACT_POS, ACT_ROT, GRIPPER_CMD_MAX, 
 from skill_cfg import grasp_z as _grasp_z
 import identity as _identity  # v10 pluggable drug-identity source
 import rel_surface as _rel  # v14 relative-surface descend diagnostic
+import close_ctrl as _close  # v17 close force-control curve (pure)
 
 
 def wrap_pi(a):
@@ -146,6 +147,15 @@ class _ArmExpert:
         self.active_lat_off = 0.0
         self.directed_tried_sign = 0.0
         self.close_pause_total = 0      # pause steps this close (no flicker reset)
+        # v17: close force-control state + episode contact statistics
+        # (diagnose_skills aggregates these via train_skills stat;
+        # doc 43 asked for guard/directed distributions and the gate
+        # json could not answer without them)
+        self.close_prev_fmax = None     # last close-step fmax (df/dt)
+        self.guard_trigger_count = 0    # descend guard triggers, episode
+        self.directed_offs = []         # applied directed offsets (m)
+        self.close_corner_freezes = 0   # v17 corner interventions (steps)
+        self.close_df_freezes = 0       # v17 df/dt freezes (steps)
 
     # state that is rolled back during DAgger policy steps so the state machine only advances
     # on steps where its own action was actually executed (see ClutterExpert.act(advance=False))
@@ -161,6 +171,8 @@ class _ArmExpert:
         'desc_surf_prev', 'desc_surf_last', 'desc_slip_last', 'retry_lat_off',
         'contact_side_last', 'contact_fdiff_last', 'close_pause_cnt',
         'active_lat_off', 'directed_tried_sign', 'close_pause_total',
+        'close_prev_fmax', 'guard_trigger_count', 'directed_offs',
+        'close_corner_freezes', 'close_df_freezes',
     )
 
     def snapshot(self):
@@ -478,6 +490,7 @@ class _ArmExpert:
         self.retry_lat_off = 0.0
         self.close_pause_cnt = 0
         self.close_pause_total = 0
+        self.close_prev_fmax = None     # v17: df/dt restarts per close
         self._refresh_grasp(env)
 
     def _refresh_grasp(self, env):
@@ -766,8 +779,10 @@ class _ArmExpert:
                 elif directed != 0.0 and \
                         math.copysign(1.0, directed) == self.directed_tried_sign:
                     directed = 0.0
+                self.guard_trigger_count += 1
                 if directed != 0.0:
                     self.retry_lat_off = directed
+                    self.directed_offs.append(float(directed))
                     self.directed_tried_sign = math.copysign(1.0, directed)
                 self._note(
                     'descend contact side=%s f0=%.1f f1=%.1f fdiff=%.1f '
@@ -847,6 +862,24 @@ class _ArmExpert:
             # driving the corner past 18 N. Relaxing the +-8 deg hand-yaw
             # clamp instead would swing the knuckle into the bin wall
             # (measured reach, see _setup_grasp), so it stays.
+            # v17: forces are read BEFORE the ramp decision (env.forces
+            # is last step's sample either way; the change is that the
+            # ramp now reacts to it instead of being added first and
+            # netted against a backoff after). EPR_CLOSE_V17=0 restores
+            # the exact v16 path below for ablation.
+            fmin = float(env.forces[s].min())
+            fmax = float(env.forces[s].max())
+            kind = self.target_kind or 'box'
+            f_hi = env.F_tgt[1]
+            f_lo = env.F_tgt[0]
+            f_safe = env.F_safe[kind]
+            f_abort = min(0.85 * env.F_crush[kind], 1.25 * f_safe)
+            close_v17 = _ablation('EPR_CLOSE_V17', True)
+            dec = _close.close_ramp(
+                float(env.forces[s][0]), float(env.forces[s][1]),
+                self.rel_yaw, side_lying=self.target_up_z < 0.30,
+                prev_fmax=self.close_prev_fmax,
+                f_hi=f_hi, f_safe=f_safe) if close_v17 else None
             if self.t_phase > 2:
                 ramp = 0.008 if self.target_up_z < 0.30 else 0.015
                 ramp *= max(0.35, 1.0 - abs(self.rel_yaw)
@@ -873,15 +906,23 @@ class _ArmExpert:
                         and self.close_pause_total < 10:
                     self.close_pause_cnt += 1
                     self.close_pause_total += 1
+                elif close_v17:
+                    # v17 preventive curve (close_ctrl): contact-segment
+                    # creep scaled by asymmetry/rel_yaw, corner freeze +
+                    # backoff from 5 N, df/dt freeze. Balanced pinch at
+                    # yaw~0 keeps the v16 ramp exactly (gate A path).
+                    if dec['reason'] == 'corner':
+                        self.close_corner_freezes += 1
+                    elif dec['reason'] == 'df_freeze':
+                        self.close_df_freezes += 1
+                    self.cmd = min(1.0, max(
+                        0.0, self.cmd + dec['ramp'] - dec['backoff']))
                 else:
                     self.cmd = min(1.0, self.cmd + ramp)
-            fmin = float(env.forces[s].min())
-            fmax = float(env.forces[s].max())
-            kind = self.target_kind or 'box'
-            f_hi = env.F_tgt[1]
-            f_lo = env.F_tgt[0]
-            f_safe = env.F_safe[kind]
-            f_abort = min(0.85 * env.F_crush[kind], 1.25 * f_safe)
+            elif close_v17:
+                # first 2 steps: no ramp (v16 parity), backoff only
+                self.cmd = max(0.0, self.cmd - dec['backoff'])
+            self.close_prev_fmax = fmax
             if fmax > f_abort and self.t_phase > 6:
                 # one finger jammed against the object/neighbour: release immediately, do not crush
                 self.attempts += 1
@@ -897,15 +938,17 @@ class _ArmExpert:
                     self.fail_reason = 'over_force'
                     self._goto('done')
                 return self._servo(env, cur, env.tgt_R[s], 0.0)
-            if fmax > f_hi and fmin < 0.35 * fmax:
-                # v12 corner contact: one pad loaded past the target
-                # window while the other is nearly free = box corner, not
-                # a pinch. Back the command off early (before f_safe /
-                # f_abort) so the box can pivot into the pads; continuing
-                # to ramp here is what crossed 18 N in gate B (19/100).
-                self.cmd = max(0.0, self.cmd - 0.03)
-            elif fmax > f_safe:
-                self.cmd = max(0.0, self.cmd - 0.04)
+            if not close_v17:
+                if fmax > f_hi and fmin < 0.35 * fmax:
+                    # v12 corner contact: one pad loaded past the target
+                    # window while the other is nearly free = box corner, not
+                    # a pinch. Back the command off early (before f_safe /
+                    # f_abort) so the box can pivot into the pads; continuing
+                    # to ramp here is what crossed 18 N in gate B (19/100).
+                    # v17 moves this intervention to 5 N (close_ctrl).
+                    self.cmd = max(0.0, self.cmd - 0.03)
+                elif fmax > f_safe:
+                    self.cmd = max(0.0, self.cmd - 0.04)
             a = self._servo(env, self.grasp_pos, self.R_grasp, self.cmd, pos_step=0.006)
             reached = (fmin >= 0.8 * f_hi) or (fmin >= f_lo and self.cmd >= 0.85)
             if reached:

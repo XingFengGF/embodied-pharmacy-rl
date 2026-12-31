@@ -107,6 +107,37 @@ def training_record_template(skill=''):
 _PREROLL_SKILLS = ('lift_carry', 'place')
 
 
+def _contact_baseline(expert):
+    """Per-arm snapshot of the v17 contact counters, so an episode
+    stat reports only what happened inside the episode (pre-roll
+    skills do not reset the expert at handover)."""
+    return {side: (getattr(arm, 'guard_trigger_count', 0),
+                   len(getattr(arm, 'directed_offs', [])),
+                   getattr(arm, 'close_corner_freezes', 0),
+                   getattr(arm, 'close_df_freezes', 0))
+            for side, arm in expert.arms.items()}
+
+
+def _contact_stats(expert, base=None):
+    """v17 diagnose fields: descend-guard triggers, applied
+    directed-offset magnitudes (mm), close corner/df freeze steps.
+    base=None reports cumulative counters (pre-roll failure path,
+    where the counters ARE the pre-roll evidence)."""
+    guard = corner = df = 0
+    offs_mm = []
+    for side, arm in expert.arms.items():
+        g0, n0, c0, d0 = (base or {}).get(side, (0, 0, 0, 0))
+        guard += getattr(arm, 'guard_trigger_count', 0) - g0
+        corner += getattr(arm, 'close_corner_freezes', 0) - c0
+        df += getattr(arm, 'close_df_freezes', 0) - d0
+        offs_mm += [round(abs(o) * 1e3, 2)
+                    for o in getattr(arm, 'directed_offs', [])[n0:]]
+    return {'guard_trigger_count': int(guard),
+            'directed_off_mm': offs_mm,
+            'close_corner_freezes': int(corner),
+            'close_df_freezes': int(df)}
+
+
 def _skill_episode(skill_env, expert, agent, seed, policy_prob, rng, deterministic=False):
     obs, info = skill_env.reset(seed=seed)
     if not info.get('preroll_ok', True):
@@ -150,6 +181,7 @@ def _skill_episode(skill_env, expert, agent, seed, policy_prob, rng, determinist
                              'preroll_fail_reason'),
                          'first_forces': list(info.get('first_forces_reset', [])),
                          'expert_phases': dict(skill_env.expert.phases),
+                         **_contact_stats(skill_env.expert),
                          'transition_steps': 0,
                          'transition_frac': 0.0,
                          'return': 0.0}}
@@ -162,6 +194,7 @@ def _skill_episode(skill_env, expert, agent, seed, policy_prob, rng, determinist
     expert = skill_env.expert
     if skill_env.skill not in _PREROLL_SKILLS:
         expert.reset()
+    contact_base = _contact_baseline(expert)
     ep_obs, ep_cobs, ep_act, ep_rew = [], [], [], []
     ep_phases = []  # v14 transition-window marking
     peak = 0.0
@@ -259,6 +292,7 @@ def _skill_episode(skill_env, expert, agent, seed, policy_prob, rng, determinist
                      'crush_phase': crush_phase,
                      'first_forces': first_forces,
                      'expert_phases': dict(expert.phases),
+                     **_contact_stats(expert, contact_base),
                      'transition_steps': int(trans.sum()),
                      'transition_frac': round(
                          float(trans.mean()) if len(trans) else 0.0, 3),
