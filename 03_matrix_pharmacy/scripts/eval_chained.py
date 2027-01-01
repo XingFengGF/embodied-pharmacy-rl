@@ -40,6 +40,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import os
 import sys
@@ -64,6 +65,7 @@ CSV_FIELDS = [
     'placed_count', 'active_count', 'peak_force', 'peak_step',
     'first_frame_force', 'boxes_by_model', 'boxes_by_expert',
     'boxes_aborted', 'boxes_force_failed', 'expert_fallbacks', 'fail', 'wall_s',
+    'model_steps', 'expert_steps', 'reset_seam_steps',
 ]
 
 
@@ -195,7 +197,14 @@ def run_selector_episode(env, selector_factory, seed, max_steps):
         'boxes_force_failed': summ.get('boxes_force_failed', 0),
         'expert_fallbacks': int(fallbacks),
         'fail': fail, 'wall_s': round(time.time() - t0, 2),
+        'model_steps': int(summ.get('model_steps', 0)),
+        'expert_steps': int(summ.get('expert_steps', 0)),
+        'reset_seam_steps': int(summ.get('reset_seam_steps', 0)),
+        'confirm_steps': int(summ.get('confirm_steps', 0)),
+        'model_participation': summ.get('model_participation', {}),
+        'attempts_per_box': summ.get('attempts_per_box', {}),
         'events': [list(e) for e in summ['events']],
+        'events_by_box': summ.get('events_by_box', {}),
     }
 
 
@@ -240,7 +249,8 @@ def run_expert_episode(env, seed, max_steps):
         'first_forces': first_forces,
         'boxes_by_model': 0, 'boxes_by_expert': placed_count,
         'boxes_aborted': 0, 'boxes_force_failed': int(peak > FORCE_LIMIT_N),
-        'expert_fallbacks': 0,
+        'expert_fallbacks': 0, 'model_steps': 0,
+        'expert_steps': steps, 'reset_seam_steps': 0,
         'fail': fail, 'wall_s': round(time.time() - t0, 2),
         'events': [],
     }
@@ -286,6 +296,10 @@ def summarize_chained(rows):
                 - r['boxes_by_expert'] - r['boxes_aborted'])
             for r in rows)),
         'expert_fallbacks_total': int(sum(r['expert_fallbacks'] for r in rows)),
+        'model_steps_total': int(sum(r.get('model_steps', 0) for r in rows)),
+        'expert_steps_total': int(sum(r.get('expert_steps', 0) for r in rows)),
+        'reset_seam_steps_total': int(sum(
+            r.get('reset_seam_steps', 0) for r in rows)),
         'peak_force_mean': round(float(np.mean(
             [r['peak_force'] for r in rows])), 2),
         'peak_force_p95': round(float(np.percentile(
@@ -355,6 +369,20 @@ class SimChainedEnv:
         self.skill_env.close()
 
 
+
+def _ckpt_hashes(args):
+    out = {}
+    for name, path in skill_agent_paths(
+            args.ckpt_dir, not args.no_prefer_best).items():
+        if os.path.exists(path):
+            h = hashlib.sha256()
+            with open(path, 'rb') as f:
+                for chunk in iter(lambda: f.read(1 << 20), b''):
+                    h.update(chunk)
+            out[name] = h.hexdigest()[:16]
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(
         description='Chained selector/expert evaluation (dual caliber).')
@@ -385,7 +413,7 @@ def main():
     ap.add_argument('--no-expert-fallback', action='store_true',
                     help='selector retries exhausted -> abort box (pure '
                          'model measurement, no expert rescue)')
-    ap.add_argument('--confirm-steps', type=int, default=5)
+    ap.add_argument('--confirm-steps', type=int, default=2)  # v35: was 5
     ap.add_argument('--max-retries-per-box', type=int, default=2)
     ap.add_argument('--out-dir', required=True)
     args = ap.parse_args()
@@ -478,9 +506,24 @@ def main():
         # cap/shield/agents and the run could not be reconstructed).
         'policy_pos_cap': float(os.environ.get(
             'EPR_V33_POLICY_POS_CAP', '0.5')),
-        'expert_cap': float(os.environ.get('EPR_V34_EXPERT_CAP', '0.5')),
+        'expert_cap': float(os.environ.get(
+            'EPR_V35_EXPERT_CAP',
+            os.environ.get('EPR_V34_EXPERT_CAP', '0'))),
         'grasp_obs_mask': os.environ.get(
             'EPR_V34_GRASP_OBS_MASK', '1') != '0',
+        # v35 audit fields (105号): a return must be reconstructable --
+        # perception mode, confirm window, ckpt content hashes and
+        # every EPR_V35_* switch actually in force.
+        'perception': bool(args.perception),
+        'confirm_steps': int(args.confirm_steps),
+        'ckpt_sha256': _ckpt_hashes(args) if args.mode == 'selector'
+                       else {},
+        'v35_switches': {k: os.environ.get(k) for k in (
+            'EPR_V35_ANTI_WINDUP', 'EPR_V35_SHIELD_ESCAPE',
+            'EPR_V35_ROT_CAP', 'EPR_V35_CONFIRM_HOLD',
+            'EPR_V35_OBSERVE_RESET', 'EPR_V35_EXPERT_FINISH_ALL',
+            'EPR_V35_MODEL_BOX_CAP', 'EPR_V35_EXPERT_CAP',
+            'EPR_V35_WRIST_DMIN_PRIM', 'EPR_V35_FIXED_SLOT')},
         'shield': bool(not args.no_force_shield),
         'clamp': bool(not args.no_hard_clamp),
         'agents_loaded': sorted(agents) if agents else [],

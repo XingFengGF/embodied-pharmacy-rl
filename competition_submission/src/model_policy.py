@@ -123,7 +123,7 @@ class ModelPolicy:
     def reset(self) -> None:
         self.selector = SkillSelector(
             self.policies, expert_action=None, n_boxes=self.n_boxes,
-            total_step_budget=CHAINED_STEP_BUDGET, confirm_steps=5,
+            total_step_budget=CHAINED_STEP_BUDGET, confirm_steps=2,  # v35: was 5
             max_retries_per_box=2, place_retries=1,
             min_steps_per_box=max(1, CHAINED_STEP_BUDGET
                                   // max(1, self.n_boxes) // 2))

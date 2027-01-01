@@ -18,6 +18,7 @@ distribution of one skill is covered by the start distribution of the next):
 """
 from __future__ import annotations
 
+import math
 import os
 
 import numpy as np
@@ -1019,21 +1020,155 @@ def policy_prob_schedule(rnd, prob_max=0.5):
     return float(min(float(prob_max), 0.2 + 0.15 * (int(rnd) - 1)))
 
 
-def cap_policy_action(action, pos_cap=0.5):
-    """Cap per-arm position-action norm (dims 0:3, 7:10) at pos_cap.
-    Rotation/gripper untouched (gripper closing already rate-limited
-    in env). pos_cap<=0 or >=1 = identity (ablation)."""
+def cap_policy_action(action, pos_cap=0.5, rot_cap=0.35):
+    """Cap per-arm position-action norm (dims 0:3, 7:10) at pos_cap and
+    rotation-action norm (dims 3:6, 10:13) at rot_cap (v35).
+
+    v33 capped position only: a saturated rotation vector is
+    sqrt(3)*0.06 rad/step of wrist rotation, ~14.6 mm/step at the
+    fingertips, into rigid contact with no magnitude limit at all --
+    one of the 10^4-10^5 N spike paths (105号 B). rot_cap=0.35 keeps
+    the expert's reorient rot_scale (0.35/0.55, mostly single-axis)
+    essentially untouched while bounding the policy's worst case.
+    Policy and expert fallback share this cap (same caliber).
+    pos_cap<=0 or >=1 disables the position cap only; rot_cap<=0 or
+    >=sqrt(3) disables the rotation cap only (independent ablations:
+    EPR_V33_POLICY_POS_CAP / EPR_V35_ROT_CAP in the selector).
+    Gripper untouched (closing already rate-limited in env)."""
     a = np.clip(np.asarray(action, dtype=float).reshape(-1).copy(),
                 -1.0, 1.0)
     cap = float(pos_cap)
-    if cap <= 0.0 or cap >= 1.0:
-        return a
-    for idx in (0, 7):
-        if idx + 3 <= a.size:
-            n = float(np.linalg.norm(a[idx:idx + 3]))
-            if n > cap:
-                a[idx:idx + 3] *= cap / n
+    if 0.0 < cap < 1.0:
+        for idx in (0, 7):
+            if idx + 3 <= a.size:
+                n = float(np.linalg.norm(a[idx:idx + 3]))
+                if n > cap:
+                    a[idx:idx + 3] *= cap / n
+    rcap = float(rot_cap)
+    if 0.0 < rcap < 1.7320508075688772:
+        for idx in (3, 10):
+            if idx + 3 <= a.size:
+                n = float(np.linalg.norm(a[idx:idx + 3]))
+                if n > rcap:
+                    a[idx:idx + 3] *= rcap / n
     return a
+
+
+# ---- v35 force-spike root fixes (105号) --------------------------------
+# B: the env integrates the TARGET pose open-loop (tgt += a*ACT_POS)
+# with no anti-windup: against a wall/box the actual TCP stops but
+# tgt keeps walking centimetres into the obstacle, so the position
+# controller's penetration (and contact force) grows unboundedly
+# until something slips -- 10^4-10^5 N. The reactive shield only
+# froze further increments; it never unwound the accumulated target.
+# Fix, all pure NumPy so it is unit-testable without the sim:
+#   clamp_target_pose -- tgt_pos within pos_lim of the ACTUAL tcp,
+#     tgt_R within rot_lim rad of the actual Rtcp (anti-windup).
+#     Clean expert path: tgt leads tcp by <=1 step (15 mm / 0.06 rad
+#     at full speed, less capped), inside the 20 mm / 0.1 rad limits,
+#     so the expert's clean trajectory is unchanged.
+#   shield_escape_step -- crush-level active unwind: pull tgt halfway
+#     back to the actual pose each step (penetration halves per step)
+#     instead of holding the wound-up target against the contact.
+#   wrist_dmin -- dmin over the PRIMARY object only (105号 A: the
+#     middle-row / already-placed boxes polluted the dim chained).
+V35_TGT_POS_LIM_M = 0.020
+V35_TGT_ROT_LIM_RAD = 0.10
+V35_ROT_CAP = 0.35
+
+
+def _rotvec_of(R):
+    """Rotation vector (axis*angle) of a 3x3 rotation matrix."""
+    R = np.asarray(R, dtype=float)
+    cos_a = float(np.clip((np.trace(R) - 1.0) * 0.5, -1.0, 1.0))
+    ang = math.acos(cos_a)
+    if ang < 1e-9:
+        return np.zeros(3), 0.0
+    if ang > math.pi - 1e-6:
+        # axis from R+I largest column, sign from the skew part
+        M = R + np.eye(3)
+        axis = M[:, int(np.argmax(np.linalg.norm(M, axis=0)))]
+        axis = axis / max(float(np.linalg.norm(axis)), 1e-12)
+        skew = np.array([R[2, 1] - R[1, 2], R[0, 2] - R[2, 0],
+                         R[1, 0] - R[0, 1]])
+        if float(axis @ skew) < 0:
+            axis = -axis
+        return axis * ang, ang
+    axis = np.array([R[2, 1] - R[1, 2], R[0, 2] - R[2, 0],
+                     R[1, 0] - R[0, 1]]) / (2.0 * math.sin(ang))
+    return axis * ang, ang
+
+
+def _rot_from_rotvec(v):
+    v = np.asarray(v, dtype=float)
+    ang = float(np.linalg.norm(v))
+    if ang < 1e-12:
+        return np.eye(3)
+    k = v / ang
+    K = np.array([[0.0, -k[2], k[1]], [k[2], 0.0, -k[0]],
+                  [-k[1], k[0], 0.0]])
+    return np.eye(3) + math.sin(ang) * K + (1.0 - math.cos(ang)) * (K @ K)
+
+
+def clamp_target_pose(tgt_pos, tcp, tgt_R, Rtcp,
+                      pos_lim=V35_TGT_POS_LIM_M,
+                      rot_lim=V35_TGT_ROT_LIM_RAD):
+    """Anti-windup clamp of the integrated target pose to the actual
+    TCP pose. Returns (pos, R, clamped_bool). pos_lim<=0 / rot_lim<=0
+    disables that half (ablation)."""
+    pos = np.asarray(tgt_pos, dtype=float).copy()
+    tcp = np.asarray(tcp, dtype=float)
+    R = np.asarray(tgt_R, dtype=float).copy()
+    Rtcp = np.asarray(Rtcp, dtype=float)
+    clamped = False
+    if pos_lim and float(pos_lim) > 0.0:
+        d = pos - tcp
+        n = float(np.linalg.norm(d))
+        if n > float(pos_lim):
+            pos = tcp + d * (float(pos_lim) / n)
+            clamped = True
+    if rot_lim and float(rot_lim) > 0.0:
+        rv, ang = _rotvec_of(R @ Rtcp.T)
+        if ang > float(rot_lim):
+            R = _rot_from_rotvec(rv * (float(rot_lim) / ang)) @ Rtcp
+            clamped = True
+    return pos, R, clamped
+
+
+def shield_escape_step(tgt_pos, tcp, tgt_R, Rtcp, frac=0.5):
+    """One crush-escape unwind step: move the target pose `frac` of
+    the way back to the actual TCP pose. Penetration (tgt-actual)
+    shrinks geometrically; the arm is never commanded deeper and the
+    gripper micro-release (shield/clamp) keeps its hysteresis in env.
+    Returns (pos, R)."""
+    tcp = np.asarray(tcp, dtype=float)
+    pos = tcp + (1.0 - float(frac)) * (
+        np.asarray(tgt_pos, dtype=float) - tcp)
+    Rtcp = np.asarray(Rtcp, dtype=float)
+    rv, _ang = _rotvec_of(np.asarray(tgt_R, dtype=float) @ Rtcp.T)
+    R = _rot_from_rotvec(rv * (1.0 - float(frac))) @ Rtcp
+    return pos, R
+
+
+def wrist_dmin(prim_center, tcp, a_w, live_centers=(), prim_only=True):
+    """Wrist dmin obs dim: nearest object distance along the approach
+    axis. v35 prim_only (default): the arm's PRIMARY object only --
+    chained, the middle-row and already-placed boxes sat closer along
+    a_w than the target and shifted this dim off its training
+    distribution (105号 A). prim_only=False = v34 all-live-tracks."""
+    tcp = np.asarray(tcp, dtype=float)
+    a_w = np.asarray(a_w, dtype=float)
+    if prim_only:
+        if prim_center is None:
+            return 1.0
+        along = float((np.asarray(prim_center, dtype=float) - tcp) @ a_w)
+        return min(1.0, along) if along > 0.0 else 1.0
+    dmin = 1.0
+    for c in live_centers:
+        along = float((np.asarray(c, dtype=float) - tcp) @ a_w)
+        if along > 0.0:
+            dmin = min(dmin, along)
+    return dmin
 
 
 def dagger_keep_episode(stat, rnd, keep_all=True):

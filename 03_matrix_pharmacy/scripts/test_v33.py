@@ -28,12 +28,16 @@ a = np.ones(14)
 c = cfg.cap_policy_action(a, 0.5)
 check('cap right norm', abs(np.linalg.norm(c[0:3]) - 0.5) < 1e-9)
 check('cap left norm', abs(np.linalg.norm(c[7:10]) - 0.5) < 1e-9)
-check('cap rot untouched', c[3] == 1.0 and c[10] == 1.0)
+# v35 supersedes: rotation norm capped 0.35 (105号 B)
+check('cap rot 0.35 (v35)', abs(np.linalg.norm(c[3:6]) - 0.35) < 1e-9)
 check('cap grip untouched', c[6] == 1.0 and c[13] == 1.0)
 small = np.full(14, 0.1)
 check('cap small unchanged', np.allclose(cfg.cap_policy_action(small), small))
-check('cap off identity', np.allclose(cfg.cap_policy_action(a, 0), a))
-check('cap 1 identity', np.allclose(cfg.cap_policy_action(a, 1.0), a))
+# v35: pos/rot caps independent; both off = identity
+check('cap off identity', np.allclose(
+    cfg.cap_policy_action(a, 0, rot_cap=0), a))
+check('cap 1 identity', np.allclose(
+    cfg.cap_policy_action(a, 1.0, rot_cap=0), a))
 neg = -np.ones(14)
 check('cap negative norm',
       abs(np.linalg.norm(cfg.cap_policy_action(neg)[0:3]) - 0.5) < 1e-9)

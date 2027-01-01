@@ -28,8 +28,19 @@ SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, SCRIPTS)
 
 from clutter_env import ClutterEnv, SIDES, rot_to_quat_xyzw  # noqa: E402
+try:  # stubbed clutter_env in synthetic tests may lack the constants
+    from clutter_env import ACT_POS, ACT_ROT  # noqa: E402
+except ImportError:
+    ACT_POS, ACT_ROT = 0.015, 0.06
 from clutter_expert import ClutterExpert  # noqa: E402
 from g1_dual_arm_ik import axis_angle, rot_z  # noqa: E402
+try:
+    from g1_dual_arm_ik import rot_err  # noqa: E402
+except ImportError:  # stubbed IK in synthetic tests
+    def rot_err(R_des, R_cur):
+        from skill_cfg import _rotvec_of
+        return _rotvec_of(np.asarray(R_des, dtype=float)
+                          @ np.asarray(R_cur, dtype=float).T)[0]
 from skill_cfg import (PREROLL_MAX_STEPS, SKILLS, apply_scene_tier,  # noqa: E402
                        carry_ready, dual_success, skill_success,
                        SKILL_REWARD, skill_shaping, summarize_reset_trace)
@@ -527,6 +538,54 @@ class SkillEnv:
             if carry_ready(dist, clearance):
                 carry['carry_ready'] = True
                 carry['carry_box'] = n
+        # v35 observe-reset seam fields (105号 A): per-arm servo action
+        # back to the observe pose for EMPTY arms (held arm: hold pose
+        # + keep gripper cmd), at_observe flags, prev_action for entry
+        # diagnostics. Selector consumes these; no GT beyond tcp_obs
+        # (scene geometry) and proprioception.
+        observe_action = np.zeros(14)
+        at_observe = {}
+        _tcp = getattr(env, 'tcp', {}) or {}
+        _Rtcp = getattr(env, 'Rtcp', {}) or {}
+        _tgt_pos = getattr(env, 'tgt_pos', {}) or {}
+        _tgt_R = getattr(env, 'tgt_R', {}) or {}
+        _prev_a = np.asarray(getattr(env, 'prev_action', np.zeros(14)),
+                             dtype=float)
+        if _prev_a.size < 14:
+            _prev_a = np.pad(_prev_a, (0, 14 - _prev_a.size))
+        for i, s in enumerate(SIDES):
+            idx = i * 7
+            tcp_s = np.asarray(_tcp.get(s, np.zeros(3)), dtype=float)
+            Rtcp_s = np.asarray(_Rtcp.get(s, np.eye(3)), dtype=float)
+            tgt_p = np.asarray(_tgt_pos.get(s, tcp_s), dtype=float)
+            tgt_Rs = np.asarray(_tgt_R.get(s, Rtcp_s), dtype=float)
+            obs_p = getattr(env, 'tcp_obs', {}).get(s, tcp_s)
+            obs_R = getattr(env, 'R_obs', {}).get(s, Rtcp_s)
+            pos_err = float(np.linalg.norm(
+                tgt_p - np.asarray(obs_p, dtype=float)))
+            rot_e = float(np.linalg.norm(rot_err(
+                np.asarray(obs_R, dtype=float), tgt_Rs)))
+            at_observe[s] = bool(pos_err < 0.030 and rot_e < 0.15)
+            if getattr(env, 'held_by', {}).get(s):
+                observe_action[idx + 6] = float(_prev_a[idx + 6])
+                continue
+            dp = (np.asarray(obs_p, dtype=float) - tgt_p) / ACT_POS
+            n = float(np.linalg.norm(dp))
+            if n > 0.5:
+                dp = dp * (0.5 / n)
+            observe_action[idx:idx + 3] = np.clip(dp, -1.0, 1.0)
+            er = rot_err(np.asarray(obs_R, dtype=float), tgt_Rs)
+            _ik_arm = getattr(getattr(env, 'ik', None), 'arm', {}) or {}
+            B_l = _ik_arm.get(s, {}).get('B_l', np.eye(3))
+            a_w = tgt_Rs @ B_l[:, 0]
+            c_w = tgt_Rs @ B_l[:, 1]
+            d = np.array([float(er @ a_w), float(er @ c_w),
+                          float(er[2])]) / ACT_ROT
+            dn = float(np.linalg.norm(d))
+            if dn > 0.35:
+                d = d * (0.35 / dn)
+            observe_action[idx + 3:idx + 6] = np.clip(d, -1.0, 1.0)
+            observe_action[idx + 6] = -1.0   # empty hand: open
         state = {
             # earned inside this skill (handover baselines subtracted)
             'grasped': len(env.ever_grasped - self._baseline_grasped) > 0,
@@ -561,6 +620,12 @@ class SkillEnv:
             'lifted_count': len(env.ever_lifted),
             'held_count': len(held_names),
             'scene_type': getattr(self, 'scene_type', 'normal'),
+            'observe_action': [float(v) for v in observe_action],
+            'at_observe': dict(at_observe),
+            'prev_action': [float(v) for v in _prev_a],
+            'tcp': {s: [float(v) for v in
+                        np.asarray(_tcp.get(s, np.zeros(3)), dtype=float)]
+                    for s in SIDES},
         }
         state.update(carry)
         return state

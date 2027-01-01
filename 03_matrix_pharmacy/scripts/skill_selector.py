@@ -83,6 +83,24 @@ Design choices, each tied to a measured v3/v4 failure:
     both-arms-done/failed exit via expert_status, the per-box budget
     binds it too, and its arm speed is capped (EPR_V34_EXPERT_CAP,
     default 0.5) like the policy's.
+  * v35 chained breakpoints (105号): confirm window defaults to 2 and
+    HOLDS pose+gripper while confirming (the policy no longer moves
+    during confirmation, so cur_force>18 cannot zero a grasp that the
+    single-skill instant-success caliber already counted); grasp
+    retry / next box first servos the EMPTY arms back to the observe
+    pose ('reset_observe' seam -- scripted repositioning only, never
+    a grasp; declared in summary reset_seam_steps, model_only caliber
+    unchanged: boxes are still credited to whoever ran the skills);
+    rotation action norm capped 0.35 for policy AND expert
+    (EPR_V35_ROT_CAP); expert fallback, once entered, finishes ALL
+    remaining boxes (EPR_V35_EXPERT_FINISH_ALL) instead of being cut
+    mid-carry at the first placed_count tick -- model participation
+    is reported as model/expert/reset step counts in summary(); the
+    model gets a per-box burn cap (EPR_V35_MODEL_BOX_CAP) so the
+    expert rescue keeps a real budget reserve; expert pos cap
+    defaults OFF (EPR_V35_EXPERT_CAP, anti-windup + rot cap now bound
+    it; cap 0.5 starved expert phase timeouts). Success predicates
+    and scoring calibers are unchanged.
 
 Agent contract (same as train_skills): agent.act(obs, deterministic=True,
 rng=rng) -> (action, ...). Expert contract: expert_action(obs) -> action.
@@ -119,9 +137,9 @@ except ImportError:  # standalone use before the file lands in scripts/
     FORCE_LIMIT_N = 18.0
     TIME_OBS_INDEX = 85
 
-    def cap_policy_action(action, pos_cap=0.5):
+    def cap_policy_action(action, pos_cap=0.5, rot_cap=0.35):
         # DEGRADED fallback (skill_cfg import failed): identity clip
-        # only -- NO 0.5 per-arm norm cap here. The real cap lives in
+        # only -- NO pos/rot norm cap here. The real cap lives in
         # skill_cfg.cap_policy_action; this path must not be used for
         # chained eval or submission (arm-speed protection absent).
         return np.clip(np.asarray(action, dtype=float), -1.0, 1.0)
@@ -188,7 +206,7 @@ class SkillSelector:
     """State machine switching between per-skill policy weights."""
 
     def __init__(self, agents, expert_action=None, n_boxes=4,
-                 total_step_budget=9000, confirm_steps=5,
+                 total_step_budget=9000, confirm_steps=2,
                  max_retries_per_box=2, place_retries=1,
                  min_steps_per_box=600, seed=0, expert_takeover=None,
                  expert_max_steps=2500, expert_status=None):
@@ -251,6 +269,17 @@ class SkillSelector:
         self._seen_placed_count = None
         self._seen_placed_bool = False
         self._seen_peak_force = 0.0
+        # v35 accounting / seams
+        self.model_steps = 0         # policy skill steps
+        self.expert_steps = 0        # expert fallback steps
+        self.reset_seam_steps = 0    # observe-reset seam steps (scripted)
+        self.confirm_hold_steps = 0
+        self.expert_takeovers = 0
+        self.attempts_per_box = {}   # box -> failed attempts + 1 at close
+        self._box_start_step = 0
+        self._reset_steps = 0        # current reset_observe seam length
+        self._expert_finish_all = False  # latched at takeover (v35)
+        self._expert_steps_total = 0
         return self
 
     def _log(self, event, detail=''):
@@ -260,6 +289,31 @@ class SkillSelector:
     def done(self):
         return self.box >= self.n_boxes or \
             self.total_steps >= self.total_step_budget
+
+    @staticmethod
+    def _switch(name, default=True):
+        v = os.environ.get(name)
+        if v is None:
+            return bool(default)
+        return v.strip().lower() not in ('0', 'false', 'no', 'off', '')
+
+    def _takeover(self, state, skill_hint):
+        """Expert takeover with the gripper truth attached (v35).
+
+        adopt() used to infer closure from grip_q alone and could
+        loosen a box the policy was commanding shut; pass the last
+        executed action so cmd = max(closure, last gripper cmd).
+        The hint vocabulary is the selector's skill names; adopt maps
+        them (grasp/orient/lift_carry/place) to expert phases."""
+        self.expert_takeovers += 1
+        self._expert_finish_all = self._switch(
+            'EPR_V35_EXPERT_FINISH_ALL', True)
+        self._expert_horizon_boxes = max(1, self.n_boxes - self.box)
+        if self.expert_takeover is not None:
+            self.expert_takeover(dict(
+                state, skill=skill_hint, box=self.box,
+                last_action=[float(v) for v in self._last_action],
+                finish_all=bool(self._expert_finish_all)))
 
     def _enter(self, skill, why, state=None):
         self.skill = skill
@@ -271,7 +325,22 @@ class SkillSelector:
             # legacy cumulative 'lifted' already true at entry is a previous
             # box/attempt's milestone, not this lift (see _scoped_state)
             self._lifted_at_entry = bool(state.get('lifted')) if state else False
-        self._log('enter', '%s (%s)' % (skill, why))
+        # v35 entry diagnostics: which box/attempt, what the entry
+        # state looked like (target, held, prev_action norm -- the
+        # grasp-entry OOD fields of 105号 A), so a chained return can
+        # attribute a failure to entry distribution vs policy.
+        diag = ''
+        if state:
+            pa = state.get('prev_action')
+            pa_norm = ('%.2f' % float(np.linalg.norm(
+                np.asarray(pa, dtype=float)))) if pa is not None else '?'
+            diag = (' [box=%d attempt=%d target=%s held=%s '
+                    'placed=%s prev_act_norm=%s at_observe=%s]'
+                    % (self.box, self.retries + 1,
+                       state.get('target_name'), bool(state.get('held')),
+                       state.get('placed_count'), pa_norm,
+                       state.get('at_observe')))
+        self._log('enter', '%s (%s)%s' % (skill, why, diag))
 
     @staticmethod
     def _psi(state):
@@ -303,9 +372,7 @@ class SkillSelector:
             detail = 'up_z=%.2f cos=%.2f (no psi)' % (up_z, cos_front)
         if abnormal and 'orient' not in self.agents:
             if self.expert_action is not None:
-                if self.expert_takeover is not None:
-                    self.expert_takeover(dict(state, skill='orient',
-                                              box=self.box))
+                self._takeover(state, 'orient')
                 self._enter('expert', 'abnormal, orient deferred: '
                             + detail, state)
             else:
@@ -428,8 +495,12 @@ class SkillSelector:
         if self.box_force_failed:
             self.boxes_force_failed += 1
         self.box_force_failed = False
-        self._log('box_done', how)
+        self.attempts_per_box[int(self.box)] = self.retries + 1
+        self._log('box_done', '%s [box=%d attempts=%d box_steps=%d]'
+                  % (how, self.box, self.retries + 1,
+                     self.total_steps - self._box_start_step))
         self.box += 1
+        self._box_start_step = self.total_steps
         self.skill = None
         self.retries = 0
         self.place_tries = 0
@@ -450,9 +521,7 @@ class SkillSelector:
             self.skill = None      # re-decide next step (pose may have changed)
             return
         if self.expert_action is not None:
-            if self.expert_takeover is not None:
-                self.expert_takeover(dict(state, skill=self.skill,
-                                          box=self.box))
+            self._takeover(state, self.skill)
             self._enter('expert', 'retries exhausted', state)
         else:
             self._next_box('aborted')
@@ -461,6 +530,41 @@ class SkillSelector:
         remaining_boxes = self.n_boxes - self.box
         reserve = self.min_steps_per_box * max(0, remaining_boxes - 1)
         return self.total_step_budget - self.total_steps - reserve
+
+    def _model_box_cap(self):
+        """Per-box model burn cap (v35): steps the model may spend on
+        one box before the expert rescue takes over, so fallback keeps
+        a real reserve instead of a few hundred steps (105号 C).
+        EPR_V35_MODEL_BOX_CAP: 0 = off, >0 = explicit cap. Default:
+        fair share minus a 600-step expert reserve, floored at 900.
+        Only binds when an expert fallback exists (pure-model
+        measurement must not abort boxes early)."""
+        if self.expert_action is None:
+            return 0
+        v = os.environ.get('EPR_V35_MODEL_BOX_CAP')
+        if v is not None:
+            return int(float(v))
+        fair = self.total_step_budget // max(1, self.n_boxes)
+        return max(900, fair - 600)
+
+    def _need_observe_reset(self, state):
+        """Empty-handed grasp entry must start at the observe pose
+        (105号 A: retry/next-box grasp entered with the arm parked by
+        the pad, prev_action nonzero, time reset -- all OOD). The seam
+        needs the state builder's observe_action/at_observe fields;
+        without them (legacy adapter) it is skipped, never faked."""
+        if not self._switch('EPR_V35_OBSERVE_RESET', True):
+            return False
+        if state.get('held'):
+            return False
+        if state.get('observe_action') is None:
+            return False
+        at = state.get('at_observe')
+        if at is None:
+            return False
+        if isinstance(at, dict):
+            return not all(bool(v) for v in at.values())
+        return not bool(at)
 
     # ------------------------------------------------------------------- step
     def step(self, obs, state):
@@ -475,10 +579,13 @@ class SkillSelector:
         pc = state.get('placed_count')
         self._seen_placed_count = int(pc) if pc is not None else None
         self._seen_placed_bool = bool(state.get('placed'))
-        # v34: the per-box budget binds the expert too (it was exempt,
-        # so a stuck fallback consumed later boxes' reserve). A box the
-        # expert just placed still credits as expert, not aborted.
-        if self._budget_left_for_box() <= 0:
+        # v34 per-box budget; v35: an expert that owns ALL remaining
+        # boxes is bound only by the total budget (the per-box reserve
+        # exists to protect later boxes FROM the current one -- the
+        # expert IS the later boxes' controller now).
+        expert_owns_rest = self.skill == 'expert' and \
+            getattr(self, '_expert_finish_all', False)
+        if not expert_owns_rest and self._budget_left_for_box() <= 0:
             if self.skill == 'expert' and self._placed_increased(state):
                 self._next_box('expert')
                 info.update(event='expert_placed')
@@ -489,8 +596,6 @@ class SkillSelector:
             return self._hold_action(), info
 
         # v10 force caliber: record, never abort/release on one frame.
-        # Placed credit stays reachable; force_success already fails via
-        # the evaluator's episode peak. Event fires once per box.
         self._peak_increased = float(state.get('peak_force', 0.0)) > \
             self._seen_peak_force
         over, force, limit = self._crush_now(state)
@@ -505,13 +610,60 @@ class SkillSelector:
         info['force_failed'] = bool(self.force_failed)
         info['box_force_failed'] = bool(self.box_force_failed)
 
+        # v35 observe-reset seam: empty arms servo back to observe
+        # before a grasp (re-)entry. Scripted repositioning only --
+        # no grasping, gripper open; counted in reset_seam_steps and
+        # declared as seam, not expert, in summary (105号 A).
+        if self.skill == 'reset_observe':
+            self._reset_steps += 1
+            self.reset_seam_steps += 1
+            at = state.get('at_observe')
+            done_reset = bool(at) and (all(bool(v) for v in at.values())
+                                       if isinstance(at, dict)
+                                       else bool(at))
+            if done_reset or self._reset_steps > 300 or \
+                    state.get('observe_action') is None:
+                self._log('reset_observe_done',
+                          'steps=%d reached=%s' % (self._reset_steps,
+                                                   done_reset))
+                self.skill = None
+                self._reset_steps = 0
+                info.update(event='reset_observe_done', skill=None)
+                return self._hold_action(), info
+            action = np.clip(np.asarray(state['observe_action'],
+                                        dtype=float).reshape(-1)[:14],
+                             -1.0, 1.0)
+            if action.size < 14:
+                action = np.pad(action, (0, 14 - action.size))
+            self._last_action = action.copy()
+            info.update(skill='reset_observe', event='reset_observe')
+            return action, info
+
         if self.skill is None:
+            if self._need_observe_reset(state):
+                self._reset_steps = 0
+                self._enter('reset_observe',
+                            'empty-handed grasp entry off observe pose',
+                            state)
+                info['skill'] = self.skill
+                return self._reset_action(state, info)
             self._decide(state)
             info['skill'] = self.skill
 
-        # drop detection mid-carry: re-decide from the new pose. A release
-        # resting on the pad (cur_on_pad / placed_count already moved) is a
-        # placement in progress, not a drop.
+        # v35 model burn cap: hand the box (and, finish-all, the rest)
+        # to the expert while a rescue budget still exists.
+        cap = self._model_box_cap()
+        if cap > 0 and self.skill not in ('expert', 'reset_observe') \
+                and self.total_steps - self._box_start_step > cap:
+            self._log('fail', 'model box cap %d steps burned '
+                      '(box_steps=%d) -> expert rescue'
+                      % (cap, self.total_steps - self._box_start_step))
+            self._takeover(state, self.skill)
+            self._enter('expert', 'model box cap', state)
+            info.update(event='model_box_cap', skill='expert')
+            return self._hold_action(), info
+
+        # drop detection mid-carry: re-decide from the new pose.
         dropped_now = bool(state['cur_dropped']) if 'cur_dropped' in state \
             else bool(state.get('dropped'))
         if self.skill in ('lift_carry', 'place') and dropped_now \
@@ -529,14 +681,25 @@ class SkillSelector:
             if self.confirm >= self.confirm_steps:
                 nxt = {'grasp': 'lift_carry', 'orient': 'lift_carry',
                        'lift_carry': 'place', 'place': None}[self.skill]
-                self._log('success', self.skill)
+                self._log('success', '%s [box=%d attempt=%d skill_steps=%d]'
+                          % (self.skill, self.box, self.retries + 1,
+                             self.skill_steps))
                 info['event'] = 'skill_success:%s' % self.skill
                 if nxt is None:
                     self._next_box('placed')
                 else:
                     self._enter(nxt, 'prev success', state)
                 info['skill'] = self.skill
-                # one settle step at the seam, gripper command held
+                return self._hold_action(), info
+            # v35 confirm-hold: predicate true but unconfirmed -- hold
+            # pose+gripper instead of letting the policy keep moving
+            # (it squeezed cur_force>18 and zeroed the confirm, a
+            # caliber the single-skill instant success never had).
+            if self._switch('EPR_V35_CONFIRM_HOLD', True):
+                self.skill_steps += 1
+                self.confirm_hold_steps += 1
+                info.update(event='confirm_hold:%s' % self.skill,
+                            skill=self.skill)
                 return self._hold_action(), info
         else:
             self.confirm = 0
@@ -555,57 +718,31 @@ class SkillSelector:
             return self._hold_action(), info
 
         if self.skill == 'expert':
-            # expert finishes the box when THIS box's placed count moves;
-            # a previous box's placed flag/count must not end it in 1 step
-            if self._placed_increased(state):
-                self._next_box('expert')
-                info.update(event='expert_placed', skill=self.skill)
-                return self._hold_action(), info
-            # v34 exit 1: expert itself is finished/failed on both arms
-            # (adopted empty arm 'done' + working arm done/failed, etc.)
-            # -- abort this box and move on instead of idling to 9000.
-            if self.expert_status is not None:
-                status = self.expert_status() or {}
-                vals = list(status.values())
-                if vals and all(
-                        (v[0] == 'done' or v[1]) for v in vals):
-                    self._log('fail', 'expert done/failed: %r' % (status,))
-                    self._next_box('aborted')
-                    info.update(event='expert_done_abort',
-                                skill=self.skill)
-                    return self._hold_action(), info
-            # v34 exit 2: per-box expert horizon (skill_steps counts
-            # expert steps since _enter('expert')).
-            if self.expert_max_steps > 0 and \
-                    self.skill_steps >= self.expert_max_steps:
-                self._log('fail', 'expert horizon %d steps'
-                          % self.expert_max_steps)
-                self._next_box('aborted')
-                info.update(event='expert_timeout', skill=self.skill)
-                return self._hold_action(), info
+            ev = self._expert_exit_check(state, info)
+            if ev is not None:
+                return ev
         self.skill_steps += 1
+        rot_cap = float(os.environ.get('EPR_V35_ROT_CAP', '0.35'))
         if self.skill == 'expert':
-            # v34: cap expert arm speed like the policy (select/lift/
-            # carry servo at full 15mm/step swept boxes into 10^4 N
-            # peaks; the reactive shield cannot stop the first step).
-            # EPR_V34_EXPERT_CAP=0 disables (ablation).
+            self.expert_steps += 1
+            self._expert_steps_total += 1
+            # v35: expert pos cap defaults OFF (EPR_V35_EXPERT_CAP;
+            # EPR_V34_EXPERT_CAP still honoured when explicitly set).
+            # Anti-windup + rot cap bound the expert now; cap 0.5
+            # slowed its servo into unscaled phase timeouts (105号 C).
+            cap_env = os.environ.get('EPR_V35_EXPERT_CAP',
+                                     os.environ.get('EPR_V34_EXPERT_CAP',
+                                                    '0'))
             action = cap_policy_action(
                 np.asarray(self.expert_action(obs), dtype=float),
-                float(os.environ.get('EPR_V34_EXPERT_CAP', '0.5')))
+                float(cap_env), rot_cap=rot_cap)
         else:
-            # v10: obs time feature must match training distribution:
-            # skill-relative steps / skill horizon (training resets steps
-            # per skill), not chained cumulative steps / episode budget
+            self.model_steps += 1
             obs = np.asarray(obs, dtype=float).copy()
             if obs.size > TIME_OBS_INDEX:
                 obs[TIME_OBS_INDEX] = time_feature(
                     max(0, self.skill_steps - 1),
                     SKILLS[self.skill]['max_steps'])
-            # v34: grasp trained curriculum 0 (1 box/arm), chained is
-            # curriculum 1 (2 boxes/arm): candidate/wrist-count dims
-            # leave the training distribution and saturate the policy
-            # via tiny obs-norm std (see skill_cfg.GRASP_OBS_MASK).
-            # Restore training values; EPR_V34_GRASP_OBS_MASK=0 = off.
             if self.skill == 'grasp' and os.environ.get(
                     'EPR_V34_GRASP_OBS_MASK', '1') != '0':
                 obs = mask_grasp_obs(obs)
@@ -613,14 +750,103 @@ class SkillSelector:
                 np.asarray(self.agents[self.skill].act(
                     obs, deterministic=True, rng=self.rng)[0],
                     dtype=float),
-                float(os.environ.get('EPR_V33_POLICY_POS_CAP', '0.5')))
+                float(os.environ.get('EPR_V33_POLICY_POS_CAP', '0.5')),
+                rot_cap=rot_cap)
         action = np.clip(action, -1.0, 1.0)
         self._last_action = action.copy()
         info['skill'] = self.skill
         return action, info
 
+    def _reset_action(self, state, info):
+        self._reset_steps += 1
+        self.reset_seam_steps += 1
+        action = np.clip(np.asarray(state['observe_action'],
+                                    dtype=float).reshape(-1)[:14],
+                         -1.0, 1.0)
+        if action.size < 14:
+            action = np.pad(action, (0, 14 - action.size))
+        self._last_action = action.copy()
+        info.update(skill='reset_observe', event='reset_observe')
+        return action, info
+
+    def _expert_exit_check(self, state, info):
+        """Expert-mode exits. Returns (action, info) or None to act.
+
+        v35 finish-all (default): the expert keeps BOTH arms until
+        every remaining box is placed -- the v34 per-box exit cut the
+        peer arm mid-carry at the first placed_count tick and handed
+        a held box back to a selector that assumed empty hands
+        (105号 C). Each placed_count increment credits one expert box
+        (delta may be 2 when both arms land together); baselines move
+        with it. Terminal expert / horizon aborts ALL remaining boxes
+        (they are the expert's now), never silently re-decides.
+        EPR_V35_EXPERT_FINISH_ALL=0 restores the v34 per-box exit."""
+        finish_all = getattr(self, '_expert_finish_all', False)
+        if self._placed_increased(state):
+            pc = state.get('placed_count')
+            if finish_all and pc is not None and \
+                    self._placed_baseline is not None:
+                delta = int(pc) - int(self._placed_baseline)
+                for _ in range(max(1, delta)):
+                    if self.box >= self.n_boxes:
+                        break
+                    self._next_box('expert')
+                if self.box >= self.n_boxes:
+                    self.skill = 'done'
+                    info.update(event='expert_placed_all', skill='done')
+                    return self._hold_action(), info
+                # stay in expert for the remaining boxes; refresh the
+                # baseline to the count just credited
+                self._placed_baseline = int(pc)
+                self.skill = 'expert'
+                info.update(event='expert_placed', skill='expert')
+                return self._hold_action(), info
+            self._next_box('expert')
+            info.update(event='expert_placed', skill=self.skill)
+            return self._hold_action(), info
+        # expert itself finished/failed on both arms
+        if self.expert_status is not None:
+            status = self.expert_status() or {}
+            vals = list(status.values())
+            if vals and all((v[0] == 'done' or v[1]) for v in vals):
+                self._log('fail', 'expert done/failed: %r' % (status,))
+                self._abort_remaining('expert_done_abort', finish_all)
+                info.update(event='expert_done_abort', skill=self.skill)
+                return self._hold_action(), info
+        # expert horizon: per remaining box when finishing all
+        horizon = self.expert_max_steps
+        if finish_all and horizon > 0:
+            horizon = horizon * max(1, getattr(
+                self, '_expert_horizon_boxes', self.n_boxes - self.box))
+        if horizon > 0 and self.skill_steps >= horizon:
+            self._log('fail', 'expert horizon %d steps' % horizon)
+            self._abort_remaining('expert_timeout', finish_all)
+            info.update(event='expert_timeout', skill=self.skill)
+            return self._hold_action(), info
+        return None
+
+    def _abort_remaining(self, why, finish_all):
+        if finish_all:
+            while self.box < self.n_boxes:
+                self._next_box('aborted')
+            self.skill = 'done'
+        else:
+            self._next_box('aborted')
+
+
     # ----------------------------------------------------------------- report
     def summary(self):
+        # v35: events split by box + attempt counts + participation
+        # accounting. Model participation declaration: model_steps are
+        # policy skill steps; reset_seam_steps are scripted observe
+        # repositioning (no grasp, gripper open -- seam, not expert);
+        # expert_steps are fallback. model_only caliber unchanged:
+        # any expert-finished box already fails it in the evaluator.
+        events_by_box = {}
+        for e in self.events:
+            events_by_box.setdefault(int(e[1]), []).append(list(e))
+        denom = max(1, self.model_steps + self.expert_steps
+                    + self.reset_seam_steps)
         return {
             'boxes_placed_by_model': self.boxes_done,
             'boxes_finished_by_expert': self.boxes_expert,
@@ -628,7 +854,24 @@ class SkillSelector:
             'force_failed': bool(self.force_failed),
             'boxes_force_failed': self.boxes_force_failed,
             'total_steps': self.total_steps,
+            'confirm_steps': int(self.confirm_steps),
+            'model_steps': int(self.model_steps),
+            'expert_steps': int(self.expert_steps),
+            'reset_seam_steps': int(self.reset_seam_steps),
+            'confirm_hold_steps': int(self.confirm_hold_steps),
+            'expert_takeovers': int(self.expert_takeovers),
+            'model_participation': {
+                'model_step_frac': round(self.model_steps / denom, 4),
+                'expert_step_frac': round(self.expert_steps / denom, 4),
+                'reset_seam_step_frac': round(
+                    self.reset_seam_steps / denom, 4),
+                'boxes_by_model': int(self.boxes_done),
+                'boxes_by_expert': int(self.boxes_expert),
+            },
+            'attempts_per_box': {int(k): int(v) for k, v in
+                                 self.attempts_per_box.items()},
             'events': list(self.events),
+            'events_by_box': events_by_box,
         }
 
 

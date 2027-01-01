@@ -100,6 +100,9 @@ try:
     # v5: hard force clamp + reward redesign (skill_cfg is pure NumPy)
     from skill_cfg import HARD_CLAMP as _HARD_CLAMP, \
         hard_clamp_action as _hard_clamp_action, \
+        clamp_target_pose as _clamp_target_pose, \
+        shield_escape_step as _shield_escape_step, \
+        wrist_dmin as _wrist_dmin, \
         terminal_penalty as _terminal_penalty, lift_shaping as _lift_shaping, \
         grasp_no_lift_penalty as _grasp_no_lift_penalty, \
         force_penalty_v8 as _force_penalty_v8, force_cross_penalty as _force_cross_penalty, \
@@ -109,6 +112,9 @@ except Exception as _exc:  # pragma: no cover
     _record_import('skill_cfg', _exc)
     _HARD_CLAMP = False
     _hard_clamp_action = None
+    _clamp_target_pose = None
+    _shield_escape_step = None
+    _wrist_dmin = None
     _terminal_penalty = None
     _lift_shaping = None
     _grasp_no_lift_penalty = None
@@ -243,6 +249,10 @@ class ClutterEnv:
               flush=True)
         self.hard_clamp_triggers = {s: 0 for s in SIDES}
         self._clamp_step = [0, 0]
+        # v35 anti-windup / shield-escape state (105号 B)
+        self.anti_windup_triggers = {s: 0 for s in SIDES}
+        self.shield_escape_triggers = {s: 0 for s in SIDES}
+        self._escape_latched = {s: False for s in SIDES}
 
         # ---------- model ----------
         if self.use_perception or render_gui:
@@ -628,6 +638,9 @@ class ClutterEnv:
         self._prev_forces = {s: np.zeros(2) for s in SIDES}
         self.hard_clamp_triggers = {s: 0 for s in SIDES}
         self._clamp_step = [0, 0]
+        self.anti_windup_triggers = {s: 0 for s in SIDES}
+        self.shield_escape_triggers = {s: 0 for s in SIDES}
+        self._escape_latched = {s: False for s in SIDES}
         self._held_steps = {s: 0 for s in SIDES}      # v5 grasp-no-lift ramp
         self._force_streak = {s: 0 for s in SIDES}    # v8 sustained over-force
         self._force_cum_over = {s: 0 for s in SIDES}  # v9 transient budget use
@@ -1149,11 +1162,55 @@ class ClutterEnv:
                     self.shield_triggers[s] += 1
                 if lvl >= 2:
                     self.shield_crush_triggers[s] += 1
+        # v35 shield escape latch (105号 B): crush level (shield or
+        # clamp) latches an active unwind until force falls below
+        # half the crush limit (hysteresis). The v34 shield only froze
+        # increments, leaving the wound-up target pressed into the
+        # contact. EPR_V35_SHIELD_ESCAPE=0 restores freeze-only.
+        _escape_on = os.environ.get('EPR_V35_SHIELD_ESCAPE', '1') != '0' \
+            and _shield_escape_step is not None
+        for i, s in enumerate(SIDES):
+            lvl = max(self._shield_step[i], self._clamp_step[i])
+            kind_s = self.kind[self.focus[s]] if self.focus.get(s) else 'box'
+            fmax_s = float(self.forces[s].max())
+            if _escape_on and lvl >= 2:
+                if not self._escape_latched[s]:
+                    self.shield_escape_triggers[s] += 1
+                self._escape_latched[s] = True
+            elif self._escape_latched[s] and \
+                    fmax_s < 0.5 * float(self.F_crush[kind_s]):
+                self._escape_latched[s] = False
+            if not _escape_on:
+                self._escape_latched[s] = False
         self.steps += 1
         for i, side in enumerate(SIDES):
             idx = i * 7
             prev_pos = self.tgt_pos[side].copy()
             prev_R = self.tgt_R[side].copy()
+            # v35 anti-windup (105号 B): the target pose is integrated
+            # open-loop; clamp it to the ACTUAL tcp/Rtcp (+-20 mm /
+            # 0.1 rad) before integrating this step's increment, so a
+            # blocked arm cannot wind the target centimetres into a
+            # wall/box. Clean expert path leads tcp by <=1 step and is
+            # untouched. EPR_V35_ANTI_WINDUP=0 = v34 behaviour.
+            if os.environ.get('EPR_V35_ANTI_WINDUP', '1') != '0' \
+                    and _clamp_target_pose is not None:
+                prev_pos, prev_R, _clamped = _clamp_target_pose(
+                    prev_pos, self.tcp[side], prev_R, self.Rtcp[side])
+                if _clamped:
+                    self.anti_windup_triggers[side] += 1
+            if self._escape_latched[side]:
+                # active脱困: unwind target halfway to actual pose,
+                # freeze pos+rot increments, never close further
+                # (shield/clamp micro-release already applied; the
+                # latch holds it until force < 0.5*F_crush).
+                prev_pos, prev_R = _shield_escape_step(
+                    prev_pos, self.tcp[side], prev_R, self.Rtcp[side])
+                a[idx:idx + 6] = 0.0
+                closure = float(np.clip(
+                    float(self.grip_q[side]) / GRIPPER_CMD_MAX, 0.0, 1.0))
+                cmd_now = 0.5 * (a[idx + 6] + 1.0)
+                a[idx + 6] = 2.0 * min(cmd_now, closure) - 1.0
             pos = np.clip(prev_pos + a[idx:idx + 3] * ACT_POS, self.ws_lo[side], self.ws_hi[side])
             R = prev_R
             a_w = R @ self.ik.arm[side]['B_l'][:, 0]
@@ -1211,6 +1268,8 @@ class ClutterEnv:
                     'shield_crush_triggers': dict(self.shield_crush_triggers),
                     'clamp_level': list(self._clamp_step),
                     'hard_clamp_triggers': dict(self.hard_clamp_triggers),
+                    'anti_windup_triggers': dict(getattr(self, 'anti_windup_triggers', {})),
+                    'shield_escape_triggers': dict(getattr(self, 'shield_escape_triggers', {})),
                     'safety_status': dict(getattr(self, 'safety_status', {}))}
             self.info = info
             try:
@@ -1354,7 +1413,9 @@ class ClutterEnv:
                 'shield_triggers': dict(self.shield_triggers),
                 'shield_crush_triggers': dict(self.shield_crush_triggers),
                     'clamp_level': list(self._clamp_step),
-                    'hard_clamp_triggers': dict(self.hard_clamp_triggers)}
+                    'hard_clamp_triggers': dict(self.hard_clamp_triggers),
+                    'anti_windup_triggers': dict(getattr(self, 'anti_windup_triggers', {})),
+                    'shield_escape_triggers': dict(getattr(self, 'shield_escape_triggers', {}))}
         # crush: a held object squeezed above its crush force by the arm holding it
         crush_now = [n for n in self.held for s in SIDES
                      if n in self.held_by[s]
@@ -1551,12 +1612,21 @@ class ClutterEnv:
             a_w = axes[s][0]
             live = [t for t in self.perc_objects_by_side[s] if t['miss'] <= 2]
             o[k] = min(1.0, len(live) / 4.0); k += 1
-            dmin = 1.0
-            for t in live:
-                along = float((t['center'] - self.tcp[s]) @ a_w)
-                if along > 0:
-                    dmin = min(dmin, along)
-            o[k] = dmin; k += 1
+            # v35: dmin over the PRIMARY object only (105号 A: chained,
+            # middle-row / already-placed boxes were nearer along a_w
+            # than the target and shifted this dim off distribution).
+            # EPR_V35_WRIST_DMIN_PRIM=0 restores all-live-tracks.
+            if _wrist_dmin is not None:
+                prim = prims[s]
+                o[k] = _wrist_dmin(
+                    prim['center'] if prim is not None else None,
+                    self.tcp[s], a_w,
+                    [t['center'] for t in live],
+                    prim_only=os.environ.get(
+                        'EPR_V35_WRIST_DMIN_PRIM', '1') != '0')
+            else:
+                o[k] = 1.0
+            k += 1
         # --- static map: own target slot + bin centre rel to each TCP, bin width ---
         bin_w = np.array([self.bin_center[0], self.bin_center[1], self.floor_top])
         for s in SIDES:

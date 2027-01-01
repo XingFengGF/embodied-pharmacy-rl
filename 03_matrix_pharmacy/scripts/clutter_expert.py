@@ -502,6 +502,23 @@ class _ArmExpert:
         pads = env.pads_by_arm[self.side][:self._n_rows(env)]
         return all(sl['name'] in self.done_pads for sl in pads)
 
+    def _sync_done_pads(self, env):
+        """done_pads from env.placed via the FIXED slot assignment
+        (v35, 105号 C): retreat used to mark done_pads unconditionally,
+        so expert bookkeeping and the placed caliber split -- a box
+        knocked off its pad was 'done' for the expert, unplaced for
+        the scorer, and never revisited."""
+        slot_of = getattr(env, 'slot_of', {}) or {}
+        for n in getattr(env, 'placed', ()) or ():
+            sl = slot_of.get(n)
+            if sl is not None:
+                self.done_pads.add(sl['name'])
+        for t in self.tasks or ():
+            if t.get('slot') is not None and \
+                    t['slot']['name'] in self.done_pads:
+                t['done'] = True
+        return self.done_pads
+
     def _sync_tasks(self, env):
         """Task list for this arm from the fused object map. Assignment is deterministic and
         identical to the env's `_assign_slots`: a task's bin row (0, 1, 2 from the front,
@@ -541,9 +558,37 @@ class _ArmExpert:
                               'row': 0, 'name': t.get('name')})
             self.tasks = tasks
             return tasks
+        # v35 fixed assignment (105号 C): entries carrying a name keep
+        # env.slot_of/arm_of (assigned once at reset) instead of being
+        # re-rowed by CURRENT position -- a dropped/moved box used to
+        # steal another row's pad and orphan its own. Unnamed
+        # (perception) entries keep the row rule below.
+        slot_of = getattr(env, 'slot_of', {}) or {}
+        arm_of = getattr(env, 'arm_of', {}) or {}
+        named_tasks = []
+        named_pads = set()
+        if _ablation('EPR_V35_FIXED_SLOT', True):
+            for t in env.obj_map:
+                name = t.get('name')
+                if not name or name not in slot_of:
+                    continue
+                if arm_of.get(name, s) != s:
+                    continue
+                sl = slot_of[name]
+                if sl['name'] in named_pads:
+                    continue
+                named_pads.add(sl['name'])
+                named_tasks.append({
+                    'kind': t['kind'],
+                    'center': np.asarray(t['center'], dtype=float),
+                    'slot': sl, 'done': sl['name'] in self.done_pads
+                    or name in (getattr(env, 'placed', ()) or ()),
+                    'row': 0, 'name': name})
         rows = self._rows_y(env)
         best_by_row = {}
         for t in env.obj_map:
+            if t.get('name') in slot_of and named_tasks:
+                continue      # fixed-assigned above, never re-rowed
             c = np.asarray(t['center'], dtype=float)
             if not (env.ix0 - 0.02 <= c[0] <= env.ix1 + 0.02 and env.iy0 - 0.02 <= c[1] <= env.iy1 + 0.02):
                 continue
@@ -562,6 +607,11 @@ class _ArmExpert:
             tasks.append({'kind': t['kind'], 'center': c, 'slot': sl,
                           'done': sl['name'] in self.done_pads, 'row': r})
         tasks.sort(key=lambda x: (x['row'], float(x['center'][2])))
+        # fixed-assigned tasks first (front rows first by center y),
+        # row-rule tasks only for pads not already claimed
+        named_tasks.sort(key=lambda x: float(x['center'][1]))
+        tasks = named_tasks + [t for t in tasks
+                               if t['slot']['name'] not in named_pads]
         self.tasks = tasks
         return tasks
 
@@ -570,8 +620,11 @@ class _ArmExpert:
         best = None
         for t in live:
             c = t['center']
-            if not (env.ix0 - 0.03 <= c[0] <= env.ix1 + 0.03 and env.iy0 - 0.03 <= c[1] <= env.iy1 + 0.03):
-                continue
+            # v35: a fixed-assigned named task stays findable even if
+            # the box was dropped outside the bin bounds (orphan fix)
+            if t.get('name') is None or t.get('name') != task.get('name'):
+                if not (env.ix0 - 0.03 <= c[0] <= env.ix1 + 0.03 and env.iy0 - 0.03 <= c[1] <= env.iy1 + 0.03):
+                    continue
             if t['kind'] != task['kind']:
                 continue
             dxy = math.hypot(float(c[0] - task['center'][0]), float(c[1] - task['center'][1]))
@@ -845,6 +898,7 @@ class _ArmExpert:
         cmd_hold = min(self.cmd, 0.85)
 
         if self.phase == 'select':
+            self._sync_done_pads(env)
             self._refresh_target(env)
             if self.retreat_wait:
                 # aborted with the fingers still around/in the object: open fully at the
@@ -1595,10 +1649,21 @@ class _ArmExpert:
                 self.retreat_pos = cur + np.array([0.0, -0.045, 0.09])
             a = self._servo(env, self.retreat_pos, self.R_final, 0.0, pos_step=0.006)
             if self._pos_err(env, self.retreat_pos) < 0.015 or self.t_phase > 60:
-                if self.task is not None:
-                    self.task['done'] = True
-                    if self.slot is not None:
+                # v35: done_pads only when the placed caliber agrees
+                # (env.placed via fixed slot, or placement registering
+                # ok_count>0); otherwise the task stays open and
+                # select re-syncs -- no expert/scorer split (105号 C).
+                self._sync_done_pads(env)
+                if self.task is not None and self.slot is not None:
+                    tname = self.task.get('name')
+                    registering = bool(tname) and int(
+                        getattr(env, 'ok_count', {}).get(tname, 0)) > 0
+                    if self.slot['name'] in self.done_pads or registering:
+                        self.task['done'] = True
                         self.done_pads.add(self.slot['name'])
+                    else:
+                        self._note('retreat: pad %s not confirmed placed, '
+                                   'task stays open' % self.slot['name'])
                 self.attempts = 0
                 self.place_pos = None
                 self.place_high = None
@@ -1608,6 +1673,7 @@ class _ArmExpert:
             return a
 
         if self.phase == 'hold':
+            self._sync_done_pads(env)
             a = self._servo(env, cur, env.tgt_R[s], 0.0)
             if self.t_phase > 15:
                 if not self._all_done(env) and self.tasks is not None and \
@@ -1754,6 +1820,11 @@ class ClutterExpert:
                 arm.slot = None
                 arm.cmd = 0.0
                 arm.cmd_grasp = 0.0
+                # v35: empty but gripper still closed around/near a box
+                # (failed grasp mid-close): open in place before the
+                # select servo drags it (retreat_wait, 105号 C).
+                arm.retreat_wait = bool(
+                    float(getattr(env, 'grip_q', {}).get(side, 0.0)) > 0.12)
                 arm._goto('done' if arm._all_done(env) else 'select')
                 continue
             name = held[0]
@@ -1781,13 +1852,34 @@ class ClutterExpert:
             closure = float(np.clip(
                 float(env.grip_q[side]) / max(GRIPPER_CMD_MAX, 1e-6),
                 0.0, 1.0))
-            arm.cmd = max(closure, 0.15)
+            # v35: gripper truth from the selector's last executed
+            # action (state['last_action'] grip dims 6/13). grip_q
+            # alone under-reads the commanded closure on a box that
+            # blocks the fingers, so adopt loosened the grip (105号 C).
+            last_cmd = 0.0
+            la = state.get('last_action')
+            if la is not None and len(la) > (6 if side == 'right' else 13):
+                last_cmd = 0.5 * (float(la[6 if side == 'right' else 13])
+                                  + 1.0)
+            arm.cmd = max(closure, last_cmd, 0.15)
             # v34: cmd_grasp is the close-achieved floor later phases
             # hold against; adopt never set it, so a stale/zero floor
             # let carry/lower relax the grip below the adopted closure.
             arm.cmd_grasp = float(arm.cmd)
             arm.R_grasp = np.asarray(env.tgt_R[side], dtype=float).copy()
+            # v35: rebuild the final orientation from the held-object
+            # estimate (same math as the air phase) instead of assuming
+            # the current wrist pose is already place-ready -- adopt
+            # after a model grasp otherwise carried the box in whatever
+            # orientation the policy left it (105号 C).
             arm.R_final = arm.R_grasp.copy()
+            he = getattr(env, 'held_est', {}).get(side) or {}
+            if he.get('active') and he.get('R') is not None:
+                try:
+                    arm.R_final = np.asarray(he['R'], dtype=float).T @ \
+                        arm.R_grasp
+                except Exception:
+                    arm.R_final = arm.R_grasp.copy()
             arm.lift_goal = np.asarray(env.tcp[side], dtype=float) + \
                 np.array([0.0, 0.0, 0.10])
             arm.air_point = np.array(
@@ -1797,12 +1889,25 @@ class ClutterExpert:
             arm.place_high = None
             arm.retreat_pos = None
             arm.hold_cnt = 0
-            if hint in ('carry', 'place', 'lower') and slot is not None:
+            # v35 hint vocabulary aligned with the selector's skill
+            # names (grasp/orient/lift_carry/place) plus legacy expert
+            # phase names. lift_carry only goes straight to carry when
+            # the state says carry_ready; otherwise lift->air->
+            # reorient rebuilds orientation first. place -> carry
+            # (lower re-descends; never release from adopt height).
+            if hint in ('carry', 'lower') and slot is not None:
                 arm._compute_place(env)
                 arm._goto('lower' if hint == 'lower' else 'carry')
-            elif hint in ('air', 'reorient'):
+            elif hint == 'place' and slot is not None:
+                arm._compute_place(env)
+                arm._goto('carry')
+            elif hint == 'lift_carry' and slot is not None and \
+                    state.get('carry_ready'):
+                arm._compute_place(env)
+                arm._goto('carry')
+            elif hint in ('air', 'reorient', 'orient'):
                 arm._goto('air')
-            else:
+            else:   # grasp / lift_carry-not-ready / lift / unknown
                 arm._goto('lift')
             arm._note('adopt held %s phase=%s cmd=%.2f' % (name, arm.phase,
                                                            arm.cmd))

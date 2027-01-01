@@ -200,19 +200,24 @@ _a, info = sel.step(np.zeros(254), base_state())
 check('box budget aborts expert', sel.box == 1 and sel.boxes_aborted == 1
       and info.get('event') == 'box_budget_exhausted')
 
-# expert action capped 0.5 by default, env=0 disables
+# v35 supersedes the v34 expert-cap default: pos cap OFF by default
+# (anti-windup + rot cap bound the expert; cap 0.5 starved phase
+# timeouts, 105号 C), rotation norm capped 0.35, EPR_V34/V35 env
+# still sets an explicit pos cap.
 sel = SkillSelector(make_agents(), expert_action=lambda o: np.ones(14),
                     n_boxes=4, seed=0)
 sel._enter('expert', 'test', base_state())
-with EnvVar('EPR_V34_EXPERT_CAP', None):
+with EnvVar('EPR_V34_EXPERT_CAP', None), EnvVar('EPR_V35_EXPERT_CAP', None):
     act, _info = sel.step(np.zeros(254), base_state())
-check('expert cap 0.5 default',
-      abs(np.linalg.norm(act[0:3]) - 0.5) < 1e-9
-      and abs(np.linalg.norm(act[7:10]) - 0.5) < 1e-9)
+check('expert pos cap off default (v35)',
+      abs(np.linalg.norm(act[0:3]) - np.sqrt(3.0)) < 1e-9)
+check('expert rot cap 0.35 default (v35)',
+      abs(np.linalg.norm(act[3:6]) - 0.35) < 1e-9)
 check('expert cap gripper untouched', act[6] == 1.0 and act[13] == 1.0)
-with EnvVar('EPR_V34_EXPERT_CAP', '0'):
+with EnvVar('EPR_V34_EXPERT_CAP', '0.5'):
     act, _info = sel.step(np.zeros(254), base_state())
-check('expert cap env=0 off', np.allclose(act, np.ones(14)))
+check('expert cap env=0.5 honoured',
+      abs(np.linalg.norm(act[0:3]) - 0.5) < 1e-9)
 
 
 # ---- C: obs-norm std floor + clip -----------------------------------------
