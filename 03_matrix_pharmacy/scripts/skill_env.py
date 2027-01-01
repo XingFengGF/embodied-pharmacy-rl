@@ -141,6 +141,14 @@ class SkillEnv:
         self._prev_held_names = set()
         self._dropped_names = set()      # dropped and not yet re-grasped
         self._cur_peak_by_name = {}      # attempt peak force, held names only
+        # v36 held-identity latch (108号): the box first satisfying
+        # held+fmin>=2.5 stays THE target through lift/place. Before,
+        # held_name was re-picked every step by max force ratio across
+        # arms (peer pinch steals it) and target fell back to
+        # focus[right] on a momentary fmin dip -- the 03->01 switch
+        # correlated with lift 0/15 in the v35 return.
+        self._latched_held_name = None
+        self._latched_held_side = None
 
     # passthroughs used by training/eval code
     @property
@@ -491,9 +499,39 @@ class SkillEnv:
                     cur_force / max(cur_f_crush, 1e-9):
                 held_name, held_side = n, side
                 cur_force, cur_fmin, cur_f_crush = fmax, fmin, limit
-        name = held_name if held_name is not None else next(
-            (env.focus[s] for s in SIDES if env.focus.get(s) in env.gt),
-            env.active[0] if env.active else None)
+        # v36 identity latch (EPR_V36_TARGET_LATCH=0 restores the
+        # per-step force-ratio pick + focus fallback): latch on the
+        # first held+fmin>=2.5 box; while it stays held it IS
+        # held_name/target regardless of peer-arm force; on a
+        # momentary unheld dip target stays the latched box (not
+        # focus[right]); latch clears when the box is placed or
+        # confirmed dropped, so the next grasp relatches.
+        latch_on = os.environ.get('EPR_V36_TARGET_LATCH', '1') != '0'
+        if latch_on:
+            latched = getattr(self, '_latched_held_name', None)
+            if latched is not None and latched not in held_names and (
+                    latched in set(env.placed)
+                    or latched in self._dropped_names):
+                self._latched_held_name = None
+                self._latched_held_side = None
+                latched = None
+            if latched is None and held_name is not None and \
+                    cur_fmin >= _CUR_GRASP_FORCE_MIN:
+                self._latched_held_name = held_name
+                self._latched_held_side = held_side
+                latched = held_name
+            if latched is not None and latched in held_names:
+                fmax, fmin, side = self._held_force(latched)
+                held_name, held_side = latched, side
+                cur_force, cur_fmin = fmax, fmin
+                cur_f_crush = float(env.F_crush[env.kind[latched]])
+        name = held_name if held_name is not None else (
+            getattr(self, '_latched_held_name', None)
+            if latch_on and getattr(self, '_latched_held_name', None)
+            in env.gt else next(
+                (env.focus[s] for s in SIDES
+                 if env.focus.get(s) in env.gt),
+                env.active[0] if env.active else None))
         if cur_f_crush is None:
             cur_f_crush = float(env.F_crush[env.kind[name]]) if name in \
                 getattr(env, 'kind', {}) else 18.0
@@ -519,7 +557,13 @@ class SkillEnv:
         # by the wrong arm over the other arm's pad does not count.
         carry = {'carry_ready': False, 'carry_dist_xy': float('inf'),
                  'carry_clearance_m': None, 'carry_box': None}
-        for n in held_names:
+        # v36: carry arrival is judged on the latched grasped box
+        # only; another held box over its pad must not confirm lift
+        _carry_names = held_names
+        if latch_on and getattr(self, '_latched_held_name', None) \
+                in held_names:
+            _carry_names = [self._latched_held_name]
+        for n in _carry_names:
             side = next((s for s in SIDES if n in env.held_by.get(s, ())),
                         None)
             slot = getattr(env, 'slot_of', {}).get(n)
@@ -545,6 +589,7 @@ class SkillEnv:
         # (scene geometry) and proprioception.
         observe_action = np.zeros(14)
         at_observe = {}
+        observe_err = {}
         _tcp = getattr(env, 'tcp', {}) or {}
         _Rtcp = getattr(env, 'Rtcp', {}) or {}
         _tgt_pos = getattr(env, 'tgt_pos', {}) or {}
@@ -561,11 +606,26 @@ class SkillEnv:
             tgt_Rs = np.asarray(_tgt_R.get(s, Rtcp_s), dtype=float)
             obs_p = getattr(env, 'tcp_obs', {}).get(s, tcp_s)
             obs_R = getattr(env, 'R_obs', {}).get(s, Rtcp_s)
-            pos_err = float(np.linalg.norm(
-                tgt_p - np.asarray(obs_p, dtype=float)))
-            rot_e = float(np.linalg.norm(rot_err(
-                np.asarray(obs_R, dtype=float), tgt_Rs)))
-            at_observe[s] = bool(pos_err < 0.030 and rot_e < 0.15)
+            # v36: at_observe judges the ACTUAL tcp/Rtcp (108号: tgt
+            # reached observe while tcp was stuck, reached=False
+            # seams burned 301 steps; or tgt never arrived because
+            # the lead clamp held it to a blocked tcp). The servo
+            # action below still drives tgt (deadbeat), only the
+            # arrival predicate moved to tcp, tol 40 mm / 0.20 rad.
+            # EPR_V36_OBSERVE_TCP=0 restores tgt 30 mm / 0.15.
+            if os.environ.get('EPR_V36_OBSERVE_TCP', '1') != '0':
+                pos_err = float(np.linalg.norm(
+                    tcp_s - np.asarray(obs_p, dtype=float)))
+                rot_e = float(np.linalg.norm(rot_err(
+                    np.asarray(obs_R, dtype=float), Rtcp_s)))
+                at_observe[s] = bool(pos_err < 0.040 and rot_e < 0.20)
+            else:
+                pos_err = float(np.linalg.norm(
+                    tgt_p - np.asarray(obs_p, dtype=float)))
+                rot_e = float(np.linalg.norm(rot_err(
+                    np.asarray(obs_R, dtype=float), tgt_Rs)))
+                at_observe[s] = bool(pos_err < 0.030 and rot_e < 0.15)
+            observe_err[s] = round(pos_err, 4)
             if getattr(env, 'held_by', {}).get(s):
                 observe_action[idx + 6] = float(_prev_a[idx + 6])
                 continue
@@ -607,6 +667,18 @@ class SkillEnv:
             'cur_dropped': bool(cur_dropped),
             'cur_on_pad': bool(cur_on_pad),
             'cur_force': float(cur_force),
+            'cur_fmin': float(cur_fmin),
+            'latched_held_name': getattr(
+                self, '_latched_held_name', None),
+            'observe_err_m': dict(observe_err),
+            # v36 guard telemetry: env trigger counters, so a return
+            # shows which guard fired how often (108号 logging)
+            'guard_triggers': {
+                k: dict(getattr(env, k, {}) or {}) for k in (
+                    'shield_triggers', 'shield_crush_triggers',
+                    'hard_clamp_triggers', 'anti_windup_triggers',
+                    'shield_escape_triggers', 'escape_hold_steps',
+                    'ik_reject_triggers', 'q_step_limit_triggers')},
             'cur_peak_force': float(max(
                 self._cur_peak_by_name.get(held_name, 0.0), cur_force))
                 if held_name is not None else 0.0,
@@ -960,6 +1032,9 @@ def restore_state(skill_env, snap):
     skill_env._held_names_prev = set(env.held)
     skill_env._prev_held_names = set(env.held)
     skill_env._dropped_names = set()
+    # v36: identity latch relatches from restored held state
+    skill_env._latched_held_name = None
+    skill_env._latched_held_side = None
     skill_env._cur_peak_by_name = {
         n: skill_env._held_force(n)[0] for n in env.held}
     skill_env._placed_baseline = len(env.placed)

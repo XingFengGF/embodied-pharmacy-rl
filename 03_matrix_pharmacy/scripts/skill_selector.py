@@ -101,6 +101,21 @@ Design choices, each tied to a measured v3/v4 failure:
     defaults OFF (EPR_V35_EXPERT_CAP, anti-windup + rot cap now bound
     it; cap 0.5 starved expert phase timeouts). Success predicates
     and scoring calibers are unchanged.
+  * v36 (108号, v35 return attribution): skill confirmation uses the
+    PLACED predicate (grasp = held + fmin>=2.5 via cur_grasped), the
+    same caliber single-skill eval terminates on; current force >18 N
+    at the confirm instant no longer blocks skill advance -- it is
+    recorded separately (force_over_18 / boxes_force_failed / eval
+    peak) and still fails the force caliber. Rotation cap is
+    per-skill (grasp uncapped = v33 training distribution,
+    lift_carry 0.60, place/expert 0.35). Grasp (re-)entry masks the
+    obs prev_action block to the training value 0 (seam gripper -1/-1
+    gave norm 1.41) and the seam ends with gripper action 0.
+    reset_observe is capped (150 steps, stall exit, per-box seam
+    budget, disabled for the box after a reached=False timeout) so
+    it cannot burn 301 steps per retry. The grasped box identity is
+    latched at grasp success; lift/place target switches away from
+    it are logged/counted (03->01 switch telemetry).
 
 Agent contract (same as train_skills): agent.act(obs, deterministic=True,
 rng=rng) -> (action, ...). Expert contract: expert_action(obs) -> action.
@@ -125,8 +140,10 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try:
-    from skill_cfg import (FORCE_LIMIT_N, SKILLS, TIME_OBS_INDEX,
+    from skill_cfg import (FORCE_LIMIT_N, PREV_ACTION_OBS_SLICE, SKILLS,
+                       TIME_OBS_INDEX, V36_RESET_MAX_STEPS,
                        cap_policy_action, force_ok, mask_grasp_obs,
+                       rot_cap_for_skill, skill_placed_success,
                        skill_success, time_feature)
 except ImportError:  # standalone use before the file lands in scripts/
     SKILLS = {
@@ -158,6 +175,32 @@ except ImportError:  # standalone use before the file lands in scripts/
 
     def time_feature(step, horizon):
         return float(min(1.0, max(0.0, float(step) / max(1.0, float(horizon)))))
+
+    PREV_ACTION_OBS_SLICE = (71, 85)
+    V36_RESET_MAX_STEPS = 150
+
+    def rot_cap_for_skill(skill, environ=None):
+        # DEGRADED fallback defaults (skill_cfg.V36_ROT_CAP_BY_SKILL)
+        return {'grasp': 0.0, 'lift_carry': 0.60}.get(str(skill), 0.35)
+
+    def skill_placed_success(skill, state):
+        if skill == 'grasp':
+            return bool(state.get('grasped')) and bool(state.get('held'))
+        if skill == 'lift_carry':
+            if not state.get('held') or state.get('dropped'):
+                return False
+            if 'carry_ready' in state:
+                return bool(state.get('carry_ready'))
+            d, c = state.get('carry_dist_xy'), state.get('carry_clearance_m')
+            return bool(d is not None and c is not None
+                        and float(d) <= 0.05 and 0.035 <= float(c) <= 0.13)
+        if skill == 'place':
+            return bool(state.get('placed'))
+        if skill == 'orient':
+            return bool(state.get('held')) and \
+                float(state.get('up_z', 0.0)) > 0.97 and \
+                float(state.get('cos_front', 0.0)) > 0.94
+        raise ValueError('unknown skill %r' % (skill,))
 
     def force_ok(state):
         peak = float(state.get('peak_force', 0.0) or 0.0)
@@ -280,6 +323,23 @@ class SkillSelector:
         self._reset_steps = 0        # current reset_observe seam length
         self._expert_finish_all = False  # latched at takeover (v35)
         self._expert_steps_total = 0
+        # v36 accounting / latches (108号)
+        self.skill_entries = {}      # skill -> entries
+        self.skill_successes = {}    # skill -> confirmed successes
+        self.confirm_max = 0         # longest confirm streak seen
+        self.force_confirm_blocked_steps = 0  # placed-true but cur_force
+        # >18 steps (v35 would have zeroed the confirm on these)
+        self.prev_act_resets = 0     # grasp entries with prev_action masked
+        self.target_switches = 0     # lift/place target != grasped box
+        self.reset_seam_reached = 0
+        self.reset_seam_timeouts = 0
+        self._grasped_box_name = None   # latched at grasp success
+        self._grasped_side = None
+        self._target_switch_logged = False
+        self._mask_prev_on_grasp = False
+        self._seams_this_box = 0
+        self._seam_disabled_box = -1    # box idx where seam timed out
+        self._seam_stall_steps = 0
         return self
 
     def _log(self, event, detail=''):
@@ -319,6 +379,13 @@ class SkillSelector:
         self.skill = skill
         self.skill_steps = 0
         self.confirm = 0
+        self.skill_entries[skill] = self.skill_entries.get(skill, 0) + 1
+        if skill == 'grasp':
+            # v36: first grasp policy step sees prev_action = 0 (the
+            # training value), not the seam's gripper -1/-1 (norm 1.41)
+            self._mask_prev_on_grasp = True
+        if skill in ('lift_carry', 'place'):
+            self._target_switch_logged = False
         if skill == 'place':
             self.place_tries += 1
         if skill == 'lift_carry':
@@ -501,6 +568,9 @@ class SkillSelector:
                      self.total_steps - self._box_start_step))
         self.box += 1
         self._box_start_step = self.total_steps
+        self._grasped_box_name = None
+        self._grasped_side = None
+        self._seams_this_box = 0
         self.skill = None
         self.retries = 0
         self.place_tries = 0
@@ -554,6 +624,14 @@ class SkillSelector:
         needs the state builder's observe_action/at_observe fields;
         without them (legacy adapter) it is skipped, never faked."""
         if not self._switch('EPR_V35_OBSERVE_RESET', True):
+            return False
+        # v36: a seam that timed out reached=False on this box, or the
+        # per-box seam budget, disables further seams for the box --
+        # v35 burned 301 steps x 37 retries re-entering a seam whose
+        # at_observe predicate could not become true (108号).
+        if self._switch('EPR_V36_RESET_CAP', True) and (
+                self._seam_disabled_box == self.box
+                or self._seams_this_box >= 3):
             return False
         if state.get('held'):
             return False
@@ -621,14 +699,47 @@ class SkillSelector:
             done_reset = bool(at) and (all(bool(v) for v in at.values())
                                        if isinstance(at, dict)
                                        else bool(at))
-            if done_reset or self._reset_steps > 300 or \
-                    state.get('observe_action') is None:
+            # v36 seam exits (108号): cap 150 (was 300), stall exit when
+            # the servo command has decayed but at_observe (actual tcp)
+            # never fires, and a reached=False timeout disables the
+            # seam for the rest of this box instead of re-burning it
+            # every retry. EPR_V36_RESET_CAP=0 restores v35 (300, retry).
+            cap_on = self._switch('EPR_V36_RESET_CAP', True)
+            max_reset = int(float(os.environ.get(
+                'EPR_V36_RESET_MAX_STEPS', V36_RESET_MAX_STEPS))) \
+                if cap_on else 300
+            oa = state.get('observe_action')
+            if cap_on and oa is not None and not done_reset and \
+                    float(np.linalg.norm(np.asarray(
+                        oa, dtype=float)[:14])) < 0.05:
+                self._seam_stall_steps += 1
+            else:
+                self._seam_stall_steps = 0
+            stalled = cap_on and self._seam_stall_steps >= 10
+            if done_reset or self._reset_steps > max_reset or stalled or \
+                    oa is None:
+                if done_reset:
+                    self.reset_seam_reached += 1
+                else:
+                    self.reset_seam_timeouts += 1
+                    if cap_on:
+                        self._seam_disabled_box = self.box
                 self._log('reset_observe_done',
-                          'steps=%d reached=%s' % (self._reset_steps,
-                                                   done_reset))
+                          'steps=%d reached=%s stalled=%s observe_err=%s'
+                          % (self._reset_steps, done_reset, stalled,
+                             state.get('observe_err_m')))
                 self.skill = None
                 self._reset_steps = 0
+                self._seam_stall_steps = 0
                 info.update(event='reset_observe_done', skill=None)
+                # v36 seam end: gripper action 0 (prev_action training
+                # value), not hold -1/-1. The env gripper rate limiter
+                # clips the closing jump to +0.06, so fingers stay
+                # open; the grasp-entry obs mask zeroes the rest.
+                if not state.get('held') and self._switch(
+                        'EPR_V36_PREV_ACT_RESET', True):
+                    self._last_action = np.zeros(14)
+                    return np.zeros(14), info
                 return self._hold_action(), info
             action = np.clip(np.asarray(state['observe_action'],
                                         dtype=float).reshape(-1)[:14],
@@ -642,6 +753,8 @@ class SkillSelector:
         if self.skill is None:
             if self._need_observe_reset(state):
                 self._reset_steps = 0
+                self._seam_stall_steps = 0
+                self._seams_this_box += 1
                 self._enter('reset_observe',
                             'empty-handed grasp entry off observe pose',
                             state)
@@ -674,16 +787,64 @@ class SkillSelector:
             info.update(event='dropped', skill=self.skill)
             return self._hold_action(), info
 
-        # transition guard with confirm window, on the current-box scope
-        if self.skill != 'expert' and \
-                skill_success(self.skill, self._scoped_state(state)):
+        # v36 target-identity telemetry: lift/place must work the box
+        # grasp latched; a target_name switch (03->01 in the v35
+        # return, correlated with lift 0/15) is logged once per skill
+        # entry and counted, never silently followed.
+        if self.skill in ('lift_carry', 'place') and \
+                self._grasped_box_name is not None and \
+                state.get('target_name') is not None and \
+                state.get('target_name') != self._grasped_box_name and \
+                not self._target_switch_logged:
+            self._target_switch_logged = True
+            self.target_switches += 1
+            self._log('target_switch',
+                      '%s grasped=%s target=%s held=%s held_name=%s'
+                      % (self.skill, self._grasped_box_name,
+                         state.get('target_name'),
+                         bool(state.get('held')),
+                         state.get('held_name')))
+        # transition guard with confirm window, on the current-box scope.
+        # v36 placed caliber (108号): confirmation is the placed
+        # predicate (grasp = held + fmin>=2.5), exactly what
+        # single-skill eval terminates on. v35 also required
+        # cur_force<=18 at the confirm instant, so a pinch-force
+        # transient zeroed confirms the single-skill 0.60 already
+        # counted. Force failure is still recorded separately
+        # (_crush_now / boxes_force_failed / evaluator peak) and
+        # still fails force_success/model_only -- it just no longer
+        # blocks skill advance. EPR_V36_PLACED_CONFIRM=0 restores
+        # the v35 force-gated confirmation.
+        _scoped = self._scoped_state(state)
+        if self.skill != 'expert' and self._switch(
+                'EPR_V36_PLACED_CONFIRM', True):
+            _pred = skill_placed_success(self.skill, _scoped)
+            if _pred and not skill_success(self.skill, _scoped):
+                self.force_confirm_blocked_steps += 1
+        elif self.skill != 'expert':
+            _pred = skill_success(self.skill, _scoped)
+        else:
+            _pred = False
+        if self.skill != 'expert' and _pred:
             self.confirm += 1
+            self.confirm_max = max(self.confirm_max, self.confirm)
             if self.confirm >= self.confirm_steps:
                 nxt = {'grasp': 'lift_carry', 'orient': 'lift_carry',
                        'lift_carry': 'place', 'place': None}[self.skill]
-                self._log('success', '%s [box=%d attempt=%d skill_steps=%d]'
+                self.skill_successes[self.skill] = \
+                    self.skill_successes.get(self.skill, 0) + 1
+                if self.skill in ('grasp', 'orient'):
+                    # latch the held box identity for lift/place
+                    self._grasped_box_name = state.get('held_name') or \
+                        state.get('target_name')
+                    self._grasped_side = state.get('held_side')
+                self._log('success',
+                          '%s [box=%d attempt=%d skill_steps=%d '
+                          'held=%s fmin=%s cur_force=%s confirm=%d]'
                           % (self.skill, self.box, self.retries + 1,
-                             self.skill_steps))
+                             self.skill_steps, state.get('held_name'),
+                             state.get('cur_fmin'),
+                             state.get('cur_force'), self.confirm))
                 info['event'] = 'skill_success:%s' % self.skill
                 if nxt is None:
                     self._next_box('placed')
@@ -698,8 +859,12 @@ class SkillSelector:
             if self._switch('EPR_V35_CONFIRM_HOLD', True):
                 self.skill_steps += 1
                 self.confirm_hold_steps += 1
-                info.update(event='confirm_hold:%s' % self.skill,
-                            skill=self.skill)
+                # v36: do not overwrite a same-step force_over_18
+                # event (placed confirm now runs on over-force
+                # frames; the force record is the headline event)
+                if not info.get('event'):
+                    info['event'] = 'confirm_hold:%s' % self.skill
+                info['skill'] = self.skill
                 return self._hold_action(), info
         else:
             self.confirm = 0
@@ -722,7 +887,10 @@ class SkillSelector:
             if ev is not None:
                 return ev
         self.skill_steps += 1
-        rot_cap = float(os.environ.get('EPR_V35_ROT_CAP', '0.35'))
+        # v36 per-skill rot cap (grasp uncapped = training dist);
+        # EPR_V35_ROT_CAP explicit still overrides all (ablation)
+        rot_cap = rot_cap_for_skill(
+            'expert' if self.skill == 'expert' else self.skill)
         if self.skill == 'expert':
             self.expert_steps += 1
             self._expert_steps_total += 1
@@ -746,6 +914,13 @@ class SkillSelector:
             if self.skill == 'grasp' and os.environ.get(
                     'EPR_V34_GRASP_OBS_MASK', '1') != '0':
                 obs = mask_grasp_obs(obs)
+            if self.skill == 'grasp' and self._mask_prev_on_grasp:
+                self._mask_prev_on_grasp = False
+                if self._switch('EPR_V36_PREV_ACT_RESET', True):
+                    lo, hi = PREV_ACTION_OBS_SLICE
+                    if obs.size >= hi:
+                        obs[lo:hi] = 0.0
+                        self.prev_act_resets += 1
             action = cap_policy_action(
                 np.asarray(self.agents[self.skill].act(
                     obs, deterministic=True, rng=self.rng)[0],
@@ -870,6 +1045,19 @@ class SkillSelector:
             },
             'attempts_per_box': {int(k): int(v) for k, v in
                                  self.attempts_per_box.items()},
+            # v36 telemetry (108号): per-skill entries/successes,
+            # confirm + force-blocked steps, seam outcomes, target
+            # identity switches, prev_action resets
+            'skill_entries': dict(self.skill_entries),
+            'skill_successes': dict(self.skill_successes),
+            'confirm_max': int(self.confirm_max),
+            'force_confirm_blocked_steps': int(
+                self.force_confirm_blocked_steps),
+            'prev_act_resets': int(self.prev_act_resets),
+            'target_switches': int(self.target_switches),
+            'reset_seam_reached': int(self.reset_seam_reached),
+            'reset_seam_timeouts': int(self.reset_seam_timeouts),
+            'grasped_box_name': self._grasped_box_name,
             'events': list(self.events),
             'events_by_box': events_by_box,
         }

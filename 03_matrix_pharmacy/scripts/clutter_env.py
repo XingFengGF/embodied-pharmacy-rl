@@ -102,6 +102,13 @@ try:
         hard_clamp_action as _hard_clamp_action, \
         clamp_target_pose as _clamp_target_pose, \
         shield_escape_step as _shield_escape_step, \
+        lead_limits as _lead_limits, \
+        escape_decision as _escape_decision, \
+        shield_escape_step_v36 as _shield_escape_step_v36, \
+        q_step_limit as _q_step_limit, ik_accept as _ik_accept, \
+        V36_Q_STEP_RAD as _V36_Q_STEP_RAD, \
+        V36_IK_PE_MAX as _V36_IK_PE_MAX, \
+        V36_IK_AE_MAX as _V36_IK_AE_MAX, \
         wrist_dmin as _wrist_dmin, \
         terminal_penalty as _terminal_penalty, lift_shaping as _lift_shaping, \
         grasp_no_lift_penalty as _grasp_no_lift_penalty, \
@@ -114,6 +121,12 @@ except Exception as _exc:  # pragma: no cover
     _hard_clamp_action = None
     _clamp_target_pose = None
     _shield_escape_step = None
+    _lead_limits = None
+    _escape_decision = None
+    _shield_escape_step_v36 = None
+    _q_step_limit = None
+    _ik_accept = None
+    _V36_Q_STEP_RAD, _V36_IK_PE_MAX, _V36_IK_AE_MAX = 0.10, 0.02, 0.15
     _wrist_dmin = None
     _terminal_penalty = None
     _lift_shaping = None
@@ -253,6 +266,13 @@ class ClutterEnv:
         self.anti_windup_triggers = {s: 0 for s in SIDES}
         self.shield_escape_triggers = {s: 0 for s in SIDES}
         self._escape_latched = {s: False for s in SIDES}
+        # v36 guard counters (108号 logging): escape hold vs latch,
+        # IK rejects, q step limiting, crush streak per arm
+        self.escape_hold_steps = {s: 0 for s in SIDES}
+        self.ik_reject_triggers = {s: 0 for s in SIDES}
+        self.q_step_limit_triggers = {s: 0 for s in SIDES}
+        self._crush_streak = {s: 0 for s in SIDES}
+        self._v36_expert_lead = False
 
         # ---------- model ----------
         if self.use_perception or render_gui:
@@ -641,6 +661,13 @@ class ClutterEnv:
         self.anti_windup_triggers = {s: 0 for s in SIDES}
         self.shield_escape_triggers = {s: 0 for s in SIDES}
         self._escape_latched = {s: False for s in SIDES}
+        # v36 guard counters (108号 logging): escape hold vs latch,
+        # IK rejects, q step limiting, crush streak per arm
+        self.escape_hold_steps = {s: 0 for s in SIDES}
+        self.ik_reject_triggers = {s: 0 for s in SIDES}
+        self.q_step_limit_triggers = {s: 0 for s in SIDES}
+        self._crush_streak = {s: 0 for s in SIDES}
+        self._v36_expert_lead = False
         self._held_steps = {s: 0 for s in SIDES}      # v5 grasp-no-lift ramp
         self._force_streak = {s: 0 for s in SIDES}    # v8 sustained over-force
         self._force_cum_over = {s: 0 for s in SIDES}  # v9 transient budget use
@@ -835,6 +862,8 @@ class ClutterEnv:
                 e['dims'] = t.get('dims', e.get('dims'))
                 e['geom_conf'] = float(t.get('geom_conf', e.get('geom_conf', 0.0)))
                 e['source'] = t.get('source', e.get('source', 'yolo'))
+                if t.get('name') is not None:
+                    e['name'] = t['name']  # v36: pose-oracle identity
                 e['n_pts'] = int(t.get('n_pts', 0))
                 e['top_z'] = t.get('top_z')
                 e['last_seen'] = self.steps
@@ -847,6 +876,7 @@ class ClutterEnv:
                     'front_conf': float(t['front_conf']), 'conf': float(t['conf']),
                     'dims': t.get('dims'), 'geom_conf': float(t.get('geom_conf', 0.0)),
                     'source': t.get('source', 'yolo'),
+                    'name': t.get('name'),
                     'n_pts': int(t.get('n_pts', 0)), 'top_z': t.get('top_z'),
                     'last_seen': self.steps, 'seen_by': s, 'samples': [c.copy()], 'hits': 1,
                     'own_seen': self.steps if s == owner else -10 ** 9})
@@ -926,7 +956,12 @@ class ClutterEnv:
             cand = [n for n in self.active if self.arm_of.get(n) == s and n not in self.placed]
             hb = sorted(self.held_by[s] & set(cand)) or sorted(self.held_by[s])
             if hb:
-                self.focus[s] = hb[0]
+                # v36: keep the previously focused held box while it
+                # stays held -- sorted() let a peer box (01) steal
+                # focus from the grasped box (03) mid-lift (108号)
+                prev = self.focus.get(s)
+                self.focus[s] = prev if prev in hb and os.environ.get(
+                    'EPR_V36_TARGET_LATCH', '1') != '0' else hb[0]
             else:
                 pp = self._pinch_point(s)
                 best, bd = None, 1e9
@@ -979,7 +1014,8 @@ class ClutterEnv:
                 best_pad = (d, sl)
         if best_pad is not None:
             pad = best_pad[1]
-        return {'rel': rel, 'kind': kind, 'fconf': fconf, 'conf': conf, 'pad': pad}
+        return {'rel': rel, 'kind': kind, 'fconf': fconf, 'conf': conf,
+                'pad': pad, 'name': t.get('name')}
 
     def _update_held_est(self, s):
         """Estimate the object held by arm `s` from proprioception + memory of the grasp.
@@ -1018,12 +1054,14 @@ class ClutterEnv:
                                'R': np.eye(3), 'front_conf': onset['fconf'],
                                'conf': onset['conf'],
                                # 纯传感器抬升记忆：抓取时刻 FK 中心高度 + 本次夹持锁存的垫
-                               'z_grasp': None, 'lifted': False, 'pad': onset['pad']})
+                               'z_grasp': None, 'lifted': False, 'pad': onset['pad'],
+                               'name': onset.get('name')})
             if not he['active']:
                 return
         elif first_call and int(he.get('rel_cnt', 0)) >= HELD_OFF_STEPS:
             # released: forget the held object
-            he.update({'active': False, 'pad': None, 'pinch_cnt': 0, 'rel_cnt': 0})
+            he.update({'active': False, 'pad': None, 'pinch_cnt': 0, 'rel_cnt': 0,
+                       'name': None})
             self.held_rel_name[s] = None
             return
         # update with FK
@@ -1167,45 +1205,86 @@ class ClutterEnv:
         # half the crush limit (hysteresis). The v34 shield only froze
         # increments, leaving the wound-up target pressed into the
         # contact. EPR_V35_SHIELD_ESCAPE=0 restores freeze-only.
+        # v36 (108号): latch only on SUSTAINED crush or extreme force
+        # (skill_cfg.escape_decision) -- v35 latched on the first
+        # predictive level-2 during pinch rise and yanked the wrist,
+        # dropping boxes about to be held. Brief/predictive crush =
+        # hold (shield/clamp freeze + micro-release already applied).
+        # EPR_V36_SHIELD_ESCAPE=0 restores the v35 immediate latch.
         _escape_on = os.environ.get('EPR_V35_SHIELD_ESCAPE', '1') != '0' \
             and _shield_escape_step is not None
+        _v36_escape = os.environ.get('EPR_V36_SHIELD_ESCAPE', '1') != '0' \
+            and _escape_decision is not None
         for i, s in enumerate(SIDES):
             lvl = max(self._shield_step[i], self._clamp_step[i])
             kind_s = self.kind[self.focus[s]] if self.focus.get(s) else 'box'
             fmax_s = float(self.forces[s].max())
-            if _escape_on and lvl >= 2:
+            fc_s = float(self.F_crush[kind_s])
+            if lvl >= 2 and fmax_s >= 0.8 * fc_s:
+                self._crush_streak[s] += 1
+            else:
+                self._crush_streak[s] = 0
+            if _escape_on and _v36_escape:
+                dec = _escape_decision(lvl, fmax_s, fc_s,
+                                       self._crush_streak[s])
+                if dec == 'escape':
+                    if not self._escape_latched[s]:
+                        self.shield_escape_triggers[s] += 1
+                    self._escape_latched[s] = True
+                elif dec == 'hold':
+                    self.escape_hold_steps[s] += 1
+                if self._escape_latched[s] and fmax_s < 0.5 * fc_s:
+                    self._escape_latched[s] = False
+            elif _escape_on and lvl >= 2:
                 if not self._escape_latched[s]:
                     self.shield_escape_triggers[s] += 1
                 self._escape_latched[s] = True
-            elif self._escape_latched[s] and \
-                    fmax_s < 0.5 * float(self.F_crush[kind_s]):
+            elif self._escape_latched[s] and fmax_s < 0.5 * fc_s:
                 self._escape_latched[s] = False
             if not _escape_on:
                 self._escape_latched[s] = False
+        # v36 expert lead profile: ClutterExpert.act(advance=True)
+        # flags the next env step as expert-driven (tighter lead);
+        # consumed here so policy steps after expert steps are model
+        _expert_lead = bool(getattr(self, '_v36_expert_lead', False))
+        self._v36_expert_lead = False
         self.steps += 1
         for i, side in enumerate(SIDES):
             idx = i * 7
             prev_pos = self.tgt_pos[side].copy()
             prev_R = self.tgt_R[side].copy()
-            # v35 anti-windup (105号 B): the target pose is integrated
-            # open-loop; clamp it to the ACTUAL tcp/Rtcp (+-20 mm /
-            # 0.1 rad) before integrating this step's increment, so a
-            # blocked arm cannot wind the target centimetres into a
-            # wall/box. Clean expert path leads tcp by <=1 step and is
-            # untouched. EPR_V35_ANTI_WINDUP=0 = v34 behaviour.
-            if os.environ.get('EPR_V35_ANTI_WINDUP', '1') != '0' \
-                    and _clamp_target_pose is not None:
+            kind_s = self.kind[self.focus[side]] \
+                if self.focus.get(side) else 'box'
+            fmax_s = float(self.forces[side].max())
+            _aw_on = os.environ.get('EPR_V35_ANTI_WINDUP', '1') != '0' \
+                and _clamp_target_pose is not None
+            _v36_aw = _aw_on and os.environ.get(
+                'EPR_V36_ANTI_WINDUP', '1') != '0' \
+                and _lead_limits is not None
+            if _aw_on and not _v36_aw:
+                # v35 anti-windup (105号 B): clamp BEFORE integrating
+                # (+-20 mm / 0.1 rad); effective lead = clamp +
+                # increment (27.5 mm model / 35 mm expert). Kept as
+                # the EPR_V36_ANTI_WINDUP=0 ablation.
                 prev_pos, prev_R, _clamped = _clamp_target_pose(
                     prev_pos, self.tcp[side], prev_R, self.Rtcp[side])
                 if _clamped:
                     self.anti_windup_triggers[side] += 1
             if self._escape_latched[side]:
-                # active脱困: unwind target halfway to actual pose,
-                # freeze pos+rot increments, never close further
-                # (shield/clamp micro-release already applied; the
-                # latch holds it until force < 0.5*F_crush).
-                prev_pos, prev_R = _shield_escape_step(
-                    prev_pos, self.tcp[side], prev_R, self.Rtcp[side])
+                # active脱困: freeze pos+rot increments, never close
+                # further (shield/clamp micro-release already
+                # applied; latch holds until force < 0.5*F_crush).
+                # v36 retreats tgt along -(tgt-tcp) (against the
+                # contact force) <=3 mm/step to a 4 mm lead floor,
+                # instead of v35's halfway-to-tcp yank.
+                if _v36_escape and _shield_escape_step_v36 is not None:
+                    prev_pos, prev_R, _moved = _shield_escape_step_v36(
+                        prev_pos, self.tcp[side], prev_R,
+                        self.Rtcp[side])
+                else:
+                    prev_pos, prev_R = _shield_escape_step(
+                        prev_pos, self.tcp[side], prev_R,
+                        self.Rtcp[side])
                 a[idx:idx + 6] = 0.0
                 closure = float(np.clip(
                     float(self.grip_q[side]) / GRIPPER_CMD_MAX, 0.0, 1.0))
@@ -1218,17 +1297,54 @@ class ClutterEnv:
             droll, dpitch, dyaw = a[idx + 3:idx + 6] * ACT_ROT
             R_new = axis_angle([0.0, 0.0, 1.0], dyaw) @ axis_angle(c_w, dpitch) @ \
                 axis_angle(a_w, droll) @ R
+            if _v36_aw:
+                # v36 anti-windup (108号): clamp AFTER integrating, so
+                # the LEAD itself (tgt-tcp penetration) is bounded,
+                # graded by measured contact force (free 28 mm keeps
+                # grasp approach dynamics; over-force 5 mm cannot
+                # build 10^3 N penetration). Expert-driven steps get
+                # the tighter expert table. EPR_V36_LEAD_SCALE sweeps.
+                _pos_lim, _rot_lim = _lead_limits(
+                    fmax_s, float(self.F_crush[kind_s]),
+                    expert=_expert_lead,
+                    scale=float(os.environ.get(
+                        'EPR_V36_LEAD_SCALE', '1.0')))
+                pos, R_new, _clamped = _clamp_target_pose(
+                    pos, self.tcp[side], R_new, self.Rtcp[side],
+                    pos_lim=_pos_lim, rot_lim=_rot_lim)
+                if _clamped:
+                    self.anti_windup_triggers[side] += 1
             q_cur = self._q_arm(side)
             q_sol, pe, ae = self.ik.solve_R(side, pos, R_new, q_init=q_cur, iters=6, lam=0.05,
                                             pos_tol=0.0008, rot_tol=0.012)
-            if pe > 0.05 or ae > 0.30:
+            # v36 IK accept gate tightened (0.05/0.30 -> 0.02/0.15):
+            # a loose accept moved tgt to a pose the joints never
+            # reached. EPR_V36_IK_GATE=0 restores v35 thresholds.
+            if os.environ.get('EPR_V36_IK_GATE', '1') != '0' \
+                    and _ik_accept is not None:
+                _ik_ok = _ik_accept(pe, ae, _V36_IK_PE_MAX,
+                                    _V36_IK_AE_MAX)
+            else:
+                _ik_ok = not (pe > 0.05 or ae > 0.30)
+            if not _ik_ok:
                 # IK could not follow: keep the previous target & hold joints
+                self.ik_reject_triggers[side] += 1
                 self.tgt_pos[side] = prev_pos
                 self.tgt_R[side] = prev_R
                 q_sol = q_cur
             else:
                 self.tgt_pos[side] = pos
                 self.tgt_R[side] = R_new
+                # v36 q_cmd single-step limit (IK branch-flip guard);
+                # tgt stays the desired pose, lead clamp bounds the
+                # mismatch. EPR_V36_Q_STEP_RAD=0 disables.
+                if _q_step_limit is not None:
+                    q_sol, _qlim, _qd = _q_step_limit(
+                        q_sol, q_cur,
+                        float(os.environ.get(
+                            'EPR_V36_Q_STEP_RAD', _V36_Q_STEP_RAD)))
+                    if _qlim:
+                        self.q_step_limit_triggers[side] += 1
             self.q_cmd[side] = q_sol
             for act, v in zip(self.arm_acts[side], q_sol):
                 act.set_ctrl(self.data, float(v))
@@ -1270,6 +1386,9 @@ class ClutterEnv:
                     'hard_clamp_triggers': dict(self.hard_clamp_triggers),
                     'anti_windup_triggers': dict(getattr(self, 'anti_windup_triggers', {})),
                     'shield_escape_triggers': dict(getattr(self, 'shield_escape_triggers', {})),
+                    'escape_hold_steps': dict(getattr(self, 'escape_hold_steps', {})),
+                    'ik_reject_triggers': dict(getattr(self, 'ik_reject_triggers', {})),
+                    'q_step_limit_triggers': dict(getattr(self, 'q_step_limit_triggers', {})),
                     'safety_status': dict(getattr(self, 'safety_status', {}))}
             self.info = info
             try:
@@ -1415,7 +1534,10 @@ class ClutterEnv:
                     'clamp_level': list(self._clamp_step),
                     'hard_clamp_triggers': dict(self.hard_clamp_triggers),
                     'anti_windup_triggers': dict(getattr(self, 'anti_windup_triggers', {})),
-                    'shield_escape_triggers': dict(getattr(self, 'shield_escape_triggers', {}))}
+                    'shield_escape_triggers': dict(getattr(self, 'shield_escape_triggers', {})),
+                    'escape_hold_steps': dict(getattr(self, 'escape_hold_steps', {})),
+                    'ik_reject_triggers': dict(getattr(self, 'ik_reject_triggers', {})),
+                    'q_step_limit_triggers': dict(getattr(self, 'q_step_limit_triggers', {}))}
         # crush: a held object squeezed above its crush force by the arm holding it
         crush_now = [n for n in self.held for s in SIDES
                      if n in self.held_by[s]
@@ -1528,7 +1650,12 @@ class ClutterEnv:
         if prim is None:
             return pads[0]
         if prim.get('held'):
-            return self.held_est.get(side, {}).get('pad') or pads[0]
+            pad = self.held_est.get(side, {}).get('pad')
+            if pad is not None:
+                return pad
+            # v36 pinch-preference prim before held_est activation:
+            # no latched pad yet -- match by centre below instead of
+            # defaulting to pads[0] (wrong pad = lift chases it)
         c = np.asarray(prim['center'], dtype=float)
         best = None
         for t, sl in self._sensor_slots(side):
@@ -1565,8 +1692,26 @@ class ClutterEnv:
             if he['active']:
                 prim = {'kind': he['kind'], 'center': he['center'], 'up': he['R'][:, 2],
                         'front': -he['R'][:, 1], 'front_conf': he['front_conf'], 'conf': 1.0,
-                        'n_pts': 10, 'held': 1}
-            else:
+                        'n_pts': 10, 'held': 1, 'name': he.get('name')}
+            elif os.environ.get('EPR_V36_TARGET_LATCH', '1') != '0' and \
+                    self.grip_q[s] > GRIP_CLOSED_Q and \
+                    float(self.forces[s].min()) > GRIP_CONTACT_F:
+                # v36 pinch preference (108号): arm is pinching but
+                # held_est has not activated yet (debounce/onset
+                # miss) or just deactivated on an fmin dip -- prim
+                # must stay the pinched box (nearest track to the
+                # pinch point), not switch to the nearest bin box
+                # (01) that lift then chases. Falls through to the
+                # score pick when nothing is at the pinch point.
+                pp = self._pinch_point(s)
+                near = [(float(np.linalg.norm(
+                    np.asarray(t['center'], dtype=float) - pp)), t)
+                    for t in self.obj_map]
+                near = [(d, t) for d, t in near if d < 0.06]
+                if near:
+                    prim = dict(min(near, key=lambda x: x[0])[1])
+                    prim['held'] = 1
+            if prim is None:
                 best = None
                 best_any = None
                 for t in self.obj_map:

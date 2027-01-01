@@ -74,9 +74,12 @@ for token in ('policy_prob_schedule', 'dagger_keep_episode',
     check('train wiring ' + token, token in tsrc)
 # BC label capped identically to policy execution (same pos_cap var):
 # expert labels reach pos norm 1, execution cap is 0.5
+# v36: cap wiring gained per-skill rot_cap (same var exec+label)
 check('bc label cap wiring',
-      'ep_act.append(cap_policy_action(a_exp, pos_cap))' in tsrc
-      and 'a_exec = cap_policy_action(a_pol, pos_cap)' in tsrc)
+      'ep_act.append(cap_policy_action(a_exp, pos_cap, rot_cap=rot_cap))'
+      in tsrc
+      and 'a_exec = cap_policy_action(a_pol, pos_cap, rot_cap=rot_cap)'
+      in tsrc)
 lab = cfg.cap_policy_action(np.ones(14), 0.5)
 check('bc label norm capped',
       abs(np.linalg.norm(lab[0:3]) - 0.5) < 1e-9

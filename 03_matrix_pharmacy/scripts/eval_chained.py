@@ -55,7 +55,8 @@ sys.path.insert(0, SCRIPTS)
 
 from skill_cfg import (CHAINED_STEP_BUDGET, DECISION_SEED_BASE,  # noqa: E402
                        FORCE_LIMIT_N, dual_rates,
-                       peak_step_hist, seed_block_name)
+                       peak_step_hist, rot_cap_for_skill,
+                       seed_block_name)
 from skill_selector import (SkillSelector, load_skill_agents,  # noqa: E402
                             skill_agent_paths)
 
@@ -201,6 +202,19 @@ def run_selector_episode(env, selector_factory, seed, max_steps):
         'expert_steps': int(summ.get('expert_steps', 0)),
         'reset_seam_steps': int(summ.get('reset_seam_steps', 0)),
         'confirm_steps': int(summ.get('confirm_steps', 0)),
+        # v36 telemetry (108号): skill entries/successes, confirm
+        # force-blocked steps, seam outcomes, target switches, and
+        # env guard trigger counters at episode end
+        'skill_entries': summ.get('skill_entries', {}),
+        'skill_successes': summ.get('skill_successes', {}),
+        'confirm_max': int(summ.get('confirm_max', 0)),
+        'force_confirm_blocked_steps': int(
+            summ.get('force_confirm_blocked_steps', 0)),
+        'prev_act_resets': int(summ.get('prev_act_resets', 0)),
+        'target_switches': int(summ.get('target_switches', 0)),
+        'reset_seam_reached': int(summ.get('reset_seam_reached', 0)),
+        'reset_seam_timeouts': int(summ.get('reset_seam_timeouts', 0)),
+        'guard_triggers': raw.get('guard_triggers', {}),
         'model_participation': summ.get('model_participation', {}),
         'attempts_per_box': summ.get('attempts_per_box', {}),
         'events': [list(e) for e in summ['events']],
@@ -305,6 +319,33 @@ def summarize_chained(rows):
         'peak_force_p95': round(float(np.percentile(
             [r['peak_force'] for r in rows], 95)), 2),
         'peak_step_hist': peak_step_hist(rows),
+        # v36 aggregates (108号)
+        'skill_successes_total': {
+            s: int(sum(r.get('skill_successes', {}).get(s, 0)
+                       for r in rows))
+            for s in ('grasp', 'orient', 'lift_carry', 'place')},
+        'skill_entries_total': {
+            s: int(sum(r.get('skill_entries', {}).get(s, 0)
+                       for r in rows))
+            for s in ('grasp', 'orient', 'lift_carry', 'place',
+                      'expert', 'reset_observe')},
+        'force_confirm_blocked_steps_total': int(sum(
+            r.get('force_confirm_blocked_steps', 0) for r in rows)),
+        'target_switches_total': int(sum(
+            r.get('target_switches', 0) for r in rows)),
+        'reset_seam_reached_total': int(sum(
+            r.get('reset_seam_reached', 0) for r in rows)),
+        'reset_seam_timeouts_total': int(sum(
+            r.get('reset_seam_timeouts', 0) for r in rows)),
+        'guard_triggers_total': {
+            k: {side: int(sum(
+                r.get('guard_triggers', {}).get(k, {}).get(side, 0)
+                for r in rows)) for side in ('right', 'left')}
+            for k in ('shield_triggers', 'shield_crush_triggers',
+                      'hard_clamp_triggers', 'anti_windup_triggers',
+                      'shield_escape_triggers', 'escape_hold_steps',
+                      'ik_reject_triggers',
+                      'q_step_limit_triggers')},
         'first_frame_force_max': round(float(max(
             r['first_frame_force'] for r in rows)), 2),
         'steps_mean': round(float(np.mean([r['steps'] for r in rows])), 1),
@@ -524,6 +565,18 @@ def main():
             'EPR_V35_OBSERVE_RESET', 'EPR_V35_EXPERT_FINISH_ALL',
             'EPR_V35_MODEL_BOX_CAP', 'EPR_V35_EXPERT_CAP',
             'EPR_V35_WRIST_DMIN_PRIM', 'EPR_V35_FIXED_SLOT')},
+        'v36_switches': {k: os.environ.get(k) for k in (
+            'EPR_V36_ANTI_WINDUP', 'EPR_V36_LEAD_SCALE',
+            'EPR_V36_SHIELD_ESCAPE', 'EPR_V36_PLACED_CONFIRM',
+            'EPR_V36_TARGET_LATCH', 'EPR_V36_PREV_ACT_RESET',
+            'EPR_V36_RESET_CAP', 'EPR_V36_RESET_MAX_STEPS',
+            'EPR_V36_OBSERVE_TCP', 'EPR_V36_IK_GATE',
+            'EPR_V36_Q_STEP_RAD', 'EPR_V36_EXPERT_LEAD',
+            'EPR_V36_SERVO_STALL', 'EPR_V36_SERVO_TCP_ERR',
+            'EPR_V36_ROT_CAP_GRASP', 'EPR_V36_ROT_CAP_LIFT_CARRY',
+            'EPR_V36_ROT_CAP_PLACE', 'EPR_V36_ROT_CAP_EXPERT')},
+        'rot_cap_by_skill': {s: rot_cap_for_skill(s) for s in (
+            'grasp', 'lift_carry', 'place', 'expert')},
         'shield': bool(not args.no_force_shield),
         'clamp': bool(not args.no_hard_clamp),
         'agents_loaded': sorted(agents) if agents else [],

@@ -1218,3 +1218,188 @@ def mask_grasp_obs(obs):
         if d < o.shape[-1]:
             o[..., d] = v
     return o
+
+
+# ---- v36 dynamics-drift / chained-breakpoint fixes (108号) -------------
+# v35 return (107号) + follow-up attribution: the 0.60 grasp placed rate
+# was measured under v33 dynamics (pos cap only); chained v35 dynamics
+# gave grasp 2/20, anti-windup OFF 7/20, confirm1 1/20. Drift ranking:
+# anti-windup > rot cap ~= shield escape. Root defects in the v35 guards:
+# they bounded the INCREMENT, not the LEAD (tgt-tcp): pre-integration
+# clamp 20 mm + one increment = 27.5 mm (model) / 35 mm (expert) of
+# penetration, IK had no q step limit, shield escape reacted AFTER the
+# spike and yanked the wrist back to tcp during pinch rise, and the
+# expert servo judged arrival on tgt, not tcp. v36 bounds the lead
+# itself, graded by measured contact force: free motion keeps (or
+# exceeds) the v35 effective lead so grasp approach dynamics are
+# preserved, contact tiers squeeze the lead to a few mm so penetration
+# force cannot build to 10^3-10^4 N. Success/scoring calibers are
+# unchanged everywhere; every fix has an EPR_V36_* ablation switch.
+V36_LEAD_MODEL = (   # (pos_lim_m, rot_lim_rad) by contact tier
+    (0.028, 0.14),   # free:  fmax < 1 N
+    (0.016, 0.09),   # light: 1 <= fmax < 8 N (pinch building)
+    (0.010, 0.06),   # firm:  8 <= fmax < 18 N
+    (0.005, 0.03),   # over:  fmax >= 18 N or >= 0.8*F_crush
+)
+V36_LEAD_EXPERT = (  # expert servo decays gain near target; tighter
+    (0.016, 0.09),
+    (0.010, 0.06),
+    (0.007, 0.04),
+    (0.004, 0.025),
+)
+# Per-skill rotation cap: ckpt_merged_v33 trained with NO rot cap
+# (v33 pos cap only), so grasp keeps the training distribution (0 =
+# off; lead clamp bounds penetration instead). lift_carry needs wrist
+# rotation to carry orientation: 0.60. place/orient/expert keep 0.35.
+V36_ROT_CAP_BY_SKILL = {'grasp': 0.0, 'orient': 0.35,
+                        'lift_carry': 0.60, 'place': 0.35,
+                        'expert': 0.35}
+# prev_action obs block (clutter_env._build_obs: dims 71:85, time at 85)
+PREV_ACTION_OBS_SLICE = (71, 85)
+V36_Q_STEP_RAD = 0.10        # per-joint q_cmd step limit (IK flip guard)
+V36_IK_PE_MAX = 0.02         # IK accept gate (v35: 0.05)
+V36_IK_AE_MAX = 0.15         # IK accept gate (v35: 0.30)
+V36_ESCAPE_SUSTAIN_STEPS = 3     # crush-level steps before escape latch
+V36_ESCAPE_EXTREME_FRAC = 2.5    # fmax >= 2.5*F_crush: escape at once
+V36_RESET_MAX_STEPS = 150        # reset_observe seam cap (v35: 300)
+
+
+def contact_tier(fmax, f_crush=FORCE_LIMIT_N):
+    """0 free / 1 light / 2 firm / 3 over, from measured finger force."""
+    f = float(fmax or 0.0)
+    if f >= FORCE_LIMIT_N or f >= 0.8 * float(f_crush or FORCE_LIMIT_N):
+        return 3
+    if f >= 8.0:
+        return 2
+    if f >= 1.0:
+        return 1
+    return 0
+
+
+def lead_limits(fmax, f_crush=FORCE_LIMIT_N, expert=False, scale=1.0):
+    """(pos_lim_m, rot_lim_rad) for the tgt lead over actual tcp/Rtcp,
+    graded by contact tier. scale = EPR_V36_LEAD_SCALE sweep knob."""
+    table = V36_LEAD_EXPERT if expert else V36_LEAD_MODEL
+    pos_lim, rot_lim = table[contact_tier(fmax, f_crush)]
+    s = float(scale) if scale else 1.0
+    return pos_lim * s, rot_lim * s
+
+
+def rot_cap_for_skill(skill, environ=None):
+    """Rotation-action norm cap for a skill/expert. Precedence:
+    EPR_V36_ROT_CAP_<SKILL> > EPR_V35_ROT_CAP (explicit, all skills,
+    v35 ablation compat) > V36_ROT_CAP_BY_SKILL default."""
+    env = os.environ if environ is None else environ
+    key = 'EPR_V36_ROT_CAP_%s' % str(skill).upper()
+    if env.get(key) is not None:
+        return float(env[key])
+    if env.get('EPR_V35_ROT_CAP') is not None:
+        return float(env['EPR_V35_ROT_CAP'])
+    return float(V36_ROT_CAP_BY_SKILL.get(str(skill), 0.35))
+
+
+def escape_decision(level, fmax, f_crush, crush_streak):
+    """Shield-escape latch decision: 'none' | 'hold' | 'escape'.
+
+    v35 latched on the FIRST crush-level step, including predictive
+    level-2 (fast rise, force still below 0.8*F_crush) during normal
+    pinch rise, and yanked tgt halfway to tcp -- dropping boxes the
+    pinch was about to hold. v36: predictive-only or brief crush =
+    'hold' (shield/clamp already freeze increments + micro-release;
+    no wrist motion); escape only on SUSTAINED crush
+    (>= V36_ESCAPE_SUSTAIN_STEPS at fmax >= 0.8*F_crush) or extreme
+    force (>= V36_ESCAPE_EXTREME_FRAC*F_crush, already force-failed,
+    spike prevention wins over placed credit)."""
+    if int(level or 0) < 2:
+        return 'none'
+    f = float(fmax or 0.0)
+    fc = float(f_crush or FORCE_LIMIT_N)
+    if f >= V36_ESCAPE_EXTREME_FRAC * fc:
+        return 'escape'
+    if f >= 0.8 * fc and int(crush_streak or 0) >= \
+            V36_ESCAPE_SUSTAIN_STEPS:
+        return 'escape'
+    return 'hold'
+
+
+def shield_escape_step_v36(tgt_pos, tcp, tgt_R, Rtcp, max_step=0.003,
+                           lead_floor=0.004, rot_frac=0.25):
+    """One escape step: retreat tgt along -(tgt-tcp) -- the penetration
+    direction, i.e. against the contact force -- by at most max_step,
+    and never closer than lead_floor to tcp (below that the force is
+    gripper pinch, not wrist penetration; micro-release handles it).
+    Rotation lead unwinds by rot_frac. v35 halved the whole lead in
+    one step (up to ~14 mm wrist yank). Returns (pos, R, moved_m)."""
+    tcp = np.asarray(tcp, dtype=float)
+    pos = np.asarray(tgt_pos, dtype=float).copy()
+    lead = pos - tcp
+    n = float(np.linalg.norm(lead))
+    moved = 0.0
+    if n > float(lead_floor) and n > 1e-12:
+        moved = min(float(max_step), n - float(lead_floor))
+        pos = pos - lead * (moved / n)
+    Rtcp = np.asarray(Rtcp, dtype=float)
+    rv, _ang = _rotvec_of(np.asarray(tgt_R, dtype=float) @ Rtcp.T)
+    R = _rot_from_rotvec(rv * (1.0 - float(rot_frac))) @ Rtcp
+    return pos, R, moved
+
+
+def q_step_limit(q_sol, q_cur, max_step=V36_Q_STEP_RAD):
+    """Per-joint q_cmd step limit: an IK branch flip can command a
+    joint jump of ~1 rad in one 20 ms step (unbounded fingertip
+    velocity into contact). Normal servo steps are << 0.1 rad.
+    Returns (q, limited_bool, max_abs_delta). max_step<=0 = off."""
+    q = np.asarray(q_sol, dtype=float).copy()
+    cur = np.asarray(q_cur, dtype=float)
+    if q.shape != cur.shape or not max_step or float(max_step) <= 0:
+        return q, False, 0.0
+    d = q - cur
+    mx = float(np.max(np.abs(d))) if d.size else 0.0
+    if mx <= float(max_step):
+        return q, False, mx
+    return cur + np.clip(d, -float(max_step), float(max_step)), True, mx
+
+
+def ik_accept(pe, ae, pe_max=V36_IK_PE_MAX, ae_max=V36_IK_AE_MAX):
+    """IK solution accept gate. v35 accepted pe<=0.05 m / ae<=0.30 rad
+    and still moved tgt to the desired pose, so tgt claimed a pose
+    the joints never reached (lead the anti-windup then had to eat).
+    Reject = hold previous tgt + joints (env behaviour)."""
+    return float(pe) <= float(pe_max) and float(ae) <= float(ae_max)
+
+
+def lead_gate_action(dp, lead_vec, lead_lim):
+    """Expert servo lead gate: if tgt already leads tcp by more than
+    lead_lim, remove the component of the servo action dp that would
+    increase the lead (tangential motion still allowed). dp is in
+    action units; lead_vec = tgt_pos - tcp (m). Returns gated dp."""
+    dp = np.asarray(dp, dtype=float).copy()
+    lead = np.asarray(lead_vec, dtype=float)
+    n = float(np.linalg.norm(lead))
+    if n <= float(lead_lim) or n < 1e-12:
+        return dp
+    u = lead / n
+    par = float(dp @ u)
+    if par > 0.0:
+        dp = dp - par * u
+    return dp
+
+
+def servo_stall_update(lead_norm, prev_lead_norm, pushing, streak,
+                       lead_min=0.012, progress_eps=0.0002):
+    """Expert servo stall: tgt-tcp separation stays > lead_min, is not
+    shrinking (tcp not catching up), and the servo keeps pushing into
+    it. Returns the new streak; caller backs off at >= 15 (0.3 s)."""
+    if pushing and float(lead_norm) > float(lead_min) and \
+            prev_lead_norm is not None and \
+            float(lead_norm) > float(prev_lead_norm) - float(progress_eps):
+        return int(streak or 0) + 1
+    return 0
+
+
+def arrival_err(tgt_err, tcp_err, lead_allow=0.012):
+    """Phase-arrival error that cannot be faked by tgt alone: tgt must
+    be at the goal AND tcp within lead_allow of it. Clean path (tcp
+    lag <= ~1 step) is near-unchanged; a tcp stuck 35 mm behind tgt
+    no longer reads as arrived."""
+    return max(float(tgt_err), float(tcp_err) - float(lead_allow))

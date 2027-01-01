@@ -44,6 +44,10 @@ sys.path.insert(0, SCRIPTS)
 from g1_dual_arm_ik import axis_angle, rot_err, rot_z
 from clutter_env import ClutterEnv, ACT_DIM, ACT_POS, ACT_ROT, GRIPPER_CMD_MAX, SIDES
 from skill_cfg import grasp_z as _grasp_z
+from skill_cfg import (arrival_err as _arrival_err,
+                       lead_gate_action as _lead_gate_action,
+                       lead_limits as _lead_limits,
+                       servo_stall_update as _servo_stall_update)
 import identity as _identity  # v10 pluggable drug-identity source
 import rel_surface as _rel  # v14 relative-surface descend diagnostic
 import close_ctrl as _close  # v17 close force-control curve (pure)
@@ -188,6 +192,10 @@ class _ArmExpert:
         self.hand_yaw_max_deg = 0.0  # v29: episode max |hand yaw|
         self.fast_retry_cnt = 0     # v29: consecutive in-place retries (cap logic, resets)
         self.fast_retry_total = 0   # v29: episode cumulative fast retries (stats, never resets mid-episode)
+        # v36 servo stall / lead state (108号)
+        self.servo_stall_streak = 0
+        self.servo_stall_events = 0
+        self.servo_prev_lead = None
 
     # state that is rolled back during DAgger policy steps so the state machine only advances
     # on steps where its own action was actually executed (see ClutterExpert.act(advance=False))
@@ -393,6 +401,40 @@ class _ArmExpert:
             step = float(np.linalg.norm(dp)) * ACT_POS
             if step > float(pos_cap):
                 dp = dp * (float(pos_cap) / step)
+        # v36 expert lead gate + stall backoff (108号): the servo
+        # judged arrival on tgt and kept pushing when tcp was stuck
+        # (tgt-tcp separation = penetration, expert outliers
+        # 27356/5542 N). If tgt already leads tcp past the expert
+        # contact-graded limit, drop the lead-increasing component;
+        # if separation persists >12 mm without tcp catching up for
+        # 15 steps while pushing, back off along -lead one step.
+        # EPR_V36_EXPERT_LEAD=0 / EPR_V36_SERVO_STALL=0 ablate.
+        try:
+            lead_vec = np.asarray(tgt_p, dtype=float) - \
+                np.asarray(env.tcp[s], dtype=float)
+            lead_norm = float(np.linalg.norm(lead_vec))
+            fmax_s = float(np.max(np.asarray(env.forces[s], dtype=float)))
+            kind_s = env.kind[env.focus[s]] if env.focus.get(s) else 'box'
+            if _ablation('EPR_V36_EXPERT_LEAD', True):
+                pos_lim, _rot_lim = _lead_limits(
+                    fmax_s, float(env.F_crush[kind_s]), expert=True)
+                dp = _lead_gate_action(dp, lead_vec, pos_lim)
+            pushing = bool(lead_norm > 1e-9 and
+                           float(dp @ (lead_vec / lead_norm)) > 0.05)
+            if _ablation('EPR_V36_SERVO_STALL', True):
+                self.servo_stall_streak = _servo_stall_update(
+                    lead_norm, self.servo_prev_lead, pushing,
+                    self.servo_stall_streak)
+                if self.servo_stall_streak >= 15 and lead_norm > 1e-9:
+                    self.servo_stall_streak = 0
+                    self.servo_stall_events += 1
+                    self._note('servo stall lead=%.1fmm fmax=%.1fN '
+                               '-> backoff' % (lead_norm * 1000.0,
+                                               fmax_s))
+                    dp = -0.3 * (lead_vec / lead_norm)
+            self.servo_prev_lead = lead_norm
+        except Exception:
+            pass   # synthetic envs without tcp/forces: servo unchanged
         a[0:3] = np.clip(dp, -1.0, 1.0)
         er = rot_err(R_des, tgt_R)
         B_l = env.ik.arm[s]['B_l']
@@ -404,10 +446,31 @@ class _ArmExpert:
         return a
 
     def _pos_err(self, env, pos_des):
-        return float(np.linalg.norm(env.tgt_pos[self.side] - np.asarray(pos_des, dtype=float)))
+        # v36: arrival cannot be faked by tgt alone -- tcp must also
+        # be within lead_allow of the goal (skill_cfg.arrival_err).
+        # EPR_V36_SERVO_TCP_ERR=0 restores tgt-only judgement.
+        tgt_err = float(np.linalg.norm(
+            env.tgt_pos[self.side] - np.asarray(pos_des, dtype=float)))
+        if not _ablation('EPR_V36_SERVO_TCP_ERR', True):
+            return tgt_err
+        try:
+            tcp_err = float(np.linalg.norm(
+                np.asarray(env.tcp[self.side], dtype=float)
+                - np.asarray(pos_des, dtype=float)))
+        except Exception:
+            return tgt_err
+        return _arrival_err(tgt_err, tcp_err)
 
     def _rot_err(self, env, R_des):
-        return float(np.linalg.norm(rot_err(R_des, env.tgt_R[self.side])))
+        tgt_err = float(np.linalg.norm(rot_err(R_des, env.tgt_R[self.side])))
+        if not _ablation('EPR_V36_SERVO_TCP_ERR', True):
+            return tgt_err
+        try:
+            tcp_err = float(np.linalg.norm(rot_err(
+                R_des, np.asarray(env.Rtcp[self.side], dtype=float))))
+        except Exception:
+            return tgt_err
+        return _arrival_err(tgt_err, tcp_err, lead_allow=0.06)
 
     def _perc(self, env):
         return env.perc_objects_by_side[self.side]
@@ -1918,6 +1981,14 @@ class ClutterExpert:
         arm state (used to label DAgger policy steps: the state machine must only move forward
         on steps where its own action is actually executed)."""
         a = np.zeros(ACT_DIM)
+        if advance:
+            # v36: next env step is expert-driven -> tighter lead
+            # table in clutter_env anti-windup (consumed per step;
+            # advance=False DAgger labels must not flag policy steps)
+            try:
+                env._v36_expert_lead = True
+            except Exception:
+                pass
         for i, s in enumerate(SIDES):
             arm = self.arms[s]
             if advance:

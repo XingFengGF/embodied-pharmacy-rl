@@ -41,6 +41,7 @@ from skill_cfg import (ACTIVE_SKILL_ORDER, DECISION_SEED_BASE,  # noqa: E402
                        expert_terminal_fail, force_peak_stats,
                        gate_by_scene, merge_peak, metrics_row,
                        cap_policy_action, dagger_keep_episode,
+                       rot_cap_for_skill,
                        policy_prob_schedule, resolve_policy_prob,
                        scene_breakdown_str,
                        seed_block_name, summarize_reset_trace)
@@ -310,19 +311,22 @@ def _skill_episode(skill_env, expert, agent, seed, policy_prob, rng, determinist
         # saturate and rely on the execution cap to rescale, a
         # train/execute mismatch. Cap the label identically.
         pos_cap = float(os.environ.get('EPR_V33_POLICY_POS_CAP', '0.5'))
+        # v36 per-skill rot cap, execution AND label (grasp uncapped
+        # = ckpt_merged_v33 training distribution; selector matches)
+        rot_cap = rot_cap_for_skill(skill_env.skill)
         if use_policy:
             a_pol, _, _ = agent.act(obs, deterministic=deterministic, rng=rng,
                                     critic_obs=skill_env.critic_obs)
             # cap policy arm speed (saturated 15mm/step into rigid
             # contact = 10^4N single-step peaks; shield is reactive)
-            a_exec = cap_policy_action(a_pol, pos_cap)
+            a_exec = cap_policy_action(a_pol, pos_cap, rot_cap=rot_cap)
             a_exp = expert.act(skill_env.env, advance=False)
         else:
             a_exp = expert.act(skill_env.env)
             a_exec = np.clip(a_exp, -1.0, 1.0)
         ep_obs.append(obs.copy())
         ep_cobs.append(np.asarray(skill_env.critic_obs).copy())
-        ep_act.append(cap_policy_action(a_exp, pos_cap))
+        ep_act.append(cap_policy_action(a_exp, pos_cap, rot_cap=rot_cap))
         phases_before = dict(expert.phases)
         ep_phases.append(phases_before)
         obs, r, done, info = skill_env.step(a_exec)
