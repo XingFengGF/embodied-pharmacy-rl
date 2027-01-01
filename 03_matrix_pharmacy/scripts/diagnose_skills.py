@@ -409,6 +409,12 @@ def main():
     ap.add_argument('--no-v26-hover-raise', action='store_true',
                     help='ablation: no corridor raise after '
                          'stage<2 scrape')
+    ap.add_argument('--no-v27-skip-guard', action='store_true',
+                    help='ablation: v26 unconditional peer-wait skip '
+                         '+ unskip attempts reset (77号 churn)')
+    ap.add_argument('--no-v27-contact-z', action='store_true',
+                    help='ablation: fixed top-8mm floor on stage-2 '
+                         'contact retry (v27: 8->5->3mm)')
     ap.add_argument('--horizon-v23', action='store_true',
                     help='ablation: grasp horizon 680 (v24: 780, '
                          'descend-timeout mirror correction)')
@@ -462,6 +468,10 @@ def main():
         '0' if args.no_v26_phase_exits else '1'
     os.environ['EPR_V26_HOVER_RAISE'] = \
         '0' if args.no_v26_hover_raise else '1'
+    os.environ['EPR_V27_SKIP_GUARD'] = \
+        '0' if args.no_v27_skip_guard else '1'
+    os.environ['EPR_V27_CONTACT_Z'] = \
+        '0' if args.no_v27_contact_z else '1'
     os.environ['EPR_HORIZON_V23'] = '1' if args.horizon_v23 else '0'
     skills = [s.strip() for s in args.skills.split(',') if s.strip() in SCENES]
     report = {'episodes_per_cell': args.episodes, 'gates': {},
@@ -491,6 +501,8 @@ def main():
                   'v26_blind_clamp': not args.no_v26_blind_clamp,
                   'v26_phase_exits': not args.no_v26_phase_exits,
                   'v26_hover_raise': not args.no_v26_hover_raise,
+                  'v27_skip_guard': not args.no_v27_skip_guard,
+                  'v27_contact_z': not args.no_v27_contact_z,
                   'horizon_v23': bool(args.horizon_v23)}}
     t0 = time.time()
     if args.snapshot:

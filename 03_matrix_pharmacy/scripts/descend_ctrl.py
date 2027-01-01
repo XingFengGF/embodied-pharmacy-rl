@@ -409,6 +409,41 @@ def hover_raise_next(prev_raise, desc_stage):
     return min(HOVER_RAISE_MAX, prev + HOVER_RAISE_STEP)
 
 
+# v27 (77号: default force 0.800, four seeds unchanged, task-skip
+# ON made 700000 success->timeout; hover-raise never triggered).
+# Root causes: grasp gate curriculum=0 gives ONE task/arm, so
+# task_skip_available is False at attempts exhaustion -- skip
+# cannot save descend_contact there. But the v26 pregrasp
+# peer-wait 'skip' added skipped_slots unconditionally (only
+# gated by PHASE_EXITS): select then finds no pick (only task
+# skipped), unskips all AND resets attempts=0 -> unbounded
+# skip/unskip churn to the horizon. Fix: skip only when another
+# task really exists, cap total skips/arm, never reset attempts
+# on unskip. Stage-2 descend_contact never triggers hover-raise
+# (stage<2 only) and lateral retries did not converge under the
+# blind clamp either: add a z dimension -- each stage-2 contact
+# raises the hard floor (below_top 8->5->3mm) so the finger
+# bottom presses less deep into the top face on retry.
+SKIP_BUDGET = 2            # max task skips per arm per episode
+CONTACT_Z_BELOW_TOP = (0.008, 0.005, 0.003)
+
+
+def skip_allowed(task_slots, done_slots, skipped_slots,
+                 current_slot, skips_used):
+    """True only when skipping can actually switch work: another
+    undone/unskipped task exists AND the per-arm skip budget is
+    not exhausted. Single-task skills (grasp gate) -> False."""
+    return int(skips_used) < SKIP_BUDGET and task_skip_available(
+        task_slots, done_slots, skipped_slots, current_slot)
+
+
+def contact_below_top(contact_retries):
+    """Hard-floor depth below box top after N stage-2 contacts."""
+    i = min(max(int(contact_retries), 0),
+            len(CONTACT_Z_BELOW_TOP) - 1)
+    return CONTACT_Z_BELOW_TOP[i]
+
+
 def task_skip_available(task_slots, done_slots, skipped_slots,
                         current_slot):
     """True when another task exists that is neither done nor

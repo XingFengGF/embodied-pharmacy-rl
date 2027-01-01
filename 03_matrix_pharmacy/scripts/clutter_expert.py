@@ -181,6 +181,8 @@ class _ArmExpert:
         self.spike_pending = 0
         self.skipped_slots = set()  # v26: attempts-exhausted tasks
         self.hover_raise = 0.0      # v26: corridor raise after scrape
+        self.skips_used = 0         # v27: task-skip budget counter
+        self.contact_retries = 0    # v27: stage-2 contact z-lift
 
     # state that is rolled back during DAgger policy steps so the state machine only advances
     # on steps where its own action was actually executed (see ClutterExpert.act(advance=False))
@@ -201,7 +203,8 @@ class _ArmExpert:
         'close_reason_counts', 'close_steps', 'close_cmd_hash',
         'spike_trace', 'spike_events', 'spike_pending',
         'desc_contact_stop_count', 'adm_lift', 'adm_events',
-        'skipped_slots', 'hover_raise',
+        'skipped_slots', 'hover_raise', 'skips_used',
+        'contact_retries',
     )
 
     def snapshot(self):
@@ -275,11 +278,14 @@ class _ArmExpert:
         cur_slot = self.slot['name'] if self.slot else None
         slots = [t['slot']['name'] for t in (self.tasks or [])]
         if _ablation('EPR_V26_TASK_SKIP', True) and \
-                _desc.task_skip_available(
+                _desc.skip_allowed(
                     slots, self.done_pads, self.skipped_slots,
-                    cur_slot):
+                    cur_slot,
+                    self.skips_used if _ablation(
+                        'EPR_V27_SKIP_GUARD', True) else 0):
             if cur_slot is not None:
                 self.skipped_slots.add(cur_slot)
+            self.skips_used += 1
             self._note('%s attempts exhausted on %s -> skip task, '
                        'work next row' % (reason, cur_slot))
             self.attempts = 0
@@ -543,6 +549,7 @@ class _ArmExpert:
         self.target_up_z = float(np.asarray(
             t.get('up', [0, 0, 1]), dtype=float)[2])
         if self.attempts == 0:
+            self.contact_retries = 0
             self.retry_lat_off = 0.0
             self.directed_tried_sign = 0.0
             self.desc_surf_prev = None
@@ -616,7 +623,10 @@ class _ArmExpert:
             # top-12 -> top-8 mm, PD depth 12 -> 8 mm
             z = _desc.hard_z_floor(
                 z, t.get('top_z'), env.obj_half_h[kind], up_z,
-                below_top=(_desc.HARD_BELOW_TOP_V23
+                below_top=(_desc.contact_below_top(
+                               self.contact_retries)
+                           if _ablation('EPR_V27_CONTACT_Z', True)
+                           else _desc.HARD_BELOW_TOP_V23
                            if _ablation('EPR_DESCEND_V23_ZFLOOR8', True)
                            else None))
         self.grasp_pos = np.array([c[0] - env.pinch_ahead * a_w[0], c[1] - env.pinch_ahead * a_w[1], z])
@@ -792,7 +802,8 @@ class _ArmExpert:
                 # them (bounded by horizon) beats no_target death
                 self._note('only skipped tasks remain -> unskip all')
                 self.skipped_slots = set()
-                self.attempts = 0
+                if not _ablation('EPR_V27_SKIP_GUARD', True):
+                    self.attempts = 0  # v26 behaviour (ablation)
             if pick is None:
                 if self.t_phase > 160:
                     # v4: classification/occlusion uncertainty -> rescan from the observe
@@ -847,14 +858,30 @@ class _ArmExpert:
                     self.wait_cnt += 1
             elif wait_act == 'skip':
                 cur_slot = self.slot['name'] if self.slot else None
-                if cur_slot is not None:
-                    self.skipped_slots.add(cur_slot)
-                self._note('pregrasp peer wait cap -> skip %s'
-                           % cur_slot)
-                self.attempts = 0
-                self.task = None
-                self.target = None
-                self._goto('select')
+                slots = [t['slot']['name']
+                         for t in (self.tasks or [])]
+                if _ablation('EPR_V27_SKIP_GUARD', True) and not \
+                        _desc.skip_allowed(
+                            slots, self.done_pads,
+                            self.skipped_slots, cur_slot,
+                            self.skips_used):
+                    # v27: single-task skill / budget exhausted --
+                    # skipping only churns skip->unskip->attempts
+                    # reset to the horizon (700000/700011). The
+                    # peer will finish; keep waiting (row lock
+                    # is never overridden into descend).
+                    if peer_busy:
+                        self.wait_cnt += 1
+                else:
+                    if cur_slot is not None:
+                        self.skipped_slots.add(cur_slot)
+                    self.skips_used += 1
+                    self._note('pregrasp peer wait cap -> skip %s'
+                               % cur_slot)
+                    self.attempts = 0
+                    self.task = None
+                    self.target = None
+                    self._goto('select')
             else:
                 self.desc_stage = 0
                 self._goto('descend')
@@ -949,6 +976,11 @@ class _ArmExpert:
                 if _ablation('EPR_V26_HOVER_RAISE', True):
                     self.hover_raise = _desc.hover_raise_next(
                         self.hover_raise, self.desc_stage)
+                if self.desc_stage >= 2:
+                    # v27: lateral retries did not converge for
+                    # stage-2 contact (77号 blind clamp, still
+                    # descend_contact); raise floor next retry
+                    self.contact_retries += 1
                 self.attempts += 1
                 self.cmd = 0.0
                 self.desc_contact_cnt = 0
