@@ -110,14 +110,22 @@ class PPOAgent:
 
     # ------------------------------------------------------------------ obs normalization
     def set_obs_norm(self, obs, cobs=None):
-        """Fit frozen mean/std on BC demo observations (actor obs, optionally critic obs)."""
+        """Fit frozen mean/std on BC demo observations (actor obs, optionally critic obs).
+
+        v34: std floor 0.05 (EPR_V34_OBS_STD_FLOOR overrides; <=0 restores
+        the old 1e-3). Dims constant in demos (grasp candidate/wrist-count
+        at curriculum 0) got std=1e-3, so chained curriculum-1 values
+        normalized to 250-1000 sigma and saturated the policy."""
+        floor = float(os.environ.get('EPR_V34_OBS_STD_FLOOR', '0.05'))
+        if floor <= 0.0:
+            floor = 1e-3
         obs = np.asarray(obs, dtype=float)
         self.obs_mean = obs.mean(axis=0)
-        self.obs_std = np.clip(obs.std(axis=0), 1e-3, 1e3)
+        self.obs_std = np.clip(obs.std(axis=0), floor, 1e3)
         if cobs is not None and len(cobs) > 0:
             cobs = np.asarray(cobs, dtype=float)
             self.cobs_mean = cobs.mean(axis=0)
-            self.cobs_std = np.clip(cobs.std(axis=0), 1e-3, 1e3)
+            self.cobs_std = np.clip(cobs.std(axis=0), floor, 1e3)
         else:
             self.cobs_mean, self.cobs_std = None, None
 
@@ -125,13 +133,17 @@ class PPOAgent:
         obs = np.asarray(obs, dtype=float)
         if self.obs_mean is None:
             return obs
-        return (obs - self.obs_mean) / self.obs_std
+        # v34: clip normalized obs to +-8 sigma. Defense in depth for
+        # checkpoints already saved with 1e-3 std (eval loads std from
+        # the ckpt, set_obs_norm is not re-run): an out-of-distribution
+        # dim can bias the policy but cannot saturate every tanh unit.
+        return np.clip((obs - self.obs_mean) / self.obs_std, -8.0, 8.0)
 
     def _norm_critic(self, cobs):
         cobs = np.asarray(cobs, dtype=float)
         if self.cobs_mean is None:
             return cobs
-        return (cobs - self.cobs_mean) / self.cobs_std
+        return np.clip((cobs - self.cobs_mean) / self.cobs_std, -8.0, 8.0)
 
     def actor_mean(self, obs):
         mean, _ = self.actor.forward(self._norm_actor(obs))

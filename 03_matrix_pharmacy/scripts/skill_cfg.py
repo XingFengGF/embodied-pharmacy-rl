@@ -1046,3 +1046,40 @@ def dagger_keep_episode(stat, rnd, keep_all=True):
     if int(rnd) > 0 and keep_all:
         return True
     return bool(stat.get('success'))
+
+
+# ---- v34 chained-integration obs distribution fix (102号) ---------------
+# Grasp trains at curriculum 0 (1 box/arm); chained eval runs curriculum 1
+# (2 boxes/arm). Two obs blocks therefore leave the training distribution:
+#   * candidate dims (right 216-225, left 244-253; clutter_env._build_obs
+#     target-feature block, last 10 dims/arm = two next-best candidates):
+#     identically 0 in training (no second box on the arm), nonzero chained.
+#   * wrist count dims (54 right, 56 left; min(1, live_tracks/4)): pinned
+#     at 0.25 in training (1 live track), 0.5 chained (2 tracks).
+# Frozen obs norm fitted on demos has std at the old 1e-3 floor on those
+# dims, so chained values normalize to 250-1000 sigma, tanh saturates and
+# the grasp policy outputs a constant saturated action -> every box times
+# out. Masking restores the exact training values before the policy sees
+# the obs; no retraining needed. Lift_carry/place are NOT masked: their
+# training pre-roll already runs in the 2-box/arm scene.
+GRASP_OBS_MASK = {
+    'zero_dims': tuple(range(216, 226)) + tuple(range(244, 254)),
+    'set_dims': {54: 0.25, 56: 0.25},
+}
+
+
+def mask_grasp_obs(obs):
+    """Copy of `obs` with GRASP_OBS_MASK applied (training-distribution
+    values on candidate/wrist-count dims). Works on the last axis, so a
+    single 254-dim obs or an (N, 254) batch both mask; dims past the obs
+    size are skipped (short synthetic obs must not crash)."""
+    o = np.asarray(obs, dtype=float).copy()
+    if o.ndim == 0:
+        return o
+    for d in GRASP_OBS_MASK['zero_dims']:
+        if d < o.shape[-1]:
+            o[..., d] = 0.0
+    for d, v in GRASP_OBS_MASK['set_dims'].items():
+        if d < o.shape[-1]:
+            o[..., d] = v
+    return o

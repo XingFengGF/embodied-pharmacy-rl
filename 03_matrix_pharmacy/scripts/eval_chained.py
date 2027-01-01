@@ -275,6 +275,16 @@ def summarize_chained(rows):
         'boxes_by_model_total': int(sum(r['boxes_by_model'] for r in rows)),
         'boxes_by_expert_total': int(sum(r['boxes_by_expert'] for r in rows)),
         'boxes_aborted_total': int(sum(r['boxes_aborted'] for r in rows)),
+        # v34: box-level accounting the 100号 return lacked -- force-
+        # failed boxes summed over episodes, and boxes the selector
+        # never resolved (active - model - expert - aborted; a stuck
+        # fallback eating the episode shows up here, not as 0 placed).
+        'boxes_force_failed_total': int(sum(
+            r.get('boxes_force_failed', 0) for r in rows)),
+        'unresolved_boxes': int(sum(
+            max(0, int(r.get('active_count', 0)) - r['boxes_by_model']
+                - r['boxes_by_expert'] - r['boxes_aborted'])
+            for r in rows)),
         'expert_fallbacks_total': int(sum(r['expert_fallbacks'] for r in rows)),
         'peak_force_mean': round(float(np.mean(
             [r['peak_force'] for r in rows])), 2),
@@ -334,6 +344,12 @@ class SimChainedEnv:
 
     def fallback_action(self, _obs):
         return self.fallback_expert.act(self.skill_env.env)
+
+    def fallback_status(self):
+        # v34: {side: (phase, fail_reason)} for the selector's
+        # both-arms-done/failed expert exit.
+        return {s: (a.phase, a.fail_reason)
+                for s, a in self.fallback_expert.arms.items()}
 
     def close(self):
         self.skill_env.close()
@@ -406,6 +422,8 @@ def main():
             else env.fallback_action,
             expert_takeover=None if args.no_expert_fallback
             else env.fallback_takeover,
+            expert_status=None if args.no_expert_fallback
+            else env.fallback_status,
             n_boxes=n_boxes, total_step_budget=args.max_steps,
             confirm_steps=args.confirm_steps,
             max_retries_per_box=args.max_retries_per_box,
@@ -455,6 +473,17 @@ def main():
                        if args.mode == 'selector' else {}),
         'expert_fallback': bool(
             args.mode == 'selector' and not args.no_expert_fallback),
+        # v34: record the integration switches actually in force, so a
+        # return can be audited without guessing env/flags (100号 lacked
+        # cap/shield/agents and the run could not be reconstructed).
+        'policy_pos_cap': float(os.environ.get(
+            'EPR_V33_POLICY_POS_CAP', '0.5')),
+        'expert_cap': float(os.environ.get('EPR_V34_EXPERT_CAP', '0.5')),
+        'grasp_obs_mask': os.environ.get(
+            'EPR_V34_GRASP_OBS_MASK', '1') != '0',
+        'shield': bool(not args.no_force_shield),
+        'clamp': bool(not args.no_hard_clamp),
+        'agents_loaded': sorted(agents) if agents else [],
         'episodes_detail': rows,
     })
     json_path = os.path.join(args.out_dir, 'chained_summary.json')

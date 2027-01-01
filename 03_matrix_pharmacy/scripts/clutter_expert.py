@@ -1732,6 +1732,17 @@ class ClutterExpert:
             arm.attempts = 0
             arm.drop_cnt = 0
             arm.retreat_wait = False
+            # v34: clear residual per-task counters from whatever this
+            # expert instance did before adoption (previous box/episode).
+            # Stale skipped_slots/skips_used made select skip live tasks,
+            # stale rescan/fast-retry/contact/place counters tripped
+            # their caps on the first adopted step.
+            arm.skipped_slots = set()
+            arm.rescan_cycles = 0
+            arm.fast_retry_cnt = 0
+            arm.contact_retries = 0
+            arm.place_retries = 0
+            arm.skips_used = 0
             held = [n for n in getattr(env, 'held_by', {}).get(side, ())
                     if n not in getattr(env, 'placed', ())]
             if not held and state.get('held_side') == side \
@@ -1742,6 +1753,7 @@ class ClutterExpert:
                 arm.target = None
                 arm.slot = None
                 arm.cmd = 0.0
+                arm.cmd_grasp = 0.0
                 arm._goto('done' if arm._all_done(env) else 'select')
                 continue
             name = held[0]
@@ -1770,6 +1782,10 @@ class ClutterExpert:
                 float(env.grip_q[side]) / max(GRIPPER_CMD_MAX, 1e-6),
                 0.0, 1.0))
             arm.cmd = max(closure, 0.15)
+            # v34: cmd_grasp is the close-achieved floor later phases
+            # hold against; adopt never set it, so a stale/zero floor
+            # let carry/lower relax the grip below the adopted closure.
+            arm.cmd_grasp = float(arm.cmd)
             arm.R_grasp = np.asarray(env.tgt_R[side], dtype=float).copy()
             arm.R_final = arm.R_grasp.copy()
             arm.lift_goal = np.asarray(env.tcp[side], dtype=float) + \

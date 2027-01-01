@@ -77,6 +77,12 @@ Design choices, each tied to a measured v3/v4 failure:
     conservative bound |psi| <= 32 deg.
   * Global step budget with per-box reserve: later boxes keep a minimum
     slice so box 1 retries cannot starve boxes 2-4.
+  * v34 chained integration: grasp obs masked back to its curriculum-0
+    training distribution (skill_cfg.GRASP_OBS_MASK); expert fallback
+    has a per-box horizon (expert_max_steps, default 2500), a
+    both-arms-done/failed exit via expert_status, the per-box budget
+    binds it too, and its arm speed is capped (EPR_V34_EXPERT_CAP,
+    default 0.5) like the policy's.
 
 Agent contract (same as train_skills): agent.act(obs, deterministic=True,
 rng=rng) -> (action, ...). Expert contract: expert_action(obs) -> action.
@@ -102,8 +108,8 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try:
     from skill_cfg import (FORCE_LIMIT_N, SKILLS, TIME_OBS_INDEX,
-                       cap_policy_action, force_ok, skill_success,
-                       time_feature)
+                       cap_policy_action, force_ok, mask_grasp_obs,
+                       skill_success, time_feature)
 except ImportError:  # standalone use before the file lands in scripts/
     SKILLS = {
         'grasp': {'max_steps': 780}, 'orient': {'max_steps': 2080},
@@ -119,6 +125,18 @@ except ImportError:  # standalone use before the file lands in scripts/
         # skill_cfg.cap_policy_action; this path must not be used for
         # chained eval or submission (arm-speed protection absent).
         return np.clip(np.asarray(action, dtype=float), -1.0, 1.0)
+
+    def mask_grasp_obs(obs):
+        # DEGRADED fallback: same dims as skill_cfg.GRASP_OBS_MASK
+        # (candidate 216-225/244-253 zero, wrist count 54/56 = 0.25).
+        o = np.asarray(obs, dtype=float).copy()
+        for d in list(range(216, 226)) + list(range(244, 254)):
+            if d < o.shape[-1]:
+                o[..., d] = 0.0
+        for d in (54, 56):
+            if d < o.shape[-1]:
+                o[..., d] = 0.25
+        return o
 
     def time_feature(step, horizon):
         return float(min(1.0, max(0.0, float(step) / max(1.0, float(horizon)))))
@@ -172,7 +190,8 @@ class SkillSelector:
     def __init__(self, agents, expert_action=None, n_boxes=4,
                  total_step_budget=9000, confirm_steps=5,
                  max_retries_per_box=2, place_retries=1,
-                 min_steps_per_box=600, seed=0, expert_takeover=None):
+                 min_steps_per_box=600, seed=0, expert_takeover=None,
+                 expert_max_steps=2500, expert_status=None):
         # v13: orient deferred (awaiting 2027-01-01 orientation ruling);
         # its agent is optional -- abnormal boxes then go straight to
         # the expert fallback instead of a missing/stale orient policy.
@@ -186,6 +205,15 @@ class SkillSelector:
         # so the expert adopts the current box/phase/gripper instead of
         # restarting in select with cmd 0 and throwing the held box away
         self.expert_takeover = expert_takeover
+        # v34: expert fallback gets a horizon + a status exit. Before,
+        # a finished/failed expert (both arms done) was re-entered every
+        # step until the 9000-step budget died -- one dead box ate the
+        # whole episode (0-box amplifier). expert_status() optionally
+        # returns {side: (phase, fail_reason)}; both arms terminal
+        # (phase 'done' or a fail_reason) aborts the box immediately.
+        # expert_max_steps<=0 disables the horizon (ablation only).
+        self.expert_max_steps = int(expert_max_steps)
+        self.expert_status = expert_status
         self.n_boxes = int(n_boxes)
         self.total_step_budget = int(total_step_budget)
         self.confirm_steps = int(confirm_steps)
@@ -447,10 +475,17 @@ class SkillSelector:
         pc = state.get('placed_count')
         self._seen_placed_count = int(pc) if pc is not None else None
         self._seen_placed_bool = bool(state.get('placed'))
-        if self._budget_left_for_box() <= 0 and self.skill != 'expert':
-            self._log('fail', 'box budget exhausted')
-            self._next_box('aborted')
-            info.update(event='box_budget_exhausted')
+        # v34: the per-box budget binds the expert too (it was exempt,
+        # so a stuck fallback consumed later boxes' reserve). A box the
+        # expert just placed still credits as expert, not aborted.
+        if self._budget_left_for_box() <= 0:
+            if self.skill == 'expert' and self._placed_increased(state):
+                self._next_box('expert')
+                info.update(event='expert_placed')
+            else:
+                self._log('fail', 'box budget exhausted')
+                self._next_box('aborted')
+                info.update(event='box_budget_exhausted')
             return self._hold_action(), info
 
         # v10 force caliber: record, never abort/release on one frame.
@@ -519,14 +554,44 @@ class SkillSelector:
                 info.update(event='skill_timeout', skill=self.skill)
             return self._hold_action(), info
 
-        self.skill_steps += 1
         if self.skill == 'expert':
-            action = np.asarray(self.expert_action(obs), dtype=float)
             # expert finishes the box when THIS box's placed count moves;
             # a previous box's placed flag/count must not end it in 1 step
             if self._placed_increased(state):
                 self._next_box('expert')
-                info['event'] = 'expert_placed'
+                info.update(event='expert_placed', skill=self.skill)
+                return self._hold_action(), info
+            # v34 exit 1: expert itself is finished/failed on both arms
+            # (adopted empty arm 'done' + working arm done/failed, etc.)
+            # -- abort this box and move on instead of idling to 9000.
+            if self.expert_status is not None:
+                status = self.expert_status() or {}
+                vals = list(status.values())
+                if vals and all(
+                        (v[0] == 'done' or v[1]) for v in vals):
+                    self._log('fail', 'expert done/failed: %r' % (status,))
+                    self._next_box('aborted')
+                    info.update(event='expert_done_abort',
+                                skill=self.skill)
+                    return self._hold_action(), info
+            # v34 exit 2: per-box expert horizon (skill_steps counts
+            # expert steps since _enter('expert')).
+            if self.expert_max_steps > 0 and \
+                    self.skill_steps >= self.expert_max_steps:
+                self._log('fail', 'expert horizon %d steps'
+                          % self.expert_max_steps)
+                self._next_box('aborted')
+                info.update(event='expert_timeout', skill=self.skill)
+                return self._hold_action(), info
+        self.skill_steps += 1
+        if self.skill == 'expert':
+            # v34: cap expert arm speed like the policy (select/lift/
+            # carry servo at full 15mm/step swept boxes into 10^4 N
+            # peaks; the reactive shield cannot stop the first step).
+            # EPR_V34_EXPERT_CAP=0 disables (ablation).
+            action = cap_policy_action(
+                np.asarray(self.expert_action(obs), dtype=float),
+                float(os.environ.get('EPR_V34_EXPERT_CAP', '0.5')))
         else:
             # v10: obs time feature must match training distribution:
             # skill-relative steps / skill horizon (training resets steps
@@ -536,6 +601,14 @@ class SkillSelector:
                 obs[TIME_OBS_INDEX] = time_feature(
                     max(0, self.skill_steps - 1),
                     SKILLS[self.skill]['max_steps'])
+            # v34: grasp trained curriculum 0 (1 box/arm), chained is
+            # curriculum 1 (2 boxes/arm): candidate/wrist-count dims
+            # leave the training distribution and saturate the policy
+            # via tiny obs-norm std (see skill_cfg.GRASP_OBS_MASK).
+            # Restore training values; EPR_V34_GRASP_OBS_MASK=0 = off.
+            if self.skill == 'grasp' and os.environ.get(
+                    'EPR_V34_GRASP_OBS_MASK', '1') != '0':
+                obs = mask_grasp_obs(obs)
             action = cap_policy_action(
                 np.asarray(self.agents[self.skill].act(
                     obs, deterministic=True, rng=self.rng)[0],
