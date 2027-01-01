@@ -87,8 +87,9 @@ check('collect records per-step phases', 'ep_phases.append(phases_before)' in ts
 check('stat reports transition share',
       "'transition_frac'" in tsrc and "'transition_steps'" in tsrc)
 check('BC fit receives sample weights', 'sample_weight=' in tsrc)
+# v33: round0 success-only, DAgger keep-all (dagger_keep_episode)
 check('success-only episode filter unchanged',
-      "if r['stat']['success']:" in tsrc)
+      'dagger_keep_episode' in tsrc)
 fsrc = read('train_clutter_rl.py')
 check('fit_policy sample_weight optional (None = old path)',
       'sample_weight=None' in fsrc and 'if sw is not None' in fsrc)

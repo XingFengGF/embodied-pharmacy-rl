@@ -149,9 +149,16 @@ class PPOAgent:
         obs = np.asarray(obs, dtype=float).reshape(1, -1)
         mean, _ = self.actor.forward(self._norm_actor(obs))
         mean = mean[0]
-        co = obs if critic_obs is None else np.asarray(critic_obs, dtype=float).reshape(1, -1)
+        # v33: critic_obs optional at eval (skill_selector does not pass
+        # it); actor obs (254) fed to critic (288) crashed chained smoke.
+        # Missing/mismatched critic obs -> value 0.0 (eval ignores it);
+        # training paths pass matching critic_obs and are unaffected.
+        co = None if critic_obs is None else np.asarray(
+            critic_obs, dtype=float).reshape(1, -1)
+        val = float(self.value(co)[0]) if (
+            co is not None and co.shape[1] == self.critic_obs_dim) else 0.0
         if deterministic:
-            return np.clip(mean, -1.0, 1.0), 0.0, float(self.value(co)[0])
+            return np.clip(mean, -1.0, 1.0), 0.0, val
         std = np.exp(self.log_std)
         rng = rng or np.random.default_rng()
         z = rng.normal(0.0, 1.0, self.act_dim)
@@ -161,7 +168,7 @@ class PPOAgent:
         a = np.clip(a, -1.0, 1.0)
         ze = (a - mean) / std
         logp = float(np.sum(-0.5 * ze * ze - self.log_std - 0.5 * LOG2PI))
-        return a, logp, float(self.value(co)[0])
+        return a, logp, val
 
     def gae(self, rewards, values, dones, last_value=0.0):
         n = len(rewards)

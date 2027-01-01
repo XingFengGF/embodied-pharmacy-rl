@@ -995,3 +995,54 @@ TIME_OBS_INDEX = 85
 def time_feature(step, horizon):
     """Skill-relative time feature, identical in training and chaining."""
     return float(min(1.0, max(0.0, float(step) / max(1.0, float(horizon)))))
+
+
+# ---- v33 grasp policy collapse (92号回传) -------------------------------
+# Round0 BC eval force 0.000 / peak mean 1556N; DAgger rounds collect
+# force 0.979 -> 0.02-0.10, kept demos 47 -> 1-5 eps/round. Causes:
+# (a) success-only filter discards exactly the corrective DAgger data
+# (policy-visited states with expert labels) when the policy is weak;
+# (b) policy_prob 0.4/0.6/0.8 per-step mixing against a STATEFUL expert
+# FSM whose phase/cmd do not advance on policy steps (advance=False),
+# so labels go stale and collect collapses; (c) no MAGNITUDE cap on
+# policy arm speed (env POS_RATE_STEP=0.6 limits per-dim action
+# CHANGE rate only, sustained saturation still reaches full speed):
+# saturated pos action = 15mm/step into rigid contact, the
+# reactive shield only fires AFTER force appears, single-step peaks
+# reach 10^4 N. Expert approach actions also reach norm 1, but the
+# expert servo decays gain near target; the policy does not.
+def policy_prob_schedule(rnd, prob_max=0.5):
+    """DAgger mixing prob by round: 0, then 0.2/0.35/0.5 capped.
+    v32 schedule was min(0.8, 0.2+0.2*rnd) = 0.4/0.6/0.8."""
+    if int(rnd) <= 0:
+        return 0.0
+    return float(min(float(prob_max), 0.2 + 0.15 * (int(rnd) - 1)))
+
+
+def cap_policy_action(action, pos_cap=0.5):
+    """Cap per-arm position-action norm (dims 0:3, 7:10) at pos_cap.
+    Rotation/gripper untouched (gripper closing already rate-limited
+    in env). pos_cap<=0 or >=1 = identity (ablation)."""
+    a = np.clip(np.asarray(action, dtype=float).reshape(-1).copy(),
+                -1.0, 1.0)
+    cap = float(pos_cap)
+    if cap <= 0.0 or cap >= 1.0:
+        return a
+    for idx in (0, 7):
+        if idx + 3 <= a.size:
+            n = float(np.linalg.norm(a[idx:idx + 3]))
+            if n > cap:
+                a[idx:idx + 3] *= cap / n
+    return a
+
+
+def dagger_keep_episode(stat, rnd, keep_all=True):
+    """BC data admission. Round0: success-only (clean expert demos,
+    peak<=18 filter). DAgger rounds: keep ALL usable episodes when
+    keep_all (corrective labels at policy-visited states; success-
+    only starved round1-3 to 1-5 eps). keep_all=False = v32 behavior."""
+    if not stat.get('preroll_ok', True):
+        return False
+    if int(rnd) > 0 and keep_all:
+        return True
+    return bool(stat.get('success'))

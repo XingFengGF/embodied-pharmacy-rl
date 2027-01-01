@@ -101,8 +101,9 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try:
-    from skill_cfg import (FORCE_LIMIT_N, SKILLS, TIME_OBS_INDEX, force_ok,
-                       skill_success, time_feature)
+    from skill_cfg import (FORCE_LIMIT_N, SKILLS, TIME_OBS_INDEX,
+                       cap_policy_action, force_ok, skill_success,
+                       time_feature)
 except ImportError:  # standalone use before the file lands in scripts/
     SKILLS = {
         'grasp': {'max_steps': 780}, 'orient': {'max_steps': 2080},
@@ -111,6 +112,13 @@ except ImportError:  # standalone use before the file lands in scripts/
 
     FORCE_LIMIT_N = 18.0
     TIME_OBS_INDEX = 85
+
+    def cap_policy_action(action, pos_cap=0.5):
+        # DEGRADED fallback (skill_cfg import failed): identity clip
+        # only -- NO 0.5 per-arm norm cap here. The real cap lives in
+        # skill_cfg.cap_policy_action; this path must not be used for
+        # chained eval or submission (arm-speed protection absent).
+        return np.clip(np.asarray(action, dtype=float), -1.0, 1.0)
 
     def time_feature(step, horizon):
         return float(min(1.0, max(0.0, float(step) / max(1.0, float(horizon)))))
@@ -528,9 +536,11 @@ class SkillSelector:
                 obs[TIME_OBS_INDEX] = time_feature(
                     max(0, self.skill_steps - 1),
                     SKILLS[self.skill]['max_steps'])
-            action = np.asarray(
-                self.agents[self.skill].act(obs, deterministic=True,
-                                            rng=self.rng)[0], dtype=float)
+            action = cap_policy_action(
+                np.asarray(self.agents[self.skill].act(
+                    obs, deterministic=True, rng=self.rng)[0],
+                    dtype=float),
+                float(os.environ.get('EPR_V33_POLICY_POS_CAP', '0.5')))
         action = np.clip(action, -1.0, 1.0)
         self._last_action = action.copy()
         info['skill'] = self.skill

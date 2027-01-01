@@ -40,7 +40,9 @@ from skill_cfg import (ACTIVE_SKILL_ORDER, DECISION_SEED_BASE,  # noqa: E402
                        default_workers, dual_rates, expert_gate_ok,
                        expert_terminal_fail, force_peak_stats,
                        gate_by_scene, merge_peak, metrics_row,
-                       resolve_policy_prob, scene_breakdown_str,
+                       cap_policy_action, dagger_keep_episode,
+                       policy_prob_schedule, resolve_policy_prob,
+                       scene_breakdown_str,
                        seed_block_name, summarize_reset_trace)
 try:  # simulator imports are lazy so dispatch/metrics logic stays
     from clutter_env import ACT_DIM, CRITIC_OBS_DIM, OBS_DIM  # noqa: E402
@@ -302,17 +304,25 @@ def _skill_episode(skill_env, expert, agent, seed, policy_prob, rng, determinist
         # override an explicit zero policy probability
         use_policy = agent is not None and policy_prob > 0.0 and (
             deterministic or rng.random() < policy_prob)
+        # v33: one cap value for policy execution AND the BC label.
+        # Expert labels reach pos norm 1 while policy execution is
+        # capped at 0.5; teaching the uncapped magnitude makes BC
+        # saturate and rely on the execution cap to rescale, a
+        # train/execute mismatch. Cap the label identically.
+        pos_cap = float(os.environ.get('EPR_V33_POLICY_POS_CAP', '0.5'))
         if use_policy:
             a_pol, _, _ = agent.act(obs, deterministic=deterministic, rng=rng,
                                     critic_obs=skill_env.critic_obs)
-            a_exec = np.clip(a_pol, -1.0, 1.0)
+            # cap policy arm speed (saturated 15mm/step into rigid
+            # contact = 10^4N single-step peaks; shield is reactive)
+            a_exec = cap_policy_action(a_pol, pos_cap)
             a_exp = expert.act(skill_env.env, advance=False)
         else:
             a_exp = expert.act(skill_env.env)
             a_exec = np.clip(a_exp, -1.0, 1.0)
         ep_obs.append(obs.copy())
         ep_cobs.append(np.asarray(skill_env.critic_obs).copy())
-        ep_act.append(np.clip(a_exp, -1.0, 1.0))
+        ep_act.append(cap_policy_action(a_exp, pos_cap))
         phases_before = dict(expert.phases)
         ep_phases.append(phases_before)
         obs, r, done, info = skill_env.step(a_exec)
@@ -571,6 +581,17 @@ def main():
     ap.add_argument('--no-expert-gate', action='store_true',
                     help='explicitly bypass the expert-demo gate (not recommended)')
     ap.add_argument('--out-dir', type=str, default='')
+    # v33 grasp recipe knobs (92号: BC weak + DAgger collapse)
+    ap.add_argument('--policy-prob-max', type=float, default=0.5,
+                    help='DAgger mixing cap (v32 schedule reached 0.8)')
+    ap.add_argument('--dagger-keep-all', action=argparse.BooleanOptionalAction,
+                    default=True,
+                    help='keep all DAgger episodes as corrective data '
+                         '(--no-dagger-keep-all = v32 success-only)')
+    ap.add_argument('--policy-pos-cap', type=float, default=0.5,
+                    help='per-arm policy pos-action norm cap (0/1=off)')
+    ap.add_argument('--round0-mult', type=int, default=1,
+                    help='round-0 expert demo episodes multiplier')
     args = ap.parse_args()
     if OBS_DIM is None or fit_policy is None:
         raise RuntimeError('clutter_env/train_clutter_rl unavailable '
@@ -595,6 +616,7 @@ def main():
         for s_ in skills:
             f.write(training_record_template(s_) + '\n')
 
+    os.environ['EPR_V33_POLICY_POS_CAP'] = str(args.policy_pos_cap)
     env_kwargs = dict(seed=args.seed, use_perception=bool(args.perception),
                       force_shield=not args.no_force_shield,
                       hard_clamp=not args.no_hard_clamp)
@@ -614,7 +636,7 @@ def main():
     try:
         for rnd in range(args.rounds):
             t0 = time.time()
-            policy_prob = 0.0 if rnd == 0 else min(0.8, 0.2 + 0.2 * rnd)
+            policy_prob = policy_prob_schedule(rnd, args.policy_prob_max)
             # dispatch every line at once so lines truly run in parallel
             jobs = {}
             for s in skills:
@@ -622,7 +644,9 @@ def main():
                     continue  # full is evaluation-only; blocked = gate failed
                 for w in pools[s]:
                     w['conn'].send(('weights', agents[s].get_weights()))
-                seeds = [args.seed + rnd * 10000 + i for i in range(args.episodes_per_round)]
+                n_ep = args.episodes_per_round * (
+                    args.round0_mult if rnd == 0 else 1)
+                seeds = [args.seed + rnd * 10000 + i for i in range(n_ep)]
                 jobs[s] = (pools[s], seeds)
             collected = dispatch_many(jobs, policy_prob) if jobs else {}
             line_stats = {}
@@ -631,7 +655,10 @@ def main():
                 stats = [r['stat'] for r in results]
                 usable = [r for r in results if r['stat']['preroll_ok']]
                 for r in usable:
-                    if r['stat']['success']:  # success-only BC data (v4 lesson)
+                    # v33: round0 success-only; DAgger rounds keep-all
+                    # corrective data (success-only starved grasp)
+                    if dagger_keep_episode(r['stat'], rnd,
+                                           args.dagger_keep_all):
                         data[s]['obs'] += list(r['obs'])
                         data[s]['cobs'] += list(r['cobs'])
                         data[s]['act'] += list(r['act'])
@@ -666,7 +693,12 @@ def main():
                            args.expert_gate), flush=True)
                 if s not in blocked and len(data[s]['obs']) >= 64:
                     obs = np.asarray(data[s]['obs'], dtype=float)
-                    agents[s].set_obs_norm(obs, np.asarray(data[s]['cobs'], dtype=float))
+                    # v33: freeze obs norm after round0; refitting on
+                    # growing DAgger data shifts the input distribution
+                    # under the already-fitted actor every round
+                    if rnd == 0:
+                        agents[s].set_obs_norm(
+                            obs, np.asarray(data[s]['cobs'], dtype=float))
                     fit_policy(agents[s], obs, np.asarray(data[s]['cobs'], dtype=float),
                                np.asarray(data[s]['act'], dtype=float),
                                np.asarray(data[s]['ret'], dtype=float),
@@ -674,7 +706,8 @@ def main():
                                sample_weight=np.asarray(data[s]['wgt'],
                                                         dtype=float))
                     agents[s].save(os.path.join(out_dir, 'ckpt_skill_%s.npz' % s))
-                kept = [r for r in usable if r['stat']['success']]
+                kept = [r for r in usable if dagger_keep_episode(
+                    r['stat'], rnd, args.dagger_keep_all)]
                 demo_counts = {
                     'demo_kept_episodes': len(kept),
                     'demo_kept_steps': int(sum(len(r['obs']) for r in kept)),
