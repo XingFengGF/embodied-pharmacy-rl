@@ -163,6 +163,8 @@ def summarize(stats):
             [st.get('adm_events', 0) for st in stats]),
         'spike_event_count': sum(len(st.get('spike_events') or [])
                                  for st in stats),
+        'rel_yaw_max_deg': _count_dist(
+            [st.get('rel_yaw_max_deg', 0.0) for st in stats]),
         'spike_events': [dict(ev, seed=st.get('seed'))
                          for st in stats
                          for ev in (st.get('spike_events') or [])],
@@ -415,6 +417,16 @@ def main():
     ap.add_argument('--no-v27-contact-z', action='store_true',
                     help='ablation: fixed top-8mm floor on stage-2 '
                          'contact retry (v27: 8->5->3mm)')
+    # v28 extended-generalization pieces (80号)
+    ap.add_argument('--no-v28-predict', action='store_true',
+                    help='ablation: v19 predict cap 0.003 whole '
+                         'free segment (v28: two-segment)')
+    ap.add_argument('--no-v28-corner', action='store_true',
+                    help='ablation: full corner backoff every hit '
+                         '(v28: budget then creep)')
+    ap.add_argument('--no-v28-missed', action='store_true',
+                    help='ablation: close-missed bound 160 '
+                         '(v28: 240 large rel_yaw corner)')
     ap.add_argument('--horizon-v23', action='store_true',
                     help='ablation: grasp horizon 680 (v24: 780, '
                          'descend-timeout mirror correction)')
@@ -472,6 +484,9 @@ def main():
         '0' if args.no_v27_skip_guard else '1'
     os.environ['EPR_V27_CONTACT_Z'] = \
         '0' if args.no_v27_contact_z else '1'
+    os.environ['EPR_V28_PREDICT'] = '0' if args.no_v28_predict else '1'
+    os.environ['EPR_V28_CORNER'] = '0' if args.no_v28_corner else '1'
+    os.environ['EPR_V28_MISSED'] = '0' if args.no_v28_missed else '1'
     os.environ['EPR_HORIZON_V23'] = '1' if args.horizon_v23 else '0'
     skills = [s.strip() for s in args.skills.split(',') if s.strip() in SCENES]
     report = {'episodes_per_cell': args.episodes, 'gates': {},
@@ -503,6 +518,9 @@ def main():
                   'v26_hover_raise': not args.no_v26_hover_raise,
                   'v27_skip_guard': not args.no_v27_skip_guard,
                   'v27_contact_z': not args.no_v27_contact_z,
+                  'v28_predict': not args.no_v28_predict,
+                  'v28_corner': not args.no_v28_corner,
+                  'v28_missed': not args.no_v28_missed,
                   'horizon_v23': bool(args.horizon_v23)}}
     t0 = time.time()
     if args.snapshot:

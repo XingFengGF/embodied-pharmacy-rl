@@ -183,6 +183,8 @@ class _ArmExpert:
         self.hover_raise = 0.0      # v26: corridor raise after scrape
         self.skips_used = 0         # v27: task-skip budget counter
         self.contact_retries = 0    # v27: stage-2 contact z-lift
+        self.close_corner_cnt = 0   # v28: corner hits this close
+        self.rel_yaw_max_deg = 0.0  # v28: episode max |rel_yaw|
 
     # state that is rolled back during DAgger policy steps so the state machine only advances
     # on steps where its own action was actually executed (see ClutterExpert.act(advance=False))
@@ -204,7 +206,7 @@ class _ArmExpert:
         'spike_trace', 'spike_events', 'spike_pending',
         'desc_contact_stop_count', 'adm_lift', 'adm_events',
         'skipped_slots', 'hover_raise', 'skips_used',
-        'contact_retries',
+        'contact_retries', 'close_corner_cnt', 'rel_yaw_max_deg',
     )
 
     def snapshot(self):
@@ -560,6 +562,10 @@ class _ArmExpert:
         self.retry_lat_off = 0.0
         self.close_pause_cnt = 0
         self.close_pause_total = 0
+        self.close_corner_cnt = 0   # v28 corner budget per close
+        self.rel_yaw_max_deg = max(
+            self.rel_yaw_max_deg,
+            abs(math.degrees(self.rel_yaw)))
         self.close_prev_fmax = None     # v17: df/dt restarts per close
         self._refresh_grasp(env)
 
@@ -1189,6 +1195,9 @@ class _ArmExpert:
                 v19_thresh=_ablation('EPR_CLOSE_V19_THRESH', True),
                 v19_predict=_ablation('EPR_CLOSE_V19_PREDICT', True),
                 v19_rate=_ablation('EPR_CLOSE_V19_RATE', True),
+                cmd=self.cmd, corner_cnt=self.close_corner_cnt,
+                v28_predict=_ablation('EPR_V28_PREDICT', True),
+                v28_corner=_ablation('EPR_V28_CORNER', True),
                 ) if close_v17 else None
             self._trace_spike(
                 'close', env.forces[s][0], env.forces[s][1],
@@ -1232,6 +1241,7 @@ class _ArmExpert:
                     # yaw~0 keeps the v16 ramp exactly (gate A path).
                     if dec['reason'] == 'corner':
                         self.close_corner_freezes += 1
+                        self.close_corner_cnt += 1
                     elif dec['reason'] == 'df_freeze':
                         self.close_df_freezes += 1
                     self.cmd = min(1.0, max(
@@ -1286,7 +1296,9 @@ class _ArmExpert:
             # loaded-but-unresolved corner gets until 160 steps.
             if not reached and fmin < 0.8 and (
                     (self.t_phase > 55 and fmax < 2.0)
-                    or self.t_phase > 160):
+                    or self.t_phase > _close.close_missed_limit(
+                        self.rel_yaw, self.close_corner_cnt,
+                        v28=_ablation('EPR_V28_MISSED', True))):
                 self.attempts += 1
                 self.cmd = 0.0
                 self.task = None

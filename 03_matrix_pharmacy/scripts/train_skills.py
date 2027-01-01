@@ -164,7 +164,10 @@ def _contact_stats(expert, base=None):
             'close_cmd_hash': cmd_hashes,
             'desc_contact_stop_count': int(cstop),
             'adm_events': int(adm),
-            'spike_events': spike_events}
+            'spike_events': spike_events,
+            'rel_yaw_max_deg': round(max(
+                [getattr(arm, 'rel_yaw_max_deg', 0.0)
+                 for arm in expert.arms.values()] or [0.0]), 1)}
 
 
 def _skill_episode(skill_env, expert, agent, seed, policy_prob, rng, deterministic=False):

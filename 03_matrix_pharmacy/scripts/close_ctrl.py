@@ -86,6 +86,45 @@ CORNER_BACKOFF_V19 = 0.02
 PREDICT_YAW_RAD = math.radians(8.0)   # corner-first contact likely
 PREDICT_RAMP_CAP = 0.003              # free-segment cap when predicted
 RATE_CAP_YAW = 0.0035                 # cmd/step cap, |rel_yaw|>=8 deg
+# v28 (80号 extended退化19-20pp, timeout12/50, close_steps
+# 105.1 vs current75.7, 尖峰0): extended yaw+-0.45rad, hand
+# clamp +-8deg -> rel_yaw up to 17.8deg, P(rel>=8deg)=38%
+# (current yaw+-0.30: 7%). At rel>=8deg the v19 predict cap
+# 0.003 governs the WHOLE free close segment: cmd 0->~0.29
+# (contact, projected width 25cos+100sin mm) takes ~97 steps
+# before any contact, vs ~30 at base ramp. The cap bought
+# spike insurance that extended never claimed (尖峰0/50,
+# p95 9.77N) and paid in horizon: retries no longer fit
+# 780 -> timeout. v28: two-segment predict (fast while cmd
+# far from any plausible contact, capped near it), rate cap
+# raised to match in the pre-contact segment only (contact
+# keeps 0.0035), corner-backoff budget gated to rel>=8deg
+# (repeated 0.02 backoff resets
+# the box pivot it is waiting for; after budget, creep with
+# small backoff, f_abort unchanged), close-missed bound
+# extended for loaded-corner closes (160 abort -> full
+# retry cycle ~300 steps vs letting the creep finish).
+PREDICT_CMD_FAST_END = 0.12   # analytic assumption, NOT a
+# geometric fact: cmd below this is ASSUMED pre-contact from
+# the projected-width estimate; unmeasured in sim, so the
+# fast segment is a hypothesis the 82号 ablation must check
+# (spike rise in far segment = assumption wrong, lower it)
+PREDICT_RAMP_CAP_V28 = 0.0045  # near-contact cap (v19: 0.003)
+RATE_CAP_YAW_V28 = 0.005
+CORNER_BUDGET = 6             # full-backoff corner hits/close
+CORNER_BACKOFF_LATE = 0.005   # backoff after budget spent
+CLOSE_MISSED_LIMIT = 160
+CLOSE_MISSED_LIMIT_V28 = 240  # |rel_yaw|>=8deg + corner seen
+
+
+def close_missed_limit(rel_yaw, corner_cnt, v28=False):
+    """t_phase bound for the loaded-corner close-missed abort.
+    Large rel_yaw closes legitimately creep past 160 (corner
+    pivot); aborting there buys a ~300-step retry cycle."""
+    if v28 and abs(float(rel_yaw)) >= PREDICT_YAW_RAD \
+            and int(corner_cnt) > 0:
+        return CLOSE_MISSED_LIMIT_V28
+    return CLOSE_MISSED_LIMIT
 
 
 def base_ramp(rel_yaw, side_lying=False):
@@ -97,7 +136,9 @@ def base_ramp(rel_yaw, side_lying=False):
 
 def close_ramp(f0, f1, rel_yaw, side_lying=False, prev_fmax=None,
                f_hi=8.0, f_safe=10.0, v19_thresh=False,
-               v19_predict=False, v19_rate=False):
+               v19_predict=False, v19_rate=False,
+               cmd=0.0, corner_cnt=0,
+               v28_predict=False, v28_corner=False):
     """One close-step decision from the two finger forces.
 
     Returns dict(ramp, backoff, freeze, reason, contact, corner,
@@ -125,11 +166,17 @@ def close_ramp(f0, f1, rel_yaw, side_lying=False, prev_fmax=None,
     if corner:
         # early intervention, before f_hi/f_safe/f_abort: freeze +
         # backoff tiered by severity (v12 tiers kept above f_hi)
-        out.update(freeze=True, reason='corner',
-                   backoff=(SAFE_BACKOFF if fmax > f_safe
-                            else CORNER_BACKOFF_HI if fmax > f_hi
-                            else (CORNER_BACKOFF_V19 if v19_thresh
-                                  else CORNER_BACKOFF)))
+        backoff = (SAFE_BACKOFF if fmax > f_safe
+                   else CORNER_BACKOFF_HI if fmax > f_hi
+                   else (CORNER_BACKOFF_V19 if v19_thresh
+                         else CORNER_BACKOFF))
+        if v28_corner and yaw >= PREDICT_YAW_RAD \
+                and int(corner_cnt) >= CORNER_BUDGET \
+                and fmax <= f_hi:
+            # v28: budget spent -- repeated full backoff resets
+            # the pivot; creep instead (f_abort still guards)
+            backoff = min(backoff, CORNER_BACKOFF_LATE)
+        out.update(freeze=True, reason='corner', backoff=backoff)
         return out
     if fmax > f_safe:
         # balanced but past the safe window: v12 backoff, and no
@@ -150,15 +197,28 @@ def close_ramp(f0, f1, rel_yaw, side_lying=False, prev_fmax=None,
         ramp = max(ramp * scale,
                    RAMP_FLOOR_V19 if v19_thresh else RAMP_FLOOR)
         out['reason'] = 'contact'
-    elif v19_predict and yaw >= PREDICT_YAW_RAD and ramp > PREDICT_RAMP_CAP:
+    elif v19_predict and yaw >= PREDICT_YAW_RAD:
         # pre-contact: corner-first hit predictable from rel_yaw alone;
         # arrive slowly so the one-sample force jump starts from a
         # lower cmd velocity (the only lever that acts before the
-        # sample that records the peak)
-        ramp = PREDICT_RAMP_CAP
-        out['reason'] = 'predict'
-    if v19_rate and yaw >= PREDICT_YAW_RAD and ramp > RATE_CAP_YAW:
-        ramp = RATE_CAP_YAW
+        # sample that records the peak). v28: cap only near
+        # plausible contact cmd; far segment keeps base ramp
+        # (contact there is geometrically implausible, the cap
+        # only burned horizon -- 80号 extended timeout).
+        cap = PREDICT_RAMP_CAP
+        if v28_predict:
+            cap = (None if float(cmd) < PREDICT_CMD_FAST_END
+                   else PREDICT_RAMP_CAP_V28)
+        if cap is not None and ramp > cap:
+            ramp = cap
+            out['reason'] = 'predict'
+    # v28 rate-cap raise is pre-contact/predict only: once in
+    # contact the v19 cap 0.0035 stays (contact ramp feeding
+    # a corner spike is exactly what it guards)
+    rate_cap = (RATE_CAP_YAW_V28
+                if v28_predict and not contact else RATE_CAP_YAW)
+    if v19_rate and yaw >= PREDICT_YAW_RAD and ramp > rate_cap:
+        ramp = rate_cap
         out['capped'] = True
     out['ramp'] = ramp
     return out
