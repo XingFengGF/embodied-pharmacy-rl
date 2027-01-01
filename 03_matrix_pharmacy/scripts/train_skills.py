@@ -38,7 +38,7 @@ from skill_cfg import (ACTIVE_SKILL_ORDER, DECISION_SEED_BASE,  # noqa: E402
                        SELECTION_SEED_BASE, SKILLS, SKILL_ORDER,
                        allocate_workers, checkpoint_key, collect_stats,
                        default_workers, dual_rates, expert_gate_ok,
-                       expert_terminal_fail,
+                       expert_terminal_fail, force_peak_stats,
                        gate_by_scene, merge_peak, metrics_row,
                        resolve_policy_prob, scene_breakdown_str,
                        seed_block_name, summarize_reset_trace)
@@ -102,6 +102,52 @@ def training_record_template(skill=''):
         '| ckpt 文件 | TODO | - |\n\n'
         '注：对照列仅作量级参考；初赛口径以 placed/力口径双报为准，'
         '判定种子块 970000 不参与选模。\n' % (skill or '<skill>'))
+
+
+def training_record_measured(skill, rows, bc_epochs=80):
+    """v31: fill the v14 record table from measured metrics rows.
+
+    rows: list of dicts keyed by METRICS_FIELDS for this skill.
+    Demo counts are the kept (force-caliber success) episodes/steps
+    actually fed to BC; eval rates are the best round by force
+    caliber. No TODO survives a completed run."""
+    rows = [r for r in rows if r.get('eval_mode') == 'policy'] or list(rows)
+    kept = sum(int(r.get('demo_kept_episodes') or 0) for r in rows)
+    kept_steps = sum(int(r.get('demo_kept_steps') or 0) for r in rows)
+    filtered = sum(int(r.get('demo_filtered_episodes') or 0) for r in rows)
+    force_filtered = sum(int(r.get('demo_force_filtered_episodes') or 0)
+                         for r in rows)
+    trans = [float(r['transition_frac_mean']) for r in rows
+             if r.get('transition_frac_mean') not in ('', None)]
+    best = max(rows, key=lambda r: (float(r.get('eval_force_success') or 0),
+                                    float(r.get('eval_placed_success') or 0)),
+               default={})
+    return (
+        '# 训练记录 %s\n\n'
+        '| 项 | 本轮实测 | ABot-Sim 对照（外部摘要，未核原文） |\n'
+        '|---|---|---|\n'
+        '| 演示条数（成功局/采集局） | %d kept / %d usable'
+        '（过滤 %d，其中 placed 但 >18N %d） | 约 1000 条纯仿真轨迹 |\n'
+        '| 演示步数 / 过渡段占比 | %d 步 / %.3f | 长任务过渡段保留 |\n'
+        '| BC epochs / DAgger 轮次 | %d / %d 轮 | 微调（细节未核） |\n'
+        '| placed 成功率（局数/种子块） | %.4f（best round %s，'
+        'selection 950000） | 真机 91.67%%（拣选） |\n'
+        '| 力口径成功率（>18N 失败） | %.4f | 无对应口径 |\n'
+        '| crush 率 / 峰值力 p95 | %.4f / %.2f N（force 口径，'
+        'pre-roll p95 %.2f N 单列） | 无对应口径 |\n'
+        '| ckpt 文件 | ckpt_skill_%s_best.npz / ckpt_skill_%s.npz | - |\n\n'
+        '注：对照列仅作量级参考；初赛口径以 placed/力口径双报为准，'
+        '判定种子块 970000 不参与选模。\n'
+        % (skill, kept, kept + filtered, filtered, force_filtered,
+           kept_steps, float(np.mean(trans)) if trans else 0.0,
+           int(bc_epochs), len(rows),
+           float(best.get('eval_placed_success') or 0),
+           best.get('round', '-'),
+           float(best.get('eval_force_success') or 0),
+           float(best.get('crush_rate') or 0),
+           float(best.get('eval_peak_force_p95') or 0),
+           float(best.get('eval_preroll_peak_force_p95') or 0),
+           skill, skill))
 
 
 # ---------------------------------------------------------------------- worker
@@ -563,6 +609,7 @@ def main():
     mw = csv.writer(mf)
     mw.writerow(METRICS_FIELDS)  # v7: rows built via metrics_row(), never short
     blocked = set()
+    record_rows = {s: [] for s in skills}
     best_ckpt = {}  # v9: skill -> (checkpoint_key, round); ckpt_skill_<s>_best.npz
     try:
         for rnd in range(args.rounds):
@@ -627,7 +674,25 @@ def main():
                                sample_weight=np.asarray(data[s]['wgt'],
                                                         dtype=float))
                     agents[s].save(os.path.join(out_dir, 'ckpt_skill_%s.npz' % s))
-                line_stats[s] = (stats, collect_sr, collect_dual, gate_report)
+                kept = [r for r in usable if r['stat']['success']]
+                demo_counts = {
+                    'demo_kept_episodes': len(kept),
+                    'demo_kept_steps': int(sum(len(r['obs']) for r in kept)),
+                    'demo_filtered_episodes': len(usable) - len(kept),
+                    # placed but over the 18N line: the peak<=18 demo
+                    # filter proper (success == force caliber)
+                    'demo_force_filtered_episodes': int(sum(
+                        1 for r in usable
+                        if r['stat'].get('placed_success')
+                        and not r['stat']['success'])),
+                    'transition_frac_mean': round(float(np.mean(
+                        [r['stat'].get('transition_frac', 0.0)
+                         for r in kept])) if kept else 0.0, 3)}
+                cpeak = force_peak_stats(stats)['force_peak']
+                demo_counts['collect_peak_force_mean'] = cpeak['mean']
+                demo_counts['collect_peak_force_p95'] = cpeak['p95']
+                line_stats[s] = (stats, collect_sr, collect_dual,
+                                 gate_report, demo_counts)
                 if s in blocked:
                     continue
                 # fixed-seed deterministic eval: send weights now, evaluate all lines together
@@ -651,12 +716,15 @@ def main():
                 fstats = [r['stat'] for r in evals['full']]
                 fdual = dual_rates(fstats)
                 fsr = fdual['force_success_rate']
-                fforces = np.array([st['peak_force'] for st in fstats], dtype=float)
+                fpeak = force_peak_stats(fstats)
+                fforces = np.array([st.get('force_peak_force', 0.0)
+                                    for st in fstats], dtype=float)
                 mw.writerow(metrics_row(
                     skill='full', round=rnd, episodes=len(fstats),
                     collect_success=round(fsr, 3), eval_success=round(fsr, 3),
-                    eval_peak_force_mean=round(float(fforces.mean()), 2),
-                    eval_peak_force_p95=round(float(np.percentile(fforces, 95)), 2),
+                    eval_peak_force_mean=fpeak['force_peak']['mean'],
+                    eval_peak_force_p95=fpeak['force_peak']['p95'],
+                    eval_preroll_peak_force_p95=fpeak['preroll_peak']['p95'],
                     crush_rate=round(float(np.mean(
                         [st['fail'] == 'crush' for st in fstats])), 3),
                     policy_prob=0.0, time_s=round(time.time() - t0, 1),
@@ -677,8 +745,8 @@ def main():
                       'eval_chained.py --mode selector' %
                       (rnd, fdual['placed_success_rate'], fsr,
                        np.percentile(fforces, 95)), flush=True)
-            for s, (stats, collect_sr, collect_dual, gate_report) in \
-                    line_stats.items():
+            for s, (stats, collect_sr, collect_dual, gate_report,
+                    demo_counts) in line_stats.items():
                 common = dict(
                     skill=s, round=rnd, episodes=len(stats),
                     collect_success=round(collect_sr, 3),
@@ -695,7 +763,8 @@ def main():
                                for st in stats) else ''),
                     scene_breakdown=scene_breakdown_str(gate_report),
                     placed_count_mean=round(float(np.mean(
-                        [st['placed_count'] for st in stats])), 3))
+                        [st['placed_count'] for st in stats])), 3),
+                    **demo_counts)
                 if s in blocked:
                     mw.writerow(metrics_row(
                         **common, eval_success=0.0, eval_placed_success=0.0,
@@ -710,18 +779,29 @@ def main():
                 eval_dual = dual_rates(
                     [st for st in ev_stats if st['preroll_ok']])
                 eval_sr = eval_dual['force_success_rate']
-                forces = np.array([st['peak_force'] for st in ev_stats], dtype=float)
+                epeak = force_peak_stats(ev_stats)
+                forces = np.array([st.get('force_peak_force', 0.0)
+                                   for st in ev_stats
+                                   if st.get('preroll_ok', True)],
+                                  dtype=float)
                 crush = float(np.mean([st['fail'] == 'crush' for st in ev_stats]))
                 mw.writerow(metrics_row(
                     **common, eval_success=round(eval_sr, 3),
                     eval_placed_success=eval_dual['placed_success_rate'],
                     eval_force_success=eval_sr,
-                    eval_peak_force_mean=round(float(forces.mean()), 2),
-                    eval_peak_force_p95=round(float(np.percentile(forces, 95)), 2),
+                    eval_peak_force_mean=epeak['force_peak']['mean'],
+                    eval_peak_force_p95=epeak['force_peak']['p95'],
+                    eval_preroll_peak_force_p95=epeak['preroll_peak']['p95'],
                     crush_rate=round(crush, 3),
                     gate_pass=(1 if gate_report['_pass'] else 0) if rnd == 0 else '',
                     eval_mode='policy'))
                 mf.flush()
+                record_rows[s].append(dict(
+                    common, eval_placed_success=eval_dual['placed_success_rate'],
+                    eval_force_success=eval_sr, crush_rate=round(crush, 3),
+                    eval_peak_force_p95=epeak['force_peak']['p95'],
+                    eval_preroll_peak_force_p95=epeak['preroll_peak']['p95'],
+                    eval_mode='policy'))
                 # v9: retain best checkpoint by force caliber; the plain
                 # ckpt_skill_<s>.npz is overwritten every round and a late
                 # regression (v5 lift_carry) used to destroy the best.
@@ -747,6 +827,11 @@ def main():
         mf.close()
         for s in skills:
             stop_line(pools[s])
+    with open(os.path.join(out_dir, 'training_record.md'), 'w',
+              encoding='utf-8') as f:
+        for s_ in skills:
+            f.write(training_record_measured(
+                s_, record_rows.get(s_, []), args.bc_epochs) + '\n')
     print('[run] best checkpoints (force caliber): %s' % {
         s: {'key': k, 'round': r} for s, (k, r) in best_ckpt.items()},
         flush=True)

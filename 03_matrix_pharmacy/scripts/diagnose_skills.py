@@ -37,7 +37,8 @@ import numpy as np
 SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 PROJ = os.path.dirname(SCRIPTS)
 sys.path.insert(0, SCRIPTS)
-from skill_cfg import FORCE_LIMIT_N, SCENE_TIER_ORDER, dual_rates  # noqa: E402
+from skill_cfg import (FORCE_LIMIT_N, SCENE_TIER_ORDER, dual_rates,
+                       force_peak_stats)  # noqa: E402
 
 GATE_A_TARGET = 0.98
 GATE_B_TARGET = 0.90
@@ -75,8 +76,11 @@ def summarize(stats):
             [st.get('placed_count', 0) for st in stats
              if st.get('preroll_ok', True)] or [0])), 3),
         'preroll_fail_rate': round(cs['preroll_fail_rate'], 3),
-        'peak_force_p95': round(float(np.percentile(
-            [st['peak_force'] for st in stats], 95)), 2),
+        # v31: judged caliber (force_peak, usable only); overall incl.
+        # pre-roll and pre-roll alone beside it (91号离群大力归因)
+        'peak_force_p95': force_peak_stats(stats)['force_peak']['p95'],
+        'peak_force_overall_p95': force_peak_stats(stats)['overall_peak']['p95'],
+        'preroll_peak_force_p95': force_peak_stats(stats)['preroll_peak']['p95'],
         'crush_rate': round(float(np.mean(
             [st['fail'] == 'crush' for st in stats])), 3),
         # frame distribution of the force peak. v7 step convention: negative

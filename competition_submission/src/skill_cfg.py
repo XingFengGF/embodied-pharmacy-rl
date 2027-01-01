@@ -771,7 +771,41 @@ METRICS_FIELDS = [
     'collect_placed_success', 'eval_placed_success',
     'collect_force_success', 'eval_force_success',
     'eval_mode', 'scene_breakdown', 'placed_count_mean',
+    # v31: peak stats on the force caliber (force_peak_force, usable
+    # episodes only); pre-roll peak reported apart, never folded in.
+    'collect_peak_force_mean', 'collect_peak_force_p95',
+    'eval_preroll_peak_force_p95',
+    'demo_kept_episodes', 'demo_kept_steps', 'demo_filtered_episodes',
+    'demo_force_filtered_episodes', 'transition_frac_mean',
 ]
+
+
+def force_peak_stats(stats):
+    """Peak-force stats split by caliber (v31, 91号离群大力).
+
+    stat['peak_force'] merges the whole reset trace INCLUDING the
+    expert pre-roll (merge_peak), so for lift_carry/place its p95 is
+    dominated by pre-roll grasp/contact spikes the force caliber
+    explicitly excludes -- place eval force 0.8947 with peak p95
+    130N, collect p95 644/1143N, crush 0. The judged caliber is
+    force_peak_force (skill steps + reset/jitter, pre-roll excluded)
+    on usable (pre-roll-ok) episodes, same denominator as dual_rates.
+    Pre-roll/reset/skill peaks are reported apart for attribution."""
+    stats = list(stats)
+    usable = [st for st in stats if st.get('preroll_ok', True)]
+    def agg(rows, key):
+        vals = [float(st.get(key, 0.0) or 0.0) for st in rows]
+        if not vals:
+            return {'mean': 0.0, 'p95': 0.0, 'max': 0.0}
+        return {'mean': round(float(np.mean(vals)), 2),
+                'p95': round(float(np.percentile(vals, 95)), 2),
+                'max': round(float(max(vals)), 2)}
+    return {'usable': len(usable),
+            'force_peak': agg(usable, 'force_peak_force'),
+            'skill_peak': agg(usable, 'skill_peak_force'),
+            'preroll_peak': agg(stats, 'preroll_peak_force'),
+            'reset_peak': agg(stats, 'reset_peak_force'),
+            'overall_peak': agg(stats, 'peak_force')}
 
 
 def metrics_row(**kw):
