@@ -339,3 +339,85 @@ def stage1_steps_estimate(cap, pos_step, dist_m=0.090, tol_m=0.003,
         err -= step
         n += 1
     return n
+
+# ---- v26: failure true-cause recovery (74号: force 0.80, spikes 0;
+# failures = descend_contact 2 eps both arms done ~540 steps +
+# true timeout 2 eps 780 steps select/descend/pregrasp).
+# Investigation:
+# - descend_contact terminal needs attempts > max_attempts (5):
+#   SIX guard/mixed failures per arm. Retry diversification was
+#   lateral offset only, and the BLIND table still reached
+#   +-16 mm (attempts 3/4, repeated at 5/6) -- beyond the ~9 mm
+#   open-finger lateral slack _refresh_grasp itself documents
+#   ("a larger offset jammed a box end with >100 N"). v16 clamped
+#   the DIRECTED offset to 8 mm but never the blind table, so
+#   late retries were guaranteed scrapes. Both arms share the
+#   same randomized geometry, so both burn the same budget.
+# - attempts is arm-global (reset only on retreat success), the
+#   exhausted task is never marked, and select re-picks tasks in
+#   row order: one hard box kills the arm while other rows sit
+#   graspable. Grasp-skill success is ANY held box; whole-task
+#   scoring is per box. Skipping to the next task dominates
+#   dying in done in both.
+# - True timeout has no-exit loops: descend stage 0/1 return
+#   before the stage-2 t_phase timeout check (align chase on a
+#   perception-refreshed grasp_pos can run to horizon), and
+#   pregrasp peer_busy (row lock) overrides the 140-step phase
+#   timeout unconditionally. Select rescan (4 x 160) is bounded
+#   but slow; left alone this round.
+BLIND_LAT_OFFS_V25 = (0.0, 0.008, -0.008, 0.016, -0.016)
+BLIND_LAT_OFFS_V26 = (0.0, 0.006, -0.006, 0.008, -0.008)
+LAT_SLACK_M = 0.009          # open-finger lateral slack (expert note)
+PREGRASP_WAIT_CAP = 200      # peer_busy steps before skip-to-select
+HOVER_RAISE_STEP = 0.010     # corridor raise per stage<2 scrape
+HOVER_RAISE_MAX = 0.030
+
+
+def blind_lat_off(attempts, v26_on=True):
+    """Blind lateral-search offset for a retry. v26 clamps the
+    table inside the 9 mm finger slack; v25 table kept for
+    ablation (EPR_V26_BLIND_CLAMP=0)."""
+    table = BLIND_LAT_OFFS_V26 if v26_on else BLIND_LAT_OFFS_V25
+    return table[min(max(int(attempts), 0), len(table) - 1)]
+
+
+def descend_stage_timeout(stage, t_phase, timeout):
+    """True when stage 0/1 has burned the whole descend budget
+    without aligning: abort to a retry instead of chasing the
+    refreshed grasp point to the skill horizon (no-exit loop)."""
+    return int(stage) < 2 and int(t_phase) > int(timeout)
+
+
+def pregrasp_wait_action(t_phase, peer_busy, ok):
+    """'descend' / 'wait' / 'skip': row lock is collision safety
+    and is never overridden into descend, but waiting past the
+    cap returns to select to work another row instead of
+    holding the horizon hostage to the peer's retry loop."""
+    if not peer_busy:
+        return 'descend' if (ok or int(t_phase) > 140) else 'wait'
+    return 'skip' if int(t_phase) > PREGRASP_WAIT_CAP else 'wait'
+
+
+def hover_raise_next(prev_raise, desc_stage):
+    """Stage<2 guard trigger = corridor scrape (neighbour/wall),
+    not pinch-line error: raise the approach corridor for the
+    retry instead of only shifting laterally. Stage-2 contact
+    keeps the directed/blind lateral logic, raise unchanged."""
+    prev = float(prev_raise)
+    if int(desc_stage) >= 2:
+        return prev
+    return min(HOVER_RAISE_MAX, prev + HOVER_RAISE_STEP)
+
+
+def task_skip_available(task_slots, done_slots, skipped_slots,
+                        current_slot):
+    """True when another task exists that is neither done nor
+    already skipped: attempts-exhausted should switch to it
+    (fresh attempts) rather than terminal-fail the arm."""
+    done = set(done_slots or ())
+    skipped = set(skipped_slots or ())
+    for name in (task_slots or ()):
+        if name == current_slot or name in done or name in skipped:
+            continue
+        return True
+    return False

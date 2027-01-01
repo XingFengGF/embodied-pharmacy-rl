@@ -72,7 +72,7 @@ check('diagnose expert_fail_reason_hist', 'expert_fail_reason_hist' in dg)
 # expert done semantics in source: failed entries + gripper-open hold
 ex = read('clutter_expert.py')
 check('expert done entries are failed terminals',
-      ex.count("self.failed = True") >= 6
+      ex.count("self.failed = True") >= 2 and "_fail_or_skip" in ex
       and '# done: hold pose, gripper open' in ex)
 # align tol kept at 5mm: 1-ep diff on n=20 is noise (SE ~0.08)
 check('align tol v24 5mm kept', dc.align_tol(True) == 0.005)

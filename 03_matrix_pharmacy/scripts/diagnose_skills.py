@@ -396,6 +396,19 @@ def main():
                     help='ablation: v23 slow stage1 hover transit')
     ap.add_argument('--no-descend-v24-align', action='store_true',
                     help='ablation: v23 xy align tol 3mm (v24: 5mm)')
+    # v26 failure-recovery pieces (74号)
+    ap.add_argument('--no-v26-task-skip', action='store_true',
+                    help='ablation: attempts-exhausted terminal-fails '
+                         'arm (v26: skip to next task)')
+    ap.add_argument('--no-v26-blind-clamp', action='store_true',
+                    help='ablation: v25 blind table +-16mm '
+                         '(v26: clamped inside 9mm slack)')
+    ap.add_argument('--no-v26-phase-exits', action='store_true',
+                    help='ablation: no stage0/1 + peer-wait timeout '
+                         'exits (v25 no-exit loops)')
+    ap.add_argument('--no-v26-hover-raise', action='store_true',
+                    help='ablation: no corridor raise after '
+                         'stage<2 scrape')
     ap.add_argument('--horizon-v23', action='store_true',
                     help='ablation: grasp horizon 680 (v24: 780, '
                          'descend-timeout mirror correction)')
@@ -441,6 +454,14 @@ def main():
         '0' if args.no_descend_v24_stage1 else '1'
     os.environ['EPR_DESCEND_V24_ALIGN'] = \
         '0' if args.no_descend_v24_align else '1'
+    os.environ['EPR_V26_TASK_SKIP'] = \
+        '0' if args.no_v26_task_skip else '1'
+    os.environ['EPR_V26_BLIND_CLAMP'] = \
+        '0' if args.no_v26_blind_clamp else '1'
+    os.environ['EPR_V26_PHASE_EXITS'] = \
+        '0' if args.no_v26_phase_exits else '1'
+    os.environ['EPR_V26_HOVER_RAISE'] = \
+        '0' if args.no_v26_hover_raise else '1'
     os.environ['EPR_HORIZON_V23'] = '1' if args.horizon_v23 else '0'
     skills = [s.strip() for s in args.skills.split(',') if s.strip() in SCENES]
     report = {'episodes_per_cell': args.episodes, 'gates': {},
@@ -466,6 +487,10 @@ def main():
                   'descend_v23_zfloor8': not args.no_descend_v23_zfloor8,
                   'descend_v24_stage1': not args.no_descend_v24_stage1,
                   'descend_v24_align': not args.no_descend_v24_align,
+                  'v26_task_skip': not args.no_v26_task_skip,
+                  'v26_blind_clamp': not args.no_v26_blind_clamp,
+                  'v26_phase_exits': not args.no_v26_phase_exits,
+                  'v26_hover_raise': not args.no_v26_hover_raise,
                   'horizon_v23': bool(args.horizon_v23)}}
     t0 = time.time()
     if args.snapshot:

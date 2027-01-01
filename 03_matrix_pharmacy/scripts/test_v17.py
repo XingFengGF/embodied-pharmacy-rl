@@ -193,7 +193,7 @@ check('expert uses close_ctrl curve with prev fmax',
       '_close.close_ramp(' in src and 'prev_fmax=self.close_prev_fmax' in src)
 check('f_abort retry logic kept',
       'f_abort = min(0.85 * env.F_crush[kind], 1.25 * f_safe)' in src
-      and "self.fail_reason = 'over_force'" in src)
+      and "_fail_or_skip(env, 'over_force')" in src)
 check('v16 legacy backoff kept for ablation',
       'if not close_v17:' in src
       and 'self.cmd = max(0.0, self.cmd - 0.03)' in src)

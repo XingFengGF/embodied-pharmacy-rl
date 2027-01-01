@@ -179,6 +179,8 @@ class _ArmExpert:
         self.spike_trace = []
         self.spike_events = []
         self.spike_pending = 0
+        self.skipped_slots = set()  # v26: attempts-exhausted tasks
+        self.hover_raise = 0.0      # v26: corridor raise after scrape
 
     # state that is rolled back during DAgger policy steps so the state machine only advances
     # on steps where its own action was actually executed (see ClutterExpert.act(advance=False))
@@ -199,6 +201,7 @@ class _ArmExpert:
         'close_reason_counts', 'close_steps', 'close_cmd_hash',
         'spike_trace', 'spike_events', 'spike_pending',
         'desc_contact_stop_count', 'adm_lift', 'adm_events',
+        'skipped_slots', 'hover_raise',
     )
 
     def snapshot(self):
@@ -260,9 +263,37 @@ class _ArmExpert:
             self.retreat_wait = True
             self._goto('select')
         else:
-            self.failed = True
-            self.fail_reason = reason
-            self._goto('done')
+            self._fail_or_skip(env, reason)
+
+    def _fail_or_skip(self, env, reason):
+        """v26: attempts exhausted on one task. If another task is
+        neither done nor skipped, mark this slot skipped, reset
+        attempts and work the next row (grasp success is any held
+        box; whole-task score is per box) instead of terminal-
+        failing the arm in done while graspable boxes remain.
+        Ablation EPR_V26_TASK_SKIP=0 restores v25 done-fail."""
+        cur_slot = self.slot['name'] if self.slot else None
+        slots = [t['slot']['name'] for t in (self.tasks or [])]
+        if _ablation('EPR_V26_TASK_SKIP', True) and \
+                _desc.task_skip_available(
+                    slots, self.done_pads, self.skipped_slots,
+                    cur_slot):
+            if cur_slot is not None:
+                self.skipped_slots.add(cur_slot)
+            self._note('%s attempts exhausted on %s -> skip task, '
+                       'work next row' % (reason, cur_slot))
+            self.attempts = 0
+            self.retry_lat_off = 0.0
+            self.directed_tried_sign = 0.0
+            self.hover_raise = 0.0
+            self.task = None
+            self.target = None
+            self.retreat_wait = True
+            self._goto('select')
+            return
+        self.failed = True
+        self.fail_reason = reason
+        self._goto('done')
 
     def _goto(self, phase, **kw):
         self._note('done after %d steps' % self.t_phase)
@@ -532,8 +563,9 @@ class _ArmExpert:
         # lateral search offset on retries: one-finger contact means the estimate is a bit off
         # v14: directed offset from the relative-surface contact side
         # wins over the blind search table when evidence exists
-        off = self.active_lat_off or \
-            [0.0, 0.008, -0.008, 0.016, -0.016][min(self.attempts, 4)]
+        off = self.active_lat_off or _desc.blind_lat_off(
+            self.attempts,
+            v26_on=_ablation('EPR_V26_BLIND_CLAMP', True))
         if off != 0.0:
             lat = np.cross(np.asarray(t['up'], dtype=float), np.asarray(t['front'], dtype=float))
             lat[2] = 0.0
@@ -738,6 +770,9 @@ class _ArmExpert:
             for task in self.tasks:
                 if task['done']:
                     continue
+                if _ablation('EPR_V26_TASK_SKIP', True) and \
+                        task['slot']['name'] in self.skipped_slots:
+                    continue
                 t = self._find_task_track(env, task, live)
                 if t is None:
                     continue
@@ -750,6 +785,14 @@ class _ArmExpert:
                     continue          # blocked / not feasible (front marker hidden): try another task
                 pick = (task, good)
                 break
+            if pick is None and self.skipped_slots and \
+                    _ablation('EPR_V26_TASK_SKIP', True) and \
+                    any(not t['done'] for t in self.tasks):
+                # v26: only skipped tasks remain -- fresh round on
+                # them (bounded by horizon) beats no_target death
+                self._note('only skipped tasks remain -> unskip all')
+                self.skipped_slots = set()
+                self.attempts = 0
             if pick is None:
                 if self.t_phase > 160:
                     # v4: classification/occlusion uncertainty -> rescan from the observe
@@ -791,9 +834,28 @@ class _ArmExpert:
                     # same-row picks are serialised: left arm has priority
                     if self.peer.phase in ('descend', 'close') or (self.peer.phase == 'pregrasp' and self.side == 'right'):
                         peer_busy = True
-            if peer_busy:
-                self.wait_cnt += 1
-            elif ok or self.t_phase > 140:
+            # v26: peer_busy used to override the phase timeout
+            # with no exit; past the cap, skip to another row
+            # (never override the row lock into descend).
+            wait_act = _desc.pregrasp_wait_action(
+                self.t_phase, peer_busy, ok) \
+                if _ablation('EPR_V26_PHASE_EXITS', True) else \
+                ('wait' if peer_busy else
+                 'descend' if (ok or self.t_phase > 140) else 'wait')
+            if wait_act == 'wait':
+                if peer_busy:
+                    self.wait_cnt += 1
+            elif wait_act == 'skip':
+                cur_slot = self.slot['name'] if self.slot else None
+                if cur_slot is not None:
+                    self.skipped_slots.add(cur_slot)
+                self._note('pregrasp peer wait cap -> skip %s'
+                           % cur_slot)
+                self.attempts = 0
+                self.task = None
+                self.target = None
+                self._goto('select')
+            else:
                 self.desc_stage = 0
                 self._goto('descend')
             return a
@@ -884,6 +946,9 @@ class _ArmExpert:
                         self.retry_lat_off * 1e3, sign_src,
                         (self.desc_surf_last[0] * 1e3
                          if self.desc_surf_last is not None else float('nan'))))
+                if _ablation('EPR_V26_HOVER_RAISE', True):
+                    self.hover_raise = _desc.hover_raise_next(
+                        self.hover_raise, self.desc_stage)
                 self.attempts += 1
                 self.cmd = 0.0
                 self.desc_contact_cnt = 0
@@ -895,9 +960,7 @@ class _ArmExpert:
                     self.retreat_wait = True
                     self._goto('select')
                 else:
-                    self.failed = True
-                    self.fail_reason = 'descend_contact'
-                    self._goto('done')
+                    self._fail_or_skip(env, 'descend_contact')
                 return self._servo(env, cur, env.tgt_R[s], 0.0)
             # v21 segmented approach (58号: PD stiffness dominates,
             # spikes are one-step rigid-contact jumps; a finger
@@ -907,11 +970,33 @@ class _ArmExpert:
             # Stage 2: pure vertical descent, xy frozen. No timeout
             # bypass into descent with xy unaligned (v20 stage-0
             # t>80 path). EPR_DESCEND_V21_SEGMENT=0 restores v20.
+            # v26: stage 0/1 had no timeout exit (the t_phase check
+            # lives in stage 2); align chase on a refreshed grasp
+            # point could burn the whole horizon. Abort as a retry.
+            if _ablation('EPR_V26_PHASE_EXITS', True) and \
+                    _desc.descend_stage_timeout(
+                        self.desc_stage, self.t_phase,
+                        _desc.descend_timeout(
+                            _ablation('EPR_DESCEND_V20_SPEED', True))):
+                self.attempts += 1
+                self.cmd = 0.0
+                self._note('descend stage%d align timeout -> retry %d'
+                           % (self.desc_stage, self.attempts))
+                self.task = None
+                self.target = None
+                if self.attempts <= self._max_attempts(env):
+                    self.retreat_wait = True
+                    self._goto('select')
+                else:
+                    self._fail_or_skip(env, 'descend_align_timeout')
+                return self._servo(env, cur, env.tgt_R[s], 0.0)
             top_z = self.target.get('top_z')
             # v23: hover top+40 -> top+60 mm; stage0/1 cap halved
             # and gain softened (cluster A lift scrape)
             hover_on = _ablation('EPR_DESCEND_V23_HOVER', True)
-            hz = _desc.hover_z(self.grasp_pos[2], top_z, hover_on)
+            hz = _desc.hover_z(self.grasp_pos[2], top_z, hover_on) \
+                + (self.hover_raise if _ablation(
+                    'EPR_V26_HOVER_RAISE', True) else 0.0)
             hover = np.array([self.grasp_pos[0], self.grasp_pos[1], hz])
             cap0 = _desc.stage01_cap(
                 _ablation('EPR_DESCEND_V23_STAGE0', True),
@@ -1039,9 +1124,7 @@ class _ArmExpert:
                     self.retreat_wait = True
                     self._goto('select')
                 else:
-                    self.failed = True
-                    self.fail_reason = 'close_failed'
-                    self._goto('done')
+                    self._fail_or_skip(env, 'close_failed')
                 return self._servo(env, cur, env.tgt_R[s], 0.0)
             # keep the TCP at the grasp point, ramp the gripper command.
             # v12: side-lying pinch ramps at half rate -- low finger
@@ -1145,9 +1228,7 @@ class _ArmExpert:
                     self.retreat_wait = True
                     self._goto('select')
                 else:
-                    self.failed = True
-                    self.fail_reason = 'over_force'
-                    self._goto('done')
+                    self._fail_or_skip(env, 'over_force')
                 return self._servo(env, cur, env.tgt_R[s], 0.0)
             if not close_v17:
                 if fmax > f_hi and fmin < 0.35 * fmax:
@@ -1183,9 +1264,7 @@ class _ArmExpert:
                     self.retreat_wait = True
                     self._goto('select')
                 else:
-                    self.failed = True
-                    self.fail_reason = 'close_failed'
-                    self._goto('done')
+                    self._fail_or_skip(env, 'close_failed')
                 return self._servo(env, cur, self.R_grasp, 0.0)
             if (reached and self.hold_cnt >= 8) or self.t_phase > 380:
                 if fmin >= 2.5:
@@ -1200,9 +1279,15 @@ class _ArmExpert:
                     self._goto('lift')
                 else:
                     self._note('close failed fmin=%.2f fmax=%.2f cmd=%.2f' % (fmin, fmax, self.cmd))
-                    self.failed = True
-                    self.fail_reason = 'close_failed'
-                    self._goto('done')
+                    self.attempts += 1
+                    self.cmd = 0.0
+                    self.task = None
+                    self.target = None
+                    if self.attempts <= self._max_attempts(env):
+                        self.retreat_wait = True
+                        self._goto('select')
+                    else:
+                        self._fail_or_skip(env, 'close_failed')
             return a
 
         if self.phase == 'lift':
