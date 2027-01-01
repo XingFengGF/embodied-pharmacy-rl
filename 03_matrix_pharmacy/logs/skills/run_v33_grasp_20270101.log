@@ -1,0 +1,143 @@
+﻿python.exe : Motphys profiler initialized: disabled
+所在位置 行:15 字符: 2187
++ ... ython.exe'; & $py -u scripts\train_skills.py --skills grasp --workers ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Motphys profiler initialized: disabled:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[run] out_dir=logs\skills\run_v33_grasp_20270101 allocation={'grasp': 11}
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] grasp worker 1/11 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] grasp worker 2/11 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] grasp worker 3/11 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] grasp worker 4/11 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] grasp worker 5/11 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] grasp worker 6/11 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] grasp worker 7/11 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] grasp worker 8/11 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] grasp worker 9/11 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] grasp worker 10/11 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] grasp worker 11/11 ready
+[grasp actor] epoch   0 huber 0.0853
+[grasp actor] epoch  20 huber 0.0055
+[grasp actor] epoch  40 huber 0.0039
+[grasp actor] epoch  60 huber 0.0033
+[grasp actor] epoch  80 huber 0.0033
+[grasp actor] epoch 100 huber 0.0029
+[grasp actor] epoch 120 huber 0.0029
+[grasp actor] epoch 140 huber 0.0027
+[grasp actor] epoch 159 huber 0.0028
+[grasp actor] best train loss 0.0024
+[grasp critic] epoch   0 mse 12.5
+[grasp critic] epoch  20 mse 0.1
+[grasp critic] epoch  40 mse 0.1
+[grasp critic] epoch  60 mse 0.1
+[grasp critic] epoch  79 mse 0.0
+[grasp round 0] new best ckpt (force=0.000 placed=0.200 crush=0.200) -> ckpt_skill_grasp_best.npz
+[grasp round 0] collect placed=0.96 force=0.95 eval placed=0.20 force=0.00 (target 0.95) scenes=normal:0.953/192 peakF mean=5129.8 p95=17376.8 crush=0.20
+[grasp actor] epoch   0 huber 0.0526
+[grasp actor] epoch  20 huber 0.0209
+[grasp actor] epoch  40 huber 0.0174
+[grasp actor] epoch  60 huber 0.0157
+[grasp actor] epoch  80 huber 0.0148
+[grasp actor] epoch 100 huber 0.0140
+[grasp actor] epoch 120 huber 0.0135
+[grasp actor] epoch 140 huber 0.0136
+[grasp actor] epoch 159 huber 0.0126
+[grasp actor] best train loss 0.0125
+[grasp critic] epoch   0 mse 2.5
+[grasp critic] epoch  20 mse 0.3
+[grasp critic] epoch  40 mse 0.2
+[grasp critic] epoch  60 mse 0.1
+[grasp critic] epoch  79 mse 0.1
+[grasp round 1] collect placed=0.88 force=0.65 eval placed=0.00 force=0.00 (target 0.95) scenes=normal:0.646/48 peakF mean=55.4 p95=186.9 crush=0.00
+[grasp actor] epoch   0 huber 0.0360
+[grasp actor] epoch  20 huber 0.0272
+[grasp actor] epoch  40 huber 0.0245
+[grasp actor] epoch  60 huber 0.0229
+[grasp actor] epoch  80 huber 0.0218
+[grasp actor] epoch 100 huber 0.0220
+[grasp actor] epoch 120 huber 0.0208
+[grasp actor] epoch 140 huber 0.0201
+[grasp actor] epoch 159 huber 0.0199
+[grasp actor] best train loss 0.0197
+[grasp critic] epoch   0 mse 1.7
+[grasp critic] epoch  20 mse 0.3
+[grasp critic] epoch  40 mse 0.2
+[grasp critic] epoch  60 mse 0.2
+[grasp critic] epoch  79 mse 0.2
+[grasp round 2] new best ckpt (force=0.150 placed=0.200 crush=0.150) -> ckpt_skill_grasp_best.npz
+[grasp round 2] collect placed=0.94 force=0.77 eval placed=0.20 force=0.15 (target 0.95) scenes=normal:0.771/48 peakF mean=47.5 p95=186.2 crush=0.15
+[grasp actor] epoch   0 huber 0.0533
+[grasp actor] epoch  20 huber 0.0414
+[grasp actor] epoch  40 huber 0.0391
+[grasp actor] epoch  60 huber 0.0374
+[grasp actor] epoch  80 huber 0.0364
+[grasp actor] epoch 100 huber 0.0351
+[grasp actor] epoch 120 huber 0.0344
+[grasp actor] epoch 140 huber 0.0338
+[grasp actor] epoch 159 huber 0.0329
+[grasp actor] best train loss 0.0329
+[grasp critic] epoch   0 mse 3.5
+[grasp critic] epoch  20 mse 0.6
+[grasp critic] epoch  40 mse 0.4
+[grasp critic] epoch  60 mse 0.3
+[grasp critic] epoch  79 mse 0.3
+[grasp round 3] new best ckpt (force=0.200 placed=0.250 crush=0.150) -> ckpt_skill_grasp_best.npz
+[grasp round 3] collect placed=0.85 force=0.67 eval placed=0.25 force=0.20 (target 0.95) scenes=normal:0.667/48 peakF mean=148.1 p95=345.9 crush=0.15
+[grasp actor] epoch   0 huber 0.0563
+[grasp actor] epoch  20 huber 0.0490
+[grasp actor] epoch  40 huber 0.0466
+[grasp actor] epoch  60 huber 0.0455
+[grasp actor] epoch  80 huber 0.0440
+[grasp actor] epoch 100 huber 0.0434
+[grasp actor] epoch 120 huber 0.0425
+[grasp actor] epoch 140 huber 0.0420
+[grasp actor] epoch 159 huber 0.0414
+[grasp actor] best train loss 0.0414
+[grasp critic] epoch   0 mse 2.8
+[grasp critic] epoch  20 mse 0.7
+[grasp critic] epoch  40 mse 0.5
+[grasp critic] epoch  60 mse 0.4
+[grasp critic] epoch  79 mse 0.3
+[grasp round 4] collect placed=0.83 force=0.60 eval placed=0.10 force=0.10 (target 0.95) scenes=normal:0.604/48 peakF mean=32.0 p95=60.1 crush=0.00
+[grasp actor] epoch   0 huber 0.0545
+[grasp actor] epoch  20 huber 0.0510
+[grasp actor] epoch  40 huber 0.0498
+[grasp actor] epoch  60 huber 0.0496
+[grasp actor] epoch  80 huber 0.0486
+[grasp actor] epoch 100 huber 0.0480
+[grasp actor] epoch 120 huber 0.0473
+[grasp actor] epoch 140 huber 0.0471
+[grasp actor] epoch 159 huber 0.0466
+[grasp actor] best train loss 0.0465
+[grasp critic] epoch   0 mse 2.8
+[grasp critic] epoch  20 mse 1.0
+[grasp critic] epoch  40 mse 0.7
+[grasp critic] epoch  60 mse 0.6
+[grasp critic] epoch  79 mse 0.5
+[grasp round 5] new best ckpt (force=0.550 placed=0.600 crush=0.000) -> ckpt_skill_grasp_best.npz
+[grasp round 5] collect placed=0.90 force=0.71 eval placed=0.60 force=0.55 (target 0.95) scenes=normal:0.708/48 peakF mean=50.5 p95=96.3 crush=0.00
+[run] best checkpoints (force caliber): {'grasp': {'key': (0.55, 0.6, -0.0), 'round': 5}}
+[run] done -> logs\skills\run_v33_grasp_20270101

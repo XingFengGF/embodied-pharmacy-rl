@@ -1,0 +1,7 @@
+skill,round,episodes,collect_success,eval_success,eval_peak_force_mean,eval_peak_force_p95,crush_rate,policy_prob,time_s,gate_pass,preroll_fail_rate,peak_step_median,collect_placed_success,eval_placed_success,collect_force_success,eval_force_success,eval_mode,scene_breakdown,placed_count_mean,collect_peak_force_mean,collect_peak_force_p95,eval_preroll_peak_force_p95,demo_kept_episodes,demo_kept_steps,demo_filtered_episodes,demo_force_filtered_episodes,transition_frac_mean
+grasp,0,192,0.953,0.0,5129.8,17376.78,0.2,0.0,377.9,1,0.0,116,0.9583,0.2,0.953125,0.0,policy,normal:0.953/192,0.0,6.16,9.75,0.0,183,40685,9,1,0.267
+grasp,1,48,0.646,0.0,55.37,186.92,0.0,0.2,355.4,,0.0,135,0.875,0.0,0.6458333333333334,0.0,policy,normal:0.646/48,0.0,16.74,46.12,0.0,48,14238,0,11,0.244
+grasp,2,48,0.771,0.15,47.49,186.19,0.15,0.35,391.9,,0.0,154,0.9375,0.2,0.7708333333333334,0.15,policy,normal:0.771/48,0.0,13.71,36.3,0.0,48,12412,0,8,0.22
+grasp,3,48,0.667,0.2,148.06,345.91,0.15,0.5,478.9,,0.0,148,0.8542,0.25,0.6666666666666666,0.2,policy,normal:0.667/48,0.0,15.11,33.88,0.0,48,16732,0,9,0.191
+grasp,4,48,0.604,0.1,32.04,60.05,0.0,0.5,545.8,,0.0,149,0.8333,0.1,0.6041666666666666,0.1,policy,normal:0.604/48,0.0,15.74,32.11,0.0,48,16847,0,11,0.199
+grasp,5,48,0.708,0.55,50.51,96.3,0.0,0.5,619.4,,0.0,147,0.8958,0.6,0.7083333333333334,0.55,policy,normal:0.708/48,0.0,12.86,27.14,0.0,48,15540,0,9,0.195

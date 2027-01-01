@@ -1,0 +1,1317 @@
+{
+  "episodes": 20,
+  "eval_mode": "selector_chained",
+  "placed_success_rate": 0.0,
+  "force_success_rate": 0.0,
+  "model_only_force_success_rate": 0.0,
+  "placed_but_force_fail": 0,
+  "force_over_limit_rate": 1.0,
+  "force_limit_n": 18.0,
+  "placed_count_mean": 0.0,
+  "placed_count_dist": {
+    "0": 20
+  },
+  "boxes_by_model_total": 0,
+  "boxes_by_expert_total": 0,
+  "boxes_aborted_total": 0,
+  "expert_fallbacks_total": 17,
+  "peak_force_mean": 1972.12,
+  "peak_force_p95": 10144.78,
+  "peak_step_hist": {
+    "0-2": 0,
+    "3-10": 0,
+    "11-50": 0,
+    ">50": 20,
+    "unknown": 0
+  },
+  "first_frame_force_max": 0.0,
+  "steps_mean": 7146.7,
+  "fail_classes": {
+    "fell": 5,
+    "force_over_18": 15
+  },
+  "generated_at": "2027-01-01 16:22:24",
+  "mode": "selector",
+  "curriculum": 1,
+  "seed_base": 950000,
+  "seed_block": "selection",
+  "max_steps": 9000,
+  "ckpt_dir": "logs\\skills\\ckpt_merged_v33",
+  "ckpt_files": {
+    "grasp": "ckpt_skill_grasp_best.npz",
+    "orient": "ckpt_skill_orient_best.npz",
+    "lift_carry": "ckpt_skill_lift_carry_best.npz",
+    "place": "ckpt_skill_place_best.npz"
+  },
+  "expert_fallback": true,
+  "episodes_detail": [
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950000,
+      "steps": 5686,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 1992.44,
+      "peak_step": 5626,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 0,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 1,
+      "fail": "fell",
+      "wall_s": 84.95,
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=3deg)"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=-0.44 psi=180deg)"
+        ]
+      ],
+      "curriculum": 1,
+      "episode": 0
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950001,
+      "steps": 8999,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 102.7,
+      "peak_step": 67,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 0,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 1,
+      "fail": "force_over_18",
+      "wall_s": 172.8,
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=4deg)"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=6deg)"
+        ],
+        [
+          1562,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 2)"
+        ],
+        [
+          1563,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=6deg)"
+        ],
+        [
+          2343,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 3)"
+        ],
+        [
+          2343,
+          0,
+          "enter",
+          "expert (retries exhausted)"
+        ]
+      ],
+      "curriculum": 1,
+      "episode": 1
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950002,
+      "steps": 8999,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 141.64,
+      "peak_step": 8494,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 0,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 1,
+      "fail": "force_over_18",
+      "wall_s": 175.43,
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=11deg)"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-10deg)"
+        ],
+        [
+          1562,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 2)"
+        ],
+        [
+          1563,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-10deg)"
+        ],
+        [
+          2343,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 3)"
+        ],
+        [
+          2343,
+          0,
+          "enter",
+          "expert (retries exhausted)"
+        ]
+      ],
+      "curriculum": 1,
+      "episode": 2
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950003,
+      "steps": 846,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 298.26,
+      "peak_step": 820,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 0,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 1,
+      "fail": "fell",
+      "wall_s": 19.41,
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=5deg)"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=-0.18 psi=180deg)"
+        ]
+      ],
+      "curriculum": 1,
+      "episode": 3
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950004,
+      "steps": 8999,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 4761.78,
+      "peak_step": 466,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 0,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 1,
+      "fail": "force_over_18",
+      "wall_s": 133.43,
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=4deg)"
+        ],
+        [
+          454,
+          0,
+          "force_over_18",
+          "cur_force=198.2N limit=18.0N (recorded, box continues)"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=-0.03 psi=76deg)"
+        ]
+      ],
+      "curriculum": 1,
+      "episode": 4
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950005,
+      "steps": 360,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 174.14,
+      "peak_step": 259,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 0,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 0,
+      "fail": "fell",
+      "wall_s": 7.66,
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=3deg)"
+        ]
+      ],
+      "curriculum": 1,
+      "episode": 5
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950006,
+      "steps": 8999,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 116.99,
+      "peak_step": 8338,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 0,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 1,
+      "fail": "force_over_18",
+      "wall_s": 170.83,
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=2deg)"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-5deg)"
+        ],
+        [
+          1562,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 2)"
+        ],
+        [
+          1563,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-5deg)"
+        ],
+        [
+          2343,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 3)"
+        ],
+        [
+          2343,
+          0,
+          "enter",
+          "expert (retries exhausted)"
+        ]
+      ],
+      "curriculum": 1,
+      "episode": 6
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950007,
+      "steps": 8999,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 160.59,
+      "peak_step": 5012,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 0,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 1,
+      "fail": "force_over_18",
+      "wall_s": 158.34,
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-2deg)"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-0deg)"
+        ],
+        [
+          1562,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 2)"
+        ],
+        [
+          1563,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-0deg)"
+        ],
+        [
+          2343,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 3)"
+        ],
+        [
+          2343,
+          0,
+          "enter",
+          "expert (retries exhausted)"
+        ]
+      ],
+      "curriculum": 1,
+      "episode": 7
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950008,
+      "steps": 8999,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 125.05,
+      "peak_step": 6954,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 0,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 1,
+      "fail": "force_over_18",
+      "wall_s": 171.91,
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=2deg)"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-11deg)"
+        ],
+        [
+          1562,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 2)"
+        ],
+        [
+          1563,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-11deg)"
+        ],
+        [
+          2343,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 3)"
+        ],
+        [
+          2343,
+          0,
+          "enter",
+          "expert (retries exhausted)"
+        ]
+      ],
+      "curriculum": 1,
+      "episode": 8
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950009,
+      "steps": 8999,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 310.44,
+      "peak_step": 227,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 0,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 1,
+      "fail": "force_over_18",
+      "wall_s": 144.72,
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=7deg)"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=-0.00 psi=116deg)"
+        ]
+      ],
+      "curriculum": 1,
+      "episode": 9
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950010,
+      "steps": 696,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 98.6,
+      "peak_step": 69,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 0,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 0,
+      "fail": "fell",
+      "wall_s": 16.53,
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=11deg)"
+        ]
+      ],
+      "curriculum": 1,
+      "episode": 10
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950011,
+      "steps": 8999,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 111.16,
+      "peak_step": 887,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 0,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 1,
+      "fail": "force_over_18",
+      "wall_s": 159.69,
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-2deg)"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=-0.20 psi=-150deg)"
+        ]
+      ],
+      "curriculum": 1,
+      "episode": 11
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950012,
+      "steps": 8999,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 67.33,
+      "peak_step": 70,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 0,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 1,
+      "fail": "force_over_18",
+      "wall_s": 178.83,
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=9deg)"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=0.00 psi=67deg)"
+        ]
+      ],
+      "curriculum": 1,
+      "episode": 12
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950013,
+      "steps": 8999,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 14078.74,
+      "peak_step": 1550,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 0,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 1,
+      "fail": "force_over_18",
+      "wall_s": 161.85,
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=1deg)"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-19deg)"
+        ],
+        [
+          1562,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 2)"
+        ],
+        [
+          1563,
+          0,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=1.00 psi=45deg)"
+        ]
+      ],
+      "curriculum": 1,
+      "episode": 13
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950014,
+      "steps": 8999,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 9937.73,
+      "peak_step": 2247,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 0,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 1,
+      "fail": "force_over_18",
+      "wall_s": 147.31,
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=11deg)"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=0.00 psi=-29deg)"
+        ],
+        [
+          2256,
+          0,
+          "force_over_18",
+          "cur_force=37.4N limit=18.0N (recorded, box continues)"
+        ]
+      ],
+      "curriculum": 1,
+      "episode": 14
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950015,
+      "steps": 8999,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 112.14,
+      "peak_step": 98,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 0,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 1,
+      "fail": "force_over_18",
+      "wall_s": 174.92,
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-3deg)"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-4deg)"
+        ],
+        [
+          1562,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 2)"
+        ],
+        [
+          1563,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-4deg)"
+        ],
+        [
+          2343,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 3)"
+        ],
+        [
+          2343,
+          0,
+          "enter",
+          "expert (retries exhausted)"
+        ]
+      ],
+      "curriculum": 1,
+      "episode": 15
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950016,
+      "steps": 8999,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 215.18,
+      "peak_step": 129,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 0,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 1,
+      "fail": "force_over_18",
+      "wall_s": 148.55,
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-1deg)"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=0.66 psi=-2deg)"
+        ]
+      ],
+      "curriculum": 1,
+      "episode": 16
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950017,
+      "steps": 8999,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 3343.69,
+      "peak_step": 126,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 0,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 1,
+      "fail": "force_over_18",
+      "wall_s": 163.41,
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=11deg)"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=11deg)"
+        ],
+        [
+          1562,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 2)"
+        ],
+        [
+          1563,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=11deg)"
+        ],
+        [
+          2343,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 3)"
+        ],
+        [
+          2343,
+          0,
+          "enter",
+          "expert (retries exhausted)"
+        ]
+      ],
+      "curriculum": 1,
+      "episode": 17
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950018,
+      "steps": 8999,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 68.77,
+      "peak_step": 70,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 0,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 1,
+      "fail": "force_over_18",
+      "wall_s": 164.78,
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-2deg)"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-5deg)"
+        ],
+        [
+          1562,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 2)"
+        ],
+        [
+          1563,
+          0,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=-0.19 psi=-180deg)"
+        ]
+      ],
+      "curriculum": 1,
+      "episode": 18
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950019,
+      "steps": 361,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 3225.1,
+      "peak_step": 351,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 0,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 0,
+      "fail": "fell",
+      "wall_s": 6.75,
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-1deg)"
+        ]
+      ],
+      "curriculum": 1,
+      "episode": 19
+    }
+  ]
+}

@@ -1,0 +1,3923 @@
+{
+  "episodes": 20,
+  "eval_mode": "selector_chained",
+  "placed_success_rate": 0.0,
+  "force_success_rate": 0.0,
+  "model_only_force_success_rate": 0.0,
+  "placed_but_force_fail": 0,
+  "force_over_limit_rate": 1.0,
+  "force_limit_n": 18.0,
+  "placed_count_mean": 0.4,
+  "placed_count_dist": {
+    "0": 16,
+    "2": 4
+  },
+  "boxes_by_model_total": 0,
+  "boxes_by_expert_total": 8,
+  "boxes_aborted_total": 34,
+  "boxes_force_failed_total": 4,
+  "unresolved_boxes": 38,
+  "expert_fallbacks_total": 16,
+  "model_steps_total": 25893,
+  "expert_steps_total": 23602,
+  "reset_seam_steps_total": 3083,
+  "peak_force_mean": 3068.33,
+  "peak_force_p95": 10323.51,
+  "peak_step_hist": {
+    "0-2": 0,
+    "3-10": 0,
+    "11-50": 0,
+    ">50": 20,
+    "unknown": 0
+  },
+  "first_frame_force_max": 0.0,
+  "steps_mean": 2632.1,
+  "fail_classes": {
+    "fell": 9,
+    "force_over_18": 11
+  },
+  "generated_at": "2027-01-01 21:14:58",
+  "mode": "selector",
+  "curriculum": 1,
+  "seed_base": 950000,
+  "seed_block": "selection",
+  "max_steps": 9000,
+  "ckpt_dir": "logs\\skills\\ckpt_merged_v33",
+  "ckpt_files": {
+    "grasp": "ckpt_skill_grasp_best.npz",
+    "orient": "ckpt_skill_orient_best.npz",
+    "lift_carry": "ckpt_skill_lift_carry_best.npz",
+    "place": "ckpt_skill_place_best.npz"
+  },
+  "expert_fallback": true,
+  "policy_pos_cap": 0.5,
+  "expert_cap": 0.0,
+  "grasp_obs_mask": true,
+  "perception": false,
+  "confirm_steps": 2,
+  "ckpt_sha256": {
+    "grasp": "831220423810686e",
+    "lift_carry": "7fea781e6d8fd8ab",
+    "place": "ca5eb00f12f91897"
+  },
+  "v35_switches": {
+    "EPR_V35_ANTI_WINDUP": "0",
+    "EPR_V35_SHIELD_ESCAPE": null,
+    "EPR_V35_ROT_CAP": null,
+    "EPR_V35_CONFIRM_HOLD": null,
+    "EPR_V35_OBSERVE_RESET": null,
+    "EPR_V35_EXPERT_FINISH_ALL": null,
+    "EPR_V35_MODEL_BOX_CAP": null,
+    "EPR_V35_EXPERT_CAP": null,
+    "EPR_V35_WRIST_DMIN_PRIM": null,
+    "EPR_V35_FIXED_SLOT": null
+  },
+  "shield": true,
+  "clamp": true,
+  "agents_loaded": [
+    "grasp",
+    "lift_carry",
+    "place"
+  ],
+  "episodes_detail": [
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950000,
+      "steps": 819,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 119.22,
+      "peak_step": 680,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 0,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 0,
+      "fail": "fell",
+      "wall_s": 15.57,
+      "model_steps": 780,
+      "expert_steps": 0,
+      "reset_seam_steps": 38,
+      "confirm_steps": 2,
+      "model_participation": {
+        "model_step_frac": 0.9535,
+        "expert_step_frac": 0.0,
+        "reset_seam_step_frac": 0.0465,
+        "boxes_by_model": 0,
+        "boxes_by_expert": 0
+      },
+      "attempts_per_box": {},
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=3deg) [box=0 attempt=1 target=clutter_box_03 held=False placed=0 prev_act_norm=0.00 at_observe={'right': True, 'left': True}]"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.36 at_observe={'right': False, 'left': False}]"
+        ]
+      ],
+      "events_by_box": {
+        "0": [
+          [
+            1,
+            0,
+            "enter",
+            "grasp (normal pose up_z=1.00 psi=3deg) [box=0 attempt=1 target=clutter_box_03 held=False placed=0 prev_act_norm=0.00 at_observe={'right': True, 'left': True}]"
+          ],
+          [
+            781,
+            0,
+            "fail",
+            "grasp: skill timeout (retry 1)"
+          ],
+          [
+            782,
+            0,
+            "enter",
+            "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.36 at_observe={'right': False, 'left': False}]"
+          ]
+        ]
+      },
+      "curriculum": 1,
+      "episode": 0
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950001,
+      "steps": 2378,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 2,
+      "active_count": 4,
+      "peak_force": 84.97,
+      "peak_step": 121,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 2,
+      "boxes_aborted": 0,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 1,
+      "fail": "fell",
+      "wall_s": 32.98,
+      "model_steps": 120,
+      "expert_steps": 1696,
+      "reset_seam_steps": 557,
+      "confirm_steps": 2,
+      "model_participation": {
+        "model_step_frac": 0.0506,
+        "expert_step_frac": 0.7147,
+        "reset_seam_step_frac": 0.2347,
+        "boxes_by_model": 0,
+        "boxes_by_expert": 2
+      },
+      "attempts_per_box": {
+        "0": 2,
+        "1": 1
+      },
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=4deg) [box=0 attempt=1 target=clutter_box_03 held=False placed=0 prev_act_norm=0.00 at_observe={'right': True, 'left': True}]"
+        ],
+        [
+          99,
+          0,
+          "success",
+          "grasp [box=0 attempt=1 skill_steps=98]"
+        ],
+        [
+          99,
+          0,
+          "enter",
+          "lift_carry (prev success) [box=0 attempt=1 target=clutter_box_03 held=True placed=0 prev_act_norm=1.01 at_observe={'right': False, 'left': False}]"
+        ],
+        [
+          123,
+          0,
+          "fail",
+          "lift_carry: dropped (retry 1)"
+        ],
+        [
+          124,
+          0,
+          "enter",
+          "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=0.61 at_observe={'right': False, 'left': False}]"
+        ],
+        [
+          424,
+          0,
+          "reset_observe_done",
+          "steps=301 reached=False"
+        ],
+        [
+          425,
+          0,
+          "enter",
+          "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': False}]"
+        ],
+        [
+          680,
+          0,
+          "reset_observe_done",
+          "steps=256 reached=True"
+        ],
+        [
+          681,
+          0,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=-0.02 psi=70deg) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+        ],
+        [
+          892,
+          0,
+          "box_done",
+          "expert [box=0 attempts=2 box_steps=892]"
+        ],
+        [
+          1361,
+          1,
+          "box_done",
+          "expert [box=1 attempts=1 box_steps=469]"
+        ]
+      ],
+      "events_by_box": {
+        "0": [
+          [
+            1,
+            0,
+            "enter",
+            "grasp (normal pose up_z=1.00 psi=4deg) [box=0 attempt=1 target=clutter_box_03 held=False placed=0 prev_act_norm=0.00 at_observe={'right': True, 'left': True}]"
+          ],
+          [
+            99,
+            0,
+            "success",
+            "grasp [box=0 attempt=1 skill_steps=98]"
+          ],
+          [
+            99,
+            0,
+            "enter",
+            "lift_carry (prev success) [box=0 attempt=1 target=clutter_box_03 held=True placed=0 prev_act_norm=1.01 at_observe={'right': False, 'left': False}]"
+          ],
+          [
+            123,
+            0,
+            "fail",
+            "lift_carry: dropped (retry 1)"
+          ],
+          [
+            124,
+            0,
+            "enter",
+            "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=0.61 at_observe={'right': False, 'left': False}]"
+          ],
+          [
+            424,
+            0,
+            "reset_observe_done",
+            "steps=301 reached=False"
+          ],
+          [
+            425,
+            0,
+            "enter",
+            "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': False}]"
+          ],
+          [
+            680,
+            0,
+            "reset_observe_done",
+            "steps=256 reached=True"
+          ],
+          [
+            681,
+            0,
+            "enter",
+            "expert (abnormal, orient deferred: up_z=-0.02 psi=70deg) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+          ],
+          [
+            892,
+            0,
+            "box_done",
+            "expert [box=0 attempts=2 box_steps=892]"
+          ]
+        ],
+        "1": [
+          [
+            1361,
+            1,
+            "box_done",
+            "expert [box=1 attempts=1 box_steps=469]"
+          ]
+        ]
+      },
+      "curriculum": 1,
+      "episode": 1
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950002,
+      "steps": 8999,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 31904.23,
+      "peak_step": 1206,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 0,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 1,
+      "fail": "force_over_18",
+      "wall_s": 153.26,
+      "model_steps": 1463,
+      "expert_steps": 7349,
+      "reset_seam_steps": 186,
+      "confirm_steps": 2,
+      "model_participation": {
+        "model_step_frac": 0.1626,
+        "expert_step_frac": 0.8167,
+        "reset_seam_step_frac": 0.0207,
+        "boxes_by_model": 0,
+        "boxes_by_expert": 0
+      },
+      "attempts_per_box": {},
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=11deg) [box=0 attempt=1 target=clutter_box_03 held=False placed=0 prev_act_norm=0.00 at_observe={'right': True, 'left': True}]"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': False, 'left': False}]"
+        ],
+        [
+          967,
+          0,
+          "reset_observe_done",
+          "steps=186 reached=True"
+        ],
+        [
+          968,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=11deg) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+        ],
+        [
+          1199,
+          0,
+          "force_over_18",
+          "cur_force=922.8N limit=18.0N (recorded, box continues)"
+        ],
+        [
+          1651,
+          0,
+          "fail",
+          "model box cap 1650 steps burned (box_steps=1651) -> expert rescue"
+        ],
+        [
+          1651,
+          0,
+          "enter",
+          "expert (model box cap) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.47 at_observe={'right': False, 'left': False}]"
+        ]
+      ],
+      "events_by_box": {
+        "0": [
+          [
+            1,
+            0,
+            "enter",
+            "grasp (normal pose up_z=1.00 psi=11deg) [box=0 attempt=1 target=clutter_box_03 held=False placed=0 prev_act_norm=0.00 at_observe={'right': True, 'left': True}]"
+          ],
+          [
+            781,
+            0,
+            "fail",
+            "grasp: skill timeout (retry 1)"
+          ],
+          [
+            782,
+            0,
+            "enter",
+            "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': False, 'left': False}]"
+          ],
+          [
+            967,
+            0,
+            "reset_observe_done",
+            "steps=186 reached=True"
+          ],
+          [
+            968,
+            0,
+            "enter",
+            "grasp (normal pose up_z=1.00 psi=11deg) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+          ],
+          [
+            1199,
+            0,
+            "force_over_18",
+            "cur_force=922.8N limit=18.0N (recorded, box continues)"
+          ],
+          [
+            1651,
+            0,
+            "fail",
+            "model box cap 1650 steps burned (box_steps=1651) -> expert rescue"
+          ],
+          [
+            1651,
+            0,
+            "enter",
+            "expert (model box cap) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.47 at_observe={'right': False, 'left': False}]"
+          ]
+        ]
+      },
+      "curriculum": 1,
+      "episode": 2
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950003,
+      "steps": 1178,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 734.25,
+      "peak_step": 1176,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 0,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 0,
+      "fail": "fell",
+      "wall_s": 21.45,
+      "model_steps": 1175,
+      "expert_steps": 0,
+      "reset_seam_steps": 0,
+      "confirm_steps": 2,
+      "model_participation": {
+        "model_step_frac": 1.0,
+        "expert_step_frac": 0.0,
+        "reset_seam_step_frac": 0.0,
+        "boxes_by_model": 0,
+        "boxes_by_expert": 0
+      },
+      "attempts_per_box": {},
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=5deg) [box=0 attempt=1 target=clutter_box_03 held=False placed=0 prev_act_norm=0.00 at_observe={'right': True, 'left': True}]"
+        ],
+        [
+          153,
+          0,
+          "success",
+          "grasp [box=0 attempt=1 skill_steps=152]"
+        ],
+        [
+          153,
+          0,
+          "enter",
+          "lift_carry (prev success) [box=0 attempt=1 target=clutter_box_01 held=True placed=0 prev_act_norm=1.06 at_observe={'right': False, 'left': False}]"
+        ],
+        [
+          412,
+          0,
+          "force_over_18",
+          "cur_force=21.1N limit=18.0N (recorded, box continues)"
+        ],
+        [
+          734,
+          0,
+          "fail",
+          "lift_carry: skill timeout (retry 1)"
+        ],
+        [
+          735,
+          0,
+          "enter",
+          "grasp (normal pose up_z=0.98 psi=-13deg) [box=0 attempt=2 target=clutter_box_01 held=True placed=0 prev_act_norm=1.22 at_observe={'right': False, 'left': False}]"
+        ]
+      ],
+      "events_by_box": {
+        "0": [
+          [
+            1,
+            0,
+            "enter",
+            "grasp (normal pose up_z=1.00 psi=5deg) [box=0 attempt=1 target=clutter_box_03 held=False placed=0 prev_act_norm=0.00 at_observe={'right': True, 'left': True}]"
+          ],
+          [
+            153,
+            0,
+            "success",
+            "grasp [box=0 attempt=1 skill_steps=152]"
+          ],
+          [
+            153,
+            0,
+            "enter",
+            "lift_carry (prev success) [box=0 attempt=1 target=clutter_box_01 held=True placed=0 prev_act_norm=1.06 at_observe={'right': False, 'left': False}]"
+          ],
+          [
+            412,
+            0,
+            "force_over_18",
+            "cur_force=21.1N limit=18.0N (recorded, box continues)"
+          ],
+          [
+            734,
+            0,
+            "fail",
+            "lift_carry: skill timeout (retry 1)"
+          ],
+          [
+            735,
+            0,
+            "enter",
+            "grasp (normal pose up_z=0.98 psi=-13deg) [box=0 attempt=2 target=clutter_box_01 held=True placed=0 prev_act_norm=1.22 at_observe={'right': False, 'left': False}]"
+          ]
+        ]
+      },
+      "curriculum": 1,
+      "episode": 3
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950004,
+      "steps": 2446,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 2,
+      "active_count": 4,
+      "peak_force": 42.46,
+      "peak_step": 849,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 2,
+      "boxes_aborted": 2,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 1,
+      "fail": "force_over_18",
+      "wall_s": 35.21,
+      "model_steps": 1560,
+      "expert_steps": 681,
+      "reset_seam_steps": 200,
+      "confirm_steps": 2,
+      "model_participation": {
+        "model_step_frac": 0.6391,
+        "expert_step_frac": 0.279,
+        "reset_seam_step_frac": 0.0819,
+        "boxes_by_model": 0,
+        "boxes_by_expert": 2
+      },
+      "attempts_per_box": {
+        "0": 3,
+        "1": 1,
+        "2": 1,
+        "3": 1
+      },
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=4deg) [box=0 attempt=1 target=clutter_box_03 held=False placed=0 prev_act_norm=0.00 at_observe={'right': True, 'left': True}]"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.07 at_observe={'right': False, 'left': False}]"
+        ],
+        [
+          822,
+          0,
+          "reset_observe_done",
+          "steps=41 reached=True"
+        ],
+        [
+          823,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=4deg) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+        ],
+        [
+          1603,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 2)"
+        ],
+        [
+          1604,
+          0,
+          "enter",
+          "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=3 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': False, 'left': False}]"
+        ],
+        [
+          1762,
+          0,
+          "reset_observe_done",
+          "steps=159 reached=True"
+        ],
+        [
+          1763,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=4deg) [box=0 attempt=3 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+        ],
+        [
+          1763,
+          0,
+          "fail",
+          "model box cap 1650 steps burned (box_steps=1763) -> expert rescue"
+        ],
+        [
+          1763,
+          0,
+          "enter",
+          "expert (model box cap) [box=0 attempt=3 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+        ],
+        [
+          2188,
+          0,
+          "box_done",
+          "expert [box=0 attempts=3 box_steps=2188]"
+        ],
+        [
+          2433,
+          1,
+          "box_done",
+          "expert [box=1 attempts=1 box_steps=245]"
+        ],
+        [
+          2447,
+          2,
+          "fail",
+          "expert done/failed: {'right': ('done', None), 'left': ('done', 'no_target')}"
+        ],
+        [
+          2447,
+          2,
+          "box_done",
+          "aborted [box=2 attempts=1 box_steps=14]"
+        ],
+        [
+          2447,
+          3,
+          "box_done",
+          "aborted [box=3 attempts=1 box_steps=0]"
+        ]
+      ],
+      "events_by_box": {
+        "0": [
+          [
+            1,
+            0,
+            "enter",
+            "grasp (normal pose up_z=1.00 psi=4deg) [box=0 attempt=1 target=clutter_box_03 held=False placed=0 prev_act_norm=0.00 at_observe={'right': True, 'left': True}]"
+          ],
+          [
+            781,
+            0,
+            "fail",
+            "grasp: skill timeout (retry 1)"
+          ],
+          [
+            782,
+            0,
+            "enter",
+            "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.07 at_observe={'right': False, 'left': False}]"
+          ],
+          [
+            822,
+            0,
+            "reset_observe_done",
+            "steps=41 reached=True"
+          ],
+          [
+            823,
+            0,
+            "enter",
+            "grasp (normal pose up_z=1.00 psi=4deg) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+          ],
+          [
+            1603,
+            0,
+            "fail",
+            "grasp: skill timeout (retry 2)"
+          ],
+          [
+            1604,
+            0,
+            "enter",
+            "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=3 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': False, 'left': False}]"
+          ],
+          [
+            1762,
+            0,
+            "reset_observe_done",
+            "steps=159 reached=True"
+          ],
+          [
+            1763,
+            0,
+            "enter",
+            "grasp (normal pose up_z=1.00 psi=4deg) [box=0 attempt=3 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+          ],
+          [
+            1763,
+            0,
+            "fail",
+            "model box cap 1650 steps burned (box_steps=1763) -> expert rescue"
+          ],
+          [
+            1763,
+            0,
+            "enter",
+            "expert (model box cap) [box=0 attempt=3 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+          ],
+          [
+            2188,
+            0,
+            "box_done",
+            "expert [box=0 attempts=3 box_steps=2188]"
+          ]
+        ],
+        "1": [
+          [
+            2433,
+            1,
+            "box_done",
+            "expert [box=1 attempts=1 box_steps=245]"
+          ]
+        ],
+        "2": [
+          [
+            2447,
+            2,
+            "fail",
+            "expert done/failed: {'right': ('done', None), 'left': ('done', 'no_target')}"
+          ],
+          [
+            2447,
+            2,
+            "box_done",
+            "aborted [box=2 attempts=1 box_steps=14]"
+          ]
+        ],
+        "3": [
+          [
+            2447,
+            3,
+            "box_done",
+            "aborted [box=3 attempts=1 box_steps=0]"
+          ]
+        ]
+      },
+      "curriculum": 1,
+      "episode": 4
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950005,
+      "steps": 1710,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 65.01,
+      "peak_step": 556,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 0,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 1,
+      "fail": "fell",
+      "wall_s": 32.49,
+      "model_steps": 1543,
+      "expert_steps": 59,
+      "reset_seam_steps": 106,
+      "confirm_steps": 2,
+      "model_participation": {
+        "model_step_frac": 0.9034,
+        "expert_step_frac": 0.0345,
+        "reset_seam_step_frac": 0.0621,
+        "boxes_by_model": 0,
+        "boxes_by_expert": 0
+      },
+      "attempts_per_box": {},
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=3deg) [box=0 attempt=1 target=clutter_box_03 held=False placed=0 prev_act_norm=0.00 at_observe={'right': True, 'left': True}]"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.39 at_observe={'right': False, 'left': False}]"
+        ],
+        [
+          887,
+          0,
+          "reset_observe_done",
+          "steps=106 reached=True"
+        ],
+        [
+          888,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=3deg) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+        ],
+        [
+          1651,
+          0,
+          "fail",
+          "model box cap 1650 steps burned (box_steps=1651) -> expert rescue"
+        ],
+        [
+          1651,
+          0,
+          "enter",
+          "expert (model box cap) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.11 at_observe={'right': False, 'left': False}]"
+        ]
+      ],
+      "events_by_box": {
+        "0": [
+          [
+            1,
+            0,
+            "enter",
+            "grasp (normal pose up_z=1.00 psi=3deg) [box=0 attempt=1 target=clutter_box_03 held=False placed=0 prev_act_norm=0.00 at_observe={'right': True, 'left': True}]"
+          ],
+          [
+            781,
+            0,
+            "fail",
+            "grasp: skill timeout (retry 1)"
+          ],
+          [
+            782,
+            0,
+            "enter",
+            "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.39 at_observe={'right': False, 'left': False}]"
+          ],
+          [
+            887,
+            0,
+            "reset_observe_done",
+            "steps=106 reached=True"
+          ],
+          [
+            888,
+            0,
+            "enter",
+            "grasp (normal pose up_z=1.00 psi=3deg) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+          ],
+          [
+            1651,
+            0,
+            "fail",
+            "model box cap 1650 steps burned (box_steps=1651) -> expert rescue"
+          ],
+          [
+            1651,
+            0,
+            "enter",
+            "expert (model box cap) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.11 at_observe={'right': False, 'left': False}]"
+          ]
+        ]
+      },
+      "curriculum": 1,
+      "episode": 5
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950006,
+      "steps": 2070,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 4321.77,
+      "peak_step": 2065,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 0,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 1,
+      "fail": "fell",
+      "wall_s": 31.27,
+      "model_steps": 1583,
+      "expert_steps": 419,
+      "reset_seam_steps": 64,
+      "confirm_steps": 2,
+      "model_participation": {
+        "model_step_frac": 0.7662,
+        "expert_step_frac": 0.2028,
+        "reset_seam_step_frac": 0.031,
+        "boxes_by_model": 0,
+        "boxes_by_expert": 0
+      },
+      "attempts_per_box": {},
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=2deg) [box=0 attempt=1 target=clutter_box_03 held=False placed=0 prev_act_norm=0.00 at_observe={'right': True, 'left': True}]"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.16 at_observe={'right': False, 'left': False}]"
+        ],
+        [
+          817,
+          0,
+          "reset_observe_done",
+          "steps=36 reached=True"
+        ],
+        [
+          818,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=2deg) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+        ],
+        [
+          1459,
+          0,
+          "force_over_18",
+          "cur_force=28.2N limit=18.0N (recorded, box continues)"
+        ],
+        [
+          1598,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 2)"
+        ],
+        [
+          1599,
+          0,
+          "enter",
+          "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=3 target=clutter_box_03 held=False placed=0 prev_act_norm=1.38 at_observe={'right': False, 'left': False}]"
+        ],
+        [
+          1626,
+          0,
+          "reset_observe_done",
+          "steps=28 reached=True"
+        ],
+        [
+          1627,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-1deg) [box=0 attempt=3 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+        ],
+        [
+          1651,
+          0,
+          "fail",
+          "model box cap 1650 steps burned (box_steps=1651) -> expert rescue"
+        ],
+        [
+          1651,
+          0,
+          "enter",
+          "expert (model box cap) [box=0 attempt=3 target=clutter_box_03 held=False placed=0 prev_act_norm=1.44 at_observe={'right': False, 'left': False}]"
+        ]
+      ],
+      "events_by_box": {
+        "0": [
+          [
+            1,
+            0,
+            "enter",
+            "grasp (normal pose up_z=1.00 psi=2deg) [box=0 attempt=1 target=clutter_box_03 held=False placed=0 prev_act_norm=0.00 at_observe={'right': True, 'left': True}]"
+          ],
+          [
+            781,
+            0,
+            "fail",
+            "grasp: skill timeout (retry 1)"
+          ],
+          [
+            782,
+            0,
+            "enter",
+            "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.16 at_observe={'right': False, 'left': False}]"
+          ],
+          [
+            817,
+            0,
+            "reset_observe_done",
+            "steps=36 reached=True"
+          ],
+          [
+            818,
+            0,
+            "enter",
+            "grasp (normal pose up_z=1.00 psi=2deg) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+          ],
+          [
+            1459,
+            0,
+            "force_over_18",
+            "cur_force=28.2N limit=18.0N (recorded, box continues)"
+          ],
+          [
+            1598,
+            0,
+            "fail",
+            "grasp: skill timeout (retry 2)"
+          ],
+          [
+            1599,
+            0,
+            "enter",
+            "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=3 target=clutter_box_03 held=False placed=0 prev_act_norm=1.38 at_observe={'right': False, 'left': False}]"
+          ],
+          [
+            1626,
+            0,
+            "reset_observe_done",
+            "steps=28 reached=True"
+          ],
+          [
+            1627,
+            0,
+            "enter",
+            "grasp (normal pose up_z=1.00 psi=-1deg) [box=0 attempt=3 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+          ],
+          [
+            1651,
+            0,
+            "fail",
+            "model box cap 1650 steps burned (box_steps=1651) -> expert rescue"
+          ],
+          [
+            1651,
+            0,
+            "enter",
+            "expert (model box cap) [box=0 attempt=3 target=clutter_box_03 held=False placed=0 prev_act_norm=1.44 at_observe={'right': False, 'left': False}]"
+          ]
+        ]
+      },
+      "curriculum": 1,
+      "episode": 6
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950007,
+      "steps": 2630,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 2,
+      "active_count": 4,
+      "peak_force": 51.61,
+      "peak_step": 615,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 2,
+      "boxes_aborted": 2,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 1,
+      "fail": "force_over_18",
+      "wall_s": 36.65,
+      "model_steps": 1560,
+      "expert_steps": 644,
+      "reset_seam_steps": 421,
+      "confirm_steps": 2,
+      "model_participation": {
+        "model_step_frac": 0.5943,
+        "expert_step_frac": 0.2453,
+        "reset_seam_step_frac": 0.1604,
+        "boxes_by_model": 0,
+        "boxes_by_expert": 2
+      },
+      "attempts_per_box": {
+        "0": 3,
+        "1": 1,
+        "2": 1,
+        "3": 1
+      },
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-2deg) [box=0 attempt=1 target=clutter_box_03 held=False placed=0 prev_act_norm=0.00 at_observe={'right': True, 'left': True}]"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': False, 'left': False}]"
+        ],
+        [
+          820,
+          0,
+          "reset_observe_done",
+          "steps=39 reached=True"
+        ],
+        [
+          821,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-2deg) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+        ],
+        [
+          1601,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 2)"
+        ],
+        [
+          1602,
+          0,
+          "enter",
+          "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=3 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': False, 'left': False}]"
+        ],
+        [
+          1902,
+          0,
+          "reset_observe_done",
+          "steps=301 reached=False"
+        ],
+        [
+          1903,
+          0,
+          "enter",
+          "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=3 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': False}]"
+        ],
+        [
+          1983,
+          0,
+          "reset_observe_done",
+          "steps=81 reached=True"
+        ],
+        [
+          1984,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-2deg) [box=0 attempt=3 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+        ],
+        [
+          1984,
+          0,
+          "fail",
+          "model box cap 1650 steps burned (box_steps=1984) -> expert rescue"
+        ],
+        [
+          1984,
+          0,
+          "enter",
+          "expert (model box cap) [box=0 attempt=3 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+        ],
+        [
+          2198,
+          0,
+          "box_done",
+          "expert [box=0 attempts=3 box_steps=2198]"
+        ],
+        [
+          2438,
+          1,
+          "box_done",
+          "expert [box=1 attempts=1 box_steps=240]"
+        ],
+        [
+          2631,
+          2,
+          "fail",
+          "expert done/failed: {'right': ('done', None), 'left': ('done', 'no_target')}"
+        ],
+        [
+          2631,
+          2,
+          "box_done",
+          "aborted [box=2 attempts=1 box_steps=193]"
+        ],
+        [
+          2631,
+          3,
+          "box_done",
+          "aborted [box=3 attempts=1 box_steps=0]"
+        ]
+      ],
+      "events_by_box": {
+        "0": [
+          [
+            1,
+            0,
+            "enter",
+            "grasp (normal pose up_z=1.00 psi=-2deg) [box=0 attempt=1 target=clutter_box_03 held=False placed=0 prev_act_norm=0.00 at_observe={'right': True, 'left': True}]"
+          ],
+          [
+            781,
+            0,
+            "fail",
+            "grasp: skill timeout (retry 1)"
+          ],
+          [
+            782,
+            0,
+            "enter",
+            "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': False, 'left': False}]"
+          ],
+          [
+            820,
+            0,
+            "reset_observe_done",
+            "steps=39 reached=True"
+          ],
+          [
+            821,
+            0,
+            "enter",
+            "grasp (normal pose up_z=1.00 psi=-2deg) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+          ],
+          [
+            1601,
+            0,
+            "fail",
+            "grasp: skill timeout (retry 2)"
+          ],
+          [
+            1602,
+            0,
+            "enter",
+            "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=3 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': False, 'left': False}]"
+          ],
+          [
+            1902,
+            0,
+            "reset_observe_done",
+            "steps=301 reached=False"
+          ],
+          [
+            1903,
+            0,
+            "enter",
+            "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=3 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': False}]"
+          ],
+          [
+            1983,
+            0,
+            "reset_observe_done",
+            "steps=81 reached=True"
+          ],
+          [
+            1984,
+            0,
+            "enter",
+            "grasp (normal pose up_z=1.00 psi=-2deg) [box=0 attempt=3 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+          ],
+          [
+            1984,
+            0,
+            "fail",
+            "model box cap 1650 steps burned (box_steps=1984) -> expert rescue"
+          ],
+          [
+            1984,
+            0,
+            "enter",
+            "expert (model box cap) [box=0 attempt=3 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+          ],
+          [
+            2198,
+            0,
+            "box_done",
+            "expert [box=0 attempts=3 box_steps=2198]"
+          ]
+        ],
+        "1": [
+          [
+            2438,
+            1,
+            "box_done",
+            "expert [box=1 attempts=1 box_steps=240]"
+          ]
+        ],
+        "2": [
+          [
+            2631,
+            2,
+            "fail",
+            "expert done/failed: {'right': ('done', None), 'left': ('done', 'no_target')}"
+          ],
+          [
+            2631,
+            2,
+            "box_done",
+            "aborted [box=2 attempts=1 box_steps=193]"
+          ]
+        ],
+        "3": [
+          [
+            2631,
+            3,
+            "box_done",
+            "aborted [box=3 attempts=1 box_steps=0]"
+          ]
+        ]
+      },
+      "curriculum": 1,
+      "episode": 7
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950008,
+      "steps": 3335,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 4593.4,
+      "peak_step": 1861,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 0,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 1,
+      "fail": "fell",
+      "wall_s": 53.47,
+      "model_steps": 1462,
+      "expert_steps": 1684,
+      "reset_seam_steps": 187,
+      "confirm_steps": 2,
+      "model_participation": {
+        "model_step_frac": 0.4386,
+        "expert_step_frac": 0.5053,
+        "reset_seam_step_frac": 0.0561,
+        "boxes_by_model": 0,
+        "boxes_by_expert": 0
+      },
+      "attempts_per_box": {},
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=2deg) [box=0 attempt=1 target=clutter_box_03 held=False placed=0 prev_act_norm=0.00 at_observe={'right': True, 'left': True}]"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.20 at_observe={'right': False, 'left': False}]"
+        ],
+        [
+          872,
+          0,
+          "reset_observe_done",
+          "steps=91 reached=True"
+        ],
+        [
+          873,
+          0,
+          "enter",
+          "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': False}]"
+        ],
+        [
+          968,
+          0,
+          "reset_observe_done",
+          "steps=96 reached=True"
+        ],
+        [
+          969,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-3deg) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+        ],
+        [
+          1651,
+          0,
+          "fail",
+          "model box cap 1650 steps burned (box_steps=1651) -> expert rescue"
+        ],
+        [
+          1651,
+          0,
+          "enter",
+          "expert (model box cap) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.40 at_observe={'right': False, 'left': False}]"
+        ],
+        [
+          1889,
+          0,
+          "force_over_18",
+          "cur_force=33.4N limit=18.0N (recorded, box continues)"
+        ]
+      ],
+      "events_by_box": {
+        "0": [
+          [
+            1,
+            0,
+            "enter",
+            "grasp (normal pose up_z=1.00 psi=2deg) [box=0 attempt=1 target=clutter_box_03 held=False placed=0 prev_act_norm=0.00 at_observe={'right': True, 'left': True}]"
+          ],
+          [
+            781,
+            0,
+            "fail",
+            "grasp: skill timeout (retry 1)"
+          ],
+          [
+            782,
+            0,
+            "enter",
+            "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.20 at_observe={'right': False, 'left': False}]"
+          ],
+          [
+            872,
+            0,
+            "reset_observe_done",
+            "steps=91 reached=True"
+          ],
+          [
+            873,
+            0,
+            "enter",
+            "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': False}]"
+          ],
+          [
+            968,
+            0,
+            "reset_observe_done",
+            "steps=96 reached=True"
+          ],
+          [
+            969,
+            0,
+            "enter",
+            "grasp (normal pose up_z=1.00 psi=-3deg) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+          ],
+          [
+            1651,
+            0,
+            "fail",
+            "model box cap 1650 steps burned (box_steps=1651) -> expert rescue"
+          ],
+          [
+            1651,
+            0,
+            "enter",
+            "expert (model box cap) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.40 at_observe={'right': False, 'left': False}]"
+          ],
+          [
+            1889,
+            0,
+            "force_over_18",
+            "cur_force=33.4N limit=18.0N (recorded, box continues)"
+          ]
+        ]
+      },
+      "curriculum": 1,
+      "episode": 8
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950009,
+      "steps": 4113,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 9187.68,
+      "peak_step": 1390,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 4,
+      "boxes_force_failed": 1,
+      "expert_fallbacks": 1,
+      "fail": "force_over_18",
+      "wall_s": 63.75,
+      "model_steps": 1615,
+      "expert_steps": 2462,
+      "reset_seam_steps": 32,
+      "confirm_steps": 2,
+      "model_participation": {
+        "model_step_frac": 0.393,
+        "expert_step_frac": 0.5992,
+        "reset_seam_step_frac": 0.0078,
+        "boxes_by_model": 0,
+        "boxes_by_expert": 0
+      },
+      "attempts_per_box": {
+        "0": 2,
+        "1": 1,
+        "2": 1,
+        "3": 1
+      },
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=7deg) [box=0 attempt=1 target=clutter_box_03 held=False placed=0 prev_act_norm=0.00 at_observe={'right': True, 'left': True}]"
+        ],
+        [
+          269,
+          0,
+          "success",
+          "grasp [box=0 attempt=1 skill_steps=268]"
+        ],
+        [
+          269,
+          0,
+          "enter",
+          "lift_carry (prev success) [box=0 attempt=1 target=clutter_box_01 held=True placed=0 prev_act_norm=1.08 at_observe={'right': False, 'left': False}]"
+        ],
+        [
+          850,
+          0,
+          "fail",
+          "lift_carry: skill timeout (retry 1)"
+        ],
+        [
+          851,
+          0,
+          "enter",
+          "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': False, 'left': False}]"
+        ],
+        [
+          882,
+          0,
+          "reset_observe_done",
+          "steps=32 reached=True"
+        ],
+        [
+          883,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=7deg) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+        ],
+        [
+          1109,
+          0,
+          "force_over_18",
+          "cur_force=1151.5N limit=18.0N (recorded, box continues)"
+        ],
+        [
+          1651,
+          0,
+          "fail",
+          "model box cap 1650 steps burned (box_steps=1651) -> expert rescue"
+        ],
+        [
+          1651,
+          0,
+          "enter",
+          "expert (model box cap) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': False, 'left': False}]"
+        ],
+        [
+          4114,
+          0,
+          "fail",
+          "expert done/failed: {'right': ('done', 'over_force'), 'left': ('done', 'no_target')}"
+        ],
+        [
+          4114,
+          0,
+          "box_done",
+          "aborted [box=0 attempts=2 box_steps=4114]"
+        ],
+        [
+          4114,
+          1,
+          "box_done",
+          "aborted [box=1 attempts=1 box_steps=0]"
+        ],
+        [
+          4114,
+          2,
+          "box_done",
+          "aborted [box=2 attempts=1 box_steps=0]"
+        ],
+        [
+          4114,
+          3,
+          "box_done",
+          "aborted [box=3 attempts=1 box_steps=0]"
+        ]
+      ],
+      "events_by_box": {
+        "0": [
+          [
+            1,
+            0,
+            "enter",
+            "grasp (normal pose up_z=1.00 psi=7deg) [box=0 attempt=1 target=clutter_box_03 held=False placed=0 prev_act_norm=0.00 at_observe={'right': True, 'left': True}]"
+          ],
+          [
+            269,
+            0,
+            "success",
+            "grasp [box=0 attempt=1 skill_steps=268]"
+          ],
+          [
+            269,
+            0,
+            "enter",
+            "lift_carry (prev success) [box=0 attempt=1 target=clutter_box_01 held=True placed=0 prev_act_norm=1.08 at_observe={'right': False, 'left': False}]"
+          ],
+          [
+            850,
+            0,
+            "fail",
+            "lift_carry: skill timeout (retry 1)"
+          ],
+          [
+            851,
+            0,
+            "enter",
+            "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': False, 'left': False}]"
+          ],
+          [
+            882,
+            0,
+            "reset_observe_done",
+            "steps=32 reached=True"
+          ],
+          [
+            883,
+            0,
+            "enter",
+            "grasp (normal pose up_z=1.00 psi=7deg) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+          ],
+          [
+            1109,
+            0,
+            "force_over_18",
+            "cur_force=1151.5N limit=18.0N (recorded, box continues)"
+          ],
+          [
+            1651,
+            0,
+            "fail",
+            "model box cap 1650 steps burned (box_steps=1651) -> expert rescue"
+          ],
+          [
+            1651,
+            0,
+            "enter",
+            "expert (model box cap) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': False, 'left': False}]"
+          ],
+          [
+            4114,
+            0,
+            "fail",
+            "expert done/failed: {'right': ('done', 'over_force'), 'left': ('done', 'no_target')}"
+          ],
+          [
+            4114,
+            0,
+            "box_done",
+            "aborted [box=0 attempts=2 box_steps=4114]"
+          ]
+        ],
+        "1": [
+          [
+            4114,
+            1,
+            "box_done",
+            "aborted [box=1 attempts=1 box_steps=0]"
+          ]
+        ],
+        "2": [
+          [
+            4114,
+            2,
+            "box_done",
+            "aborted [box=2 attempts=1 box_steps=0]"
+          ]
+        ],
+        "3": [
+          [
+            4114,
+            3,
+            "box_done",
+            "aborted [box=3 attempts=1 box_steps=0]"
+          ]
+        ]
+      },
+      "curriculum": 1,
+      "episode": 9
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950010,
+      "steps": 2284,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 1994.08,
+      "peak_step": 1837,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 4,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 1,
+      "fail": "force_over_18",
+      "wall_s": 36.92,
+      "model_steps": 1560,
+      "expert_steps": 644,
+      "reset_seam_steps": 78,
+      "confirm_steps": 2,
+      "model_participation": {
+        "model_step_frac": 0.6836,
+        "expert_step_frac": 0.2822,
+        "reset_seam_step_frac": 0.0342,
+        "boxes_by_model": 0,
+        "boxes_by_expert": 0
+      },
+      "attempts_per_box": {
+        "0": 3,
+        "1": 1,
+        "2": 1,
+        "3": 1
+      },
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=11deg) [box=0 attempt=1 target=clutter_box_03 held=False placed=0 prev_act_norm=0.00 at_observe={'right': True, 'left': True}]"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.38 at_observe={'right': False, 'left': False}]"
+        ],
+        [
+          819,
+          0,
+          "reset_observe_done",
+          "steps=38 reached=True"
+        ],
+        [
+          820,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=11deg) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+        ],
+        [
+          1600,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 2)"
+        ],
+        [
+          1601,
+          0,
+          "enter",
+          "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=3 target=clutter_box_03 held=False placed=0 prev_act_norm=1.37 at_observe={'right': False, 'left': False}]"
+        ],
+        [
+          1640,
+          0,
+          "reset_observe_done",
+          "steps=40 reached=True"
+        ],
+        [
+          1641,
+          0,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=0.00 psi=104deg) [box=0 attempt=3 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+        ],
+        [
+          2285,
+          0,
+          "fail",
+          "expert done/failed: {'right': ('done', 'no_target'), 'left': ('done', 'descend_contact')}"
+        ],
+        [
+          2285,
+          0,
+          "box_done",
+          "aborted [box=0 attempts=3 box_steps=2285]"
+        ],
+        [
+          2285,
+          1,
+          "box_done",
+          "aborted [box=1 attempts=1 box_steps=0]"
+        ],
+        [
+          2285,
+          2,
+          "box_done",
+          "aborted [box=2 attempts=1 box_steps=0]"
+        ],
+        [
+          2285,
+          3,
+          "box_done",
+          "aborted [box=3 attempts=1 box_steps=0]"
+        ]
+      ],
+      "events_by_box": {
+        "0": [
+          [
+            1,
+            0,
+            "enter",
+            "grasp (normal pose up_z=1.00 psi=11deg) [box=0 attempt=1 target=clutter_box_03 held=False placed=0 prev_act_norm=0.00 at_observe={'right': True, 'left': True}]"
+          ],
+          [
+            781,
+            0,
+            "fail",
+            "grasp: skill timeout (retry 1)"
+          ],
+          [
+            782,
+            0,
+            "enter",
+            "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.38 at_observe={'right': False, 'left': False}]"
+          ],
+          [
+            819,
+            0,
+            "reset_observe_done",
+            "steps=38 reached=True"
+          ],
+          [
+            820,
+            0,
+            "enter",
+            "grasp (normal pose up_z=1.00 psi=11deg) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+          ],
+          [
+            1600,
+            0,
+            "fail",
+            "grasp: skill timeout (retry 2)"
+          ],
+          [
+            1601,
+            0,
+            "enter",
+            "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=3 target=clutter_box_03 held=False placed=0 prev_act_norm=1.37 at_observe={'right': False, 'left': False}]"
+          ],
+          [
+            1640,
+            0,
+            "reset_observe_done",
+            "steps=40 reached=True"
+          ],
+          [
+            1641,
+            0,
+            "enter",
+            "expert (abnormal, orient deferred: up_z=0.00 psi=104deg) [box=0 attempt=3 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+          ],
+          [
+            2285,
+            0,
+            "fail",
+            "expert done/failed: {'right': ('done', 'no_target'), 'left': ('done', 'descend_contact')}"
+          ],
+          [
+            2285,
+            0,
+            "box_done",
+            "aborted [box=0 attempts=3 box_steps=2285]"
+          ]
+        ],
+        "1": [
+          [
+            2285,
+            1,
+            "box_done",
+            "aborted [box=1 attempts=1 box_steps=0]"
+          ]
+        ],
+        "2": [
+          [
+            2285,
+            2,
+            "box_done",
+            "aborted [box=2 attempts=1 box_steps=0]"
+          ]
+        ],
+        "3": [
+          [
+            2285,
+            3,
+            "box_done",
+            "aborted [box=3 attempts=1 box_steps=0]"
+          ]
+        ]
+      },
+      "curriculum": 1,
+      "episode": 10
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950011,
+      "steps": 574,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 30.4,
+      "peak_step": 543,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 0,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 1,
+      "fail": "fell",
+      "wall_s": 8.46,
+      "model_steps": 506,
+      "expert_steps": 11,
+      "reset_seam_steps": 54,
+      "confirm_steps": 2,
+      "model_participation": {
+        "model_step_frac": 0.8862,
+        "expert_step_frac": 0.0193,
+        "reset_seam_step_frac": 0.0946,
+        "boxes_by_model": 0,
+        "boxes_by_expert": 0
+      },
+      "attempts_per_box": {},
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-2deg) [box=0 attempt=1 target=clutter_box_03 held=False placed=0 prev_act_norm=0.00 at_observe={'right': True, 'left': True}]"
+        ],
+        [
+          470,
+          0,
+          "success",
+          "grasp [box=0 attempt=1 skill_steps=469]"
+        ],
+        [
+          470,
+          0,
+          "enter",
+          "lift_carry (prev success) [box=0 attempt=1 target=clutter_box_03 held=True placed=0 prev_act_norm=1.02 at_observe={'right': False, 'left': False}]"
+        ],
+        [
+          509,
+          0,
+          "fail",
+          "lift_carry: dropped (retry 1)"
+        ],
+        [
+          510,
+          0,
+          "enter",
+          "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.01 at_observe={'right': False, 'left': False}]"
+        ],
+        [
+          561,
+          0,
+          "reset_observe_done",
+          "steps=52 reached=True"
+        ],
+        [
+          562,
+          0,
+          "enter",
+          "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': False}]"
+        ],
+        [
+          563,
+          0,
+          "reset_observe_done",
+          "steps=2 reached=True"
+        ],
+        [
+          564,
+          0,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=0.34 psi=8deg) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+        ]
+      ],
+      "events_by_box": {
+        "0": [
+          [
+            1,
+            0,
+            "enter",
+            "grasp (normal pose up_z=1.00 psi=-2deg) [box=0 attempt=1 target=clutter_box_03 held=False placed=0 prev_act_norm=0.00 at_observe={'right': True, 'left': True}]"
+          ],
+          [
+            470,
+            0,
+            "success",
+            "grasp [box=0 attempt=1 skill_steps=469]"
+          ],
+          [
+            470,
+            0,
+            "enter",
+            "lift_carry (prev success) [box=0 attempt=1 target=clutter_box_03 held=True placed=0 prev_act_norm=1.02 at_observe={'right': False, 'left': False}]"
+          ],
+          [
+            509,
+            0,
+            "fail",
+            "lift_carry: dropped (retry 1)"
+          ],
+          [
+            510,
+            0,
+            "enter",
+            "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.01 at_observe={'right': False, 'left': False}]"
+          ],
+          [
+            561,
+            0,
+            "reset_observe_done",
+            "steps=52 reached=True"
+          ],
+          [
+            562,
+            0,
+            "enter",
+            "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': False}]"
+          ],
+          [
+            563,
+            0,
+            "reset_observe_done",
+            "steps=2 reached=True"
+          ],
+          [
+            564,
+            0,
+            "enter",
+            "expert (abnormal, orient deferred: up_z=0.34 psi=8deg) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+          ]
+        ]
+      },
+      "curriculum": 1,
+      "episode": 11
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950012,
+      "steps": 4649,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 55.73,
+      "peak_step": 1004,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 4,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 1,
+      "fail": "force_over_18",
+      "wall_s": 68.49,
+      "model_steps": 1548,
+      "expert_steps": 2998,
+      "reset_seam_steps": 101,
+      "confirm_steps": 2,
+      "model_participation": {
+        "model_step_frac": 0.3331,
+        "expert_step_frac": 0.6451,
+        "reset_seam_step_frac": 0.0217,
+        "boxes_by_model": 0,
+        "boxes_by_expert": 0
+      },
+      "attempts_per_box": {
+        "0": 2,
+        "1": 1,
+        "2": 1,
+        "3": 1
+      },
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=9deg) [box=0 attempt=1 target=clutter_box_03 held=False placed=0 prev_act_norm=0.00 at_observe={'right': True, 'left': True}]"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.06 at_observe={'right': False, 'left': False}]"
+        ],
+        [
+          882,
+          0,
+          "reset_observe_done",
+          "steps=101 reached=True"
+        ],
+        [
+          883,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=9deg) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+        ],
+        [
+          1651,
+          0,
+          "fail",
+          "model box cap 1650 steps burned (box_steps=1651) -> expert rescue"
+        ],
+        [
+          1651,
+          0,
+          "enter",
+          "expert (model box cap) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.44 at_observe={'right': False, 'left': False}]"
+        ],
+        [
+          4650,
+          0,
+          "fail",
+          "expert done/failed: {'right': ('done', 'no_target'), 'left': ('done', 'close_failed')}"
+        ],
+        [
+          4650,
+          0,
+          "box_done",
+          "aborted [box=0 attempts=2 box_steps=4650]"
+        ],
+        [
+          4650,
+          1,
+          "box_done",
+          "aborted [box=1 attempts=1 box_steps=0]"
+        ],
+        [
+          4650,
+          2,
+          "box_done",
+          "aborted [box=2 attempts=1 box_steps=0]"
+        ],
+        [
+          4650,
+          3,
+          "box_done",
+          "aborted [box=3 attempts=1 box_steps=0]"
+        ]
+      ],
+      "events_by_box": {
+        "0": [
+          [
+            1,
+            0,
+            "enter",
+            "grasp (normal pose up_z=1.00 psi=9deg) [box=0 attempt=1 target=clutter_box_03 held=False placed=0 prev_act_norm=0.00 at_observe={'right': True, 'left': True}]"
+          ],
+          [
+            781,
+            0,
+            "fail",
+            "grasp: skill timeout (retry 1)"
+          ],
+          [
+            782,
+            0,
+            "enter",
+            "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.06 at_observe={'right': False, 'left': False}]"
+          ],
+          [
+            882,
+            0,
+            "reset_observe_done",
+            "steps=101 reached=True"
+          ],
+          [
+            883,
+            0,
+            "enter",
+            "grasp (normal pose up_z=1.00 psi=9deg) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+          ],
+          [
+            1651,
+            0,
+            "fail",
+            "model box cap 1650 steps burned (box_steps=1651) -> expert rescue"
+          ],
+          [
+            1651,
+            0,
+            "enter",
+            "expert (model box cap) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.44 at_observe={'right': False, 'left': False}]"
+          ],
+          [
+            4650,
+            0,
+            "fail",
+            "expert done/failed: {'right': ('done', 'no_target'), 'left': ('done', 'close_failed')}"
+          ],
+          [
+            4650,
+            0,
+            "box_done",
+            "aborted [box=0 attempts=2 box_steps=4650]"
+          ]
+        ],
+        "1": [
+          [
+            4650,
+            1,
+            "box_done",
+            "aborted [box=1 attempts=1 box_steps=0]"
+          ]
+        ],
+        "2": [
+          [
+            4650,
+            2,
+            "box_done",
+            "aborted [box=2 attempts=1 box_steps=0]"
+          ]
+        ],
+        "3": [
+          [
+            4650,
+            3,
+            "box_done",
+            "aborted [box=3 attempts=1 box_steps=0]"
+          ]
+        ]
+      },
+      "curriculum": 1,
+      "episode": 12
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950013,
+      "steps": 967,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 4464.77,
+      "peak_step": 907,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 0,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 0,
+      "fail": "fell",
+      "wall_s": 15.27,
+      "model_steps": 780,
+      "expert_steps": 0,
+      "reset_seam_steps": 186,
+      "confirm_steps": 2,
+      "model_participation": {
+        "model_step_frac": 0.8075,
+        "expert_step_frac": 0.0,
+        "reset_seam_step_frac": 0.1925,
+        "boxes_by_model": 0,
+        "boxes_by_expert": 0
+      },
+      "attempts_per_box": {},
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=1deg) [box=0 attempt=1 target=clutter_box_03 held=False placed=0 prev_act_norm=0.00 at_observe={'right': True, 'left': True}]"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.07 at_observe={'right': False, 'left': False}]"
+        ]
+      ],
+      "events_by_box": {
+        "0": [
+          [
+            1,
+            0,
+            "enter",
+            "grasp (normal pose up_z=1.00 psi=1deg) [box=0 attempt=1 target=clutter_box_03 held=False placed=0 prev_act_norm=0.00 at_observe={'right': True, 'left': True}]"
+          ],
+          [
+            781,
+            0,
+            "fail",
+            "grasp: skill timeout (retry 1)"
+          ],
+          [
+            782,
+            0,
+            "enter",
+            "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.07 at_observe={'right': False, 'left': False}]"
+          ]
+        ]
+      },
+      "curriculum": 1,
+      "episode": 13
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950014,
+      "steps": 3349,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 141.46,
+      "peak_step": 388,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 4,
+      "boxes_force_failed": 1,
+      "expert_fallbacks": 1,
+      "fail": "force_over_18",
+      "wall_s": 56.49,
+      "model_steps": 1646,
+      "expert_steps": 1698,
+      "reset_seam_steps": 0,
+      "confirm_steps": 2,
+      "model_participation": {
+        "model_step_frac": 0.4922,
+        "expert_step_frac": 0.5078,
+        "reset_seam_step_frac": 0.0,
+        "boxes_by_model": 0,
+        "boxes_by_expert": 0
+      },
+      "attempts_per_box": {
+        "0": 2,
+        "1": 1,
+        "2": 1,
+        "3": 1
+      },
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=11deg) [box=0 attempt=1 target=clutter_box_03 held=False placed=0 prev_act_norm=0.00 at_observe={'right': True, 'left': True}]"
+        ],
+        [
+          371,
+          0,
+          "success",
+          "grasp [box=0 attempt=1 skill_steps=370]"
+        ],
+        [
+          371,
+          0,
+          "enter",
+          "lift_carry (prev success) [box=0 attempt=1 target=clutter_box_01 held=True placed=0 prev_act_norm=1.08 at_observe={'right': False, 'left': False}]"
+        ],
+        [
+          828,
+          0,
+          "force_over_18",
+          "cur_force=23.9N limit=18.0N (recorded, box continues)"
+        ],
+        [
+          952,
+          0,
+          "fail",
+          "lift_carry: skill timeout (retry 1)"
+        ],
+        [
+          953,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-7deg) [box=0 attempt=2 target=clutter_box_01 held=True placed=0 prev_act_norm=1.20 at_observe={'right': False, 'left': False}]"
+        ],
+        [
+          1651,
+          0,
+          "fail",
+          "model box cap 1650 steps burned (box_steps=1651) -> expert rescue"
+        ],
+        [
+          1651,
+          0,
+          "enter",
+          "expert (model box cap) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.08 at_observe={'right': False, 'left': False}]"
+        ],
+        [
+          3350,
+          0,
+          "fail",
+          "expert done/failed: {'right': ('done', 'no_target'), 'left': ('done', 'no_target')}"
+        ],
+        [
+          3350,
+          0,
+          "box_done",
+          "aborted [box=0 attempts=2 box_steps=3350]"
+        ],
+        [
+          3350,
+          1,
+          "box_done",
+          "aborted [box=1 attempts=1 box_steps=0]"
+        ],
+        [
+          3350,
+          2,
+          "box_done",
+          "aborted [box=2 attempts=1 box_steps=0]"
+        ],
+        [
+          3350,
+          3,
+          "box_done",
+          "aborted [box=3 attempts=1 box_steps=0]"
+        ]
+      ],
+      "events_by_box": {
+        "0": [
+          [
+            1,
+            0,
+            "enter",
+            "grasp (normal pose up_z=1.00 psi=11deg) [box=0 attempt=1 target=clutter_box_03 held=False placed=0 prev_act_norm=0.00 at_observe={'right': True, 'left': True}]"
+          ],
+          [
+            371,
+            0,
+            "success",
+            "grasp [box=0 attempt=1 skill_steps=370]"
+          ],
+          [
+            371,
+            0,
+            "enter",
+            "lift_carry (prev success) [box=0 attempt=1 target=clutter_box_01 held=True placed=0 prev_act_norm=1.08 at_observe={'right': False, 'left': False}]"
+          ],
+          [
+            828,
+            0,
+            "force_over_18",
+            "cur_force=23.9N limit=18.0N (recorded, box continues)"
+          ],
+          [
+            952,
+            0,
+            "fail",
+            "lift_carry: skill timeout (retry 1)"
+          ],
+          [
+            953,
+            0,
+            "enter",
+            "grasp (normal pose up_z=1.00 psi=-7deg) [box=0 attempt=2 target=clutter_box_01 held=True placed=0 prev_act_norm=1.20 at_observe={'right': False, 'left': False}]"
+          ],
+          [
+            1651,
+            0,
+            "fail",
+            "model box cap 1650 steps burned (box_steps=1651) -> expert rescue"
+          ],
+          [
+            1651,
+            0,
+            "enter",
+            "expert (model box cap) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.08 at_observe={'right': False, 'left': False}]"
+          ],
+          [
+            3350,
+            0,
+            "fail",
+            "expert done/failed: {'right': ('done', 'no_target'), 'left': ('done', 'no_target')}"
+          ],
+          [
+            3350,
+            0,
+            "box_done",
+            "aborted [box=0 attempts=2 box_steps=3350]"
+          ]
+        ],
+        "1": [
+          [
+            3350,
+            1,
+            "box_done",
+            "aborted [box=1 attempts=1 box_steps=0]"
+          ]
+        ],
+        "2": [
+          [
+            3350,
+            2,
+            "box_done",
+            "aborted [box=2 attempts=1 box_steps=0]"
+          ]
+        ],
+        "3": [
+          [
+            3350,
+            3,
+            "box_done",
+            "aborted [box=3 attempts=1 box_steps=0]"
+          ]
+        ]
+      },
+      "curriculum": 1,
+      "episode": 14
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950015,
+      "steps": 2147,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 171.96,
+      "peak_step": 1158,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 0,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 0,
+      "fail": "fell",
+      "wall_s": 34.11,
+      "model_steps": 1560,
+      "expert_steps": 0,
+      "reset_seam_steps": 585,
+      "confirm_steps": 2,
+      "model_participation": {
+        "model_step_frac": 0.7273,
+        "expert_step_frac": 0.0,
+        "reset_seam_step_frac": 0.2727,
+        "boxes_by_model": 0,
+        "boxes_by_expert": 0
+      },
+      "attempts_per_box": {},
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-3deg) [box=0 attempt=1 target=clutter_box_03 held=False placed=0 prev_act_norm=0.00 at_observe={'right': True, 'left': True}]"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.35 at_observe={'right': False, 'left': False}]"
+        ],
+        [
+          821,
+          0,
+          "reset_observe_done",
+          "steps=40 reached=True"
+        ],
+        [
+          822,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-3deg) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+        ],
+        [
+          1602,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 2)"
+        ],
+        [
+          1603,
+          0,
+          "enter",
+          "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=3 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': False, 'left': False}]"
+        ],
+        [
+          1903,
+          0,
+          "reset_observe_done",
+          "steps=301 reached=False"
+        ],
+        [
+          1904,
+          0,
+          "enter",
+          "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=3 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': False}]"
+        ]
+      ],
+      "events_by_box": {
+        "0": [
+          [
+            1,
+            0,
+            "enter",
+            "grasp (normal pose up_z=1.00 psi=-3deg) [box=0 attempt=1 target=clutter_box_03 held=False placed=0 prev_act_norm=0.00 at_observe={'right': True, 'left': True}]"
+          ],
+          [
+            781,
+            0,
+            "fail",
+            "grasp: skill timeout (retry 1)"
+          ],
+          [
+            782,
+            0,
+            "enter",
+            "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.35 at_observe={'right': False, 'left': False}]"
+          ],
+          [
+            821,
+            0,
+            "reset_observe_done",
+            "steps=40 reached=True"
+          ],
+          [
+            822,
+            0,
+            "enter",
+            "grasp (normal pose up_z=1.00 psi=-3deg) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+          ],
+          [
+            1602,
+            0,
+            "fail",
+            "grasp: skill timeout (retry 2)"
+          ],
+          [
+            1603,
+            0,
+            "enter",
+            "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=3 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': False, 'left': False}]"
+          ],
+          [
+            1903,
+            0,
+            "reset_observe_done",
+            "steps=301 reached=False"
+          ],
+          [
+            1904,
+            0,
+            "enter",
+            "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=3 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': False}]"
+          ]
+        ]
+      },
+      "curriculum": 1,
+      "episode": 15
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950016,
+      "steps": 2969,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 2194.17,
+      "peak_step": 580,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 4,
+      "boxes_force_failed": 1,
+      "expert_fallbacks": 1,
+      "fail": "force_over_18",
+      "wall_s": 47.02,
+      "model_steps": 1454,
+      "expert_steps": 1318,
+      "reset_seam_steps": 193,
+      "confirm_steps": 2,
+      "model_participation": {
+        "model_step_frac": 0.4904,
+        "expert_step_frac": 0.4445,
+        "reset_seam_step_frac": 0.0651,
+        "boxes_by_model": 0,
+        "boxes_by_expert": 0
+      },
+      "attempts_per_box": {
+        "0": 2,
+        "1": 1,
+        "2": 1,
+        "3": 1
+      },
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-1deg) [box=0 attempt=1 target=clutter_box_03 held=False placed=0 prev_act_norm=0.00 at_observe={'right': True, 'left': True}]"
+        ],
+        [
+          204,
+          0,
+          "success",
+          "grasp [box=0 attempt=1 skill_steps=203]"
+        ],
+        [
+          204,
+          0,
+          "enter",
+          "lift_carry (prev success) [box=0 attempt=1 target=clutter_box_01 held=True placed=0 prev_act_norm=1.07 at_observe={'right': False, 'left': False}]"
+        ],
+        [
+          377,
+          0,
+          "force_over_18",
+          "cur_force=25.8N limit=18.0N (recorded, box continues)"
+        ],
+        [
+          785,
+          0,
+          "fail",
+          "lift_carry: skill timeout (retry 1)"
+        ],
+        [
+          786,
+          0,
+          "enter",
+          "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.37 at_observe={'right': False, 'left': False}]"
+        ],
+        [
+          978,
+          0,
+          "reset_observe_done",
+          "steps=193 reached=True"
+        ],
+        [
+          979,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=0deg) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+        ],
+        [
+          1651,
+          0,
+          "fail",
+          "model box cap 1650 steps burned (box_steps=1651) -> expert rescue"
+        ],
+        [
+          1651,
+          0,
+          "enter",
+          "expert (model box cap) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.44 at_observe={'right': False, 'left': False}]"
+        ],
+        [
+          2970,
+          0,
+          "fail",
+          "expert done/failed: {'right': ('done', 'no_target'), 'left': ('done', 'close_failed')}"
+        ],
+        [
+          2970,
+          0,
+          "box_done",
+          "aborted [box=0 attempts=2 box_steps=2970]"
+        ],
+        [
+          2970,
+          1,
+          "box_done",
+          "aborted [box=1 attempts=1 box_steps=0]"
+        ],
+        [
+          2970,
+          2,
+          "box_done",
+          "aborted [box=2 attempts=1 box_steps=0]"
+        ],
+        [
+          2970,
+          3,
+          "box_done",
+          "aborted [box=3 attempts=1 box_steps=0]"
+        ]
+      ],
+      "events_by_box": {
+        "0": [
+          [
+            1,
+            0,
+            "enter",
+            "grasp (normal pose up_z=1.00 psi=-1deg) [box=0 attempt=1 target=clutter_box_03 held=False placed=0 prev_act_norm=0.00 at_observe={'right': True, 'left': True}]"
+          ],
+          [
+            204,
+            0,
+            "success",
+            "grasp [box=0 attempt=1 skill_steps=203]"
+          ],
+          [
+            204,
+            0,
+            "enter",
+            "lift_carry (prev success) [box=0 attempt=1 target=clutter_box_01 held=True placed=0 prev_act_norm=1.07 at_observe={'right': False, 'left': False}]"
+          ],
+          [
+            377,
+            0,
+            "force_over_18",
+            "cur_force=25.8N limit=18.0N (recorded, box continues)"
+          ],
+          [
+            785,
+            0,
+            "fail",
+            "lift_carry: skill timeout (retry 1)"
+          ],
+          [
+            786,
+            0,
+            "enter",
+            "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.37 at_observe={'right': False, 'left': False}]"
+          ],
+          [
+            978,
+            0,
+            "reset_observe_done",
+            "steps=193 reached=True"
+          ],
+          [
+            979,
+            0,
+            "enter",
+            "grasp (normal pose up_z=1.00 psi=0deg) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+          ],
+          [
+            1651,
+            0,
+            "fail",
+            "model box cap 1650 steps burned (box_steps=1651) -> expert rescue"
+          ],
+          [
+            1651,
+            0,
+            "enter",
+            "expert (model box cap) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.44 at_observe={'right': False, 'left': False}]"
+          ],
+          [
+            2970,
+            0,
+            "fail",
+            "expert done/failed: {'right': ('done', 'no_target'), 'left': ('done', 'close_failed')}"
+          ],
+          [
+            2970,
+            0,
+            "box_done",
+            "aborted [box=0 attempts=2 box_steps=2970]"
+          ]
+        ],
+        "1": [
+          [
+            2970,
+            1,
+            "box_done",
+            "aborted [box=1 attempts=1 box_steps=0]"
+          ]
+        ],
+        "2": [
+          [
+            2970,
+            2,
+            "box_done",
+            "aborted [box=2 attempts=1 box_steps=0]"
+          ]
+        ],
+        "3": [
+          [
+            2970,
+            3,
+            "box_done",
+            "aborted [box=3 attempts=1 box_steps=0]"
+          ]
+        ]
+      },
+      "curriculum": 1,
+      "episode": 16
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950017,
+      "steps": 2295,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 814.98,
+      "peak_step": 367,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 4,
+      "boxes_force_failed": 1,
+      "expert_fallbacks": 1,
+      "fail": "force_over_18",
+      "wall_s": 37.01,
+      "model_steps": 1612,
+      "expert_steps": 644,
+      "reset_seam_steps": 33,
+      "confirm_steps": 2,
+      "model_participation": {
+        "model_step_frac": 0.7042,
+        "expert_step_frac": 0.2813,
+        "reset_seam_step_frac": 0.0144,
+        "boxes_by_model": 0,
+        "boxes_by_expert": 0
+      },
+      "attempts_per_box": {
+        "0": 2,
+        "1": 1,
+        "2": 1,
+        "3": 1
+      },
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=11deg) [box=0 attempt=1 target=clutter_box_03 held=False placed=0 prev_act_norm=0.00 at_observe={'right': True, 'left': True}]"
+        ],
+        [
+          360,
+          0,
+          "success",
+          "grasp [box=0 attempt=1 skill_steps=359]"
+        ],
+        [
+          360,
+          0,
+          "enter",
+          "lift_carry (prev success) [box=0 attempt=1 target=clutter_box_01 held=True placed=0 prev_act_norm=1.07 at_observe={'right': False, 'left': False}]"
+        ],
+        [
+          362,
+          0,
+          "force_over_18",
+          "cur_force=19.5N limit=18.0N (recorded, box continues)"
+        ],
+        [
+          941,
+          0,
+          "fail",
+          "lift_carry: skill timeout (retry 1)"
+        ],
+        [
+          942,
+          0,
+          "enter",
+          "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=0.52 at_observe={'right': False, 'left': False}]"
+        ],
+        [
+          974,
+          0,
+          "reset_observe_done",
+          "steps=33 reached=True"
+        ],
+        [
+          975,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=3deg) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+        ],
+        [
+          1321,
+          0,
+          "success",
+          "grasp [box=0 attempt=2 skill_steps=346]"
+        ],
+        [
+          1321,
+          0,
+          "enter",
+          "lift_carry (prev success) [box=0 attempt=2 target=clutter_box_01 held=True placed=0 prev_act_norm=1.39 at_observe={'right': False, 'left': False}]"
+        ],
+        [
+          1651,
+          0,
+          "fail",
+          "model box cap 1650 steps burned (box_steps=1651) -> expert rescue"
+        ],
+        [
+          1651,
+          0,
+          "enter",
+          "expert (model box cap) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.43 at_observe={'right': False, 'left': False}]"
+        ],
+        [
+          2296,
+          0,
+          "fail",
+          "expert done/failed: {'right': ('done', 'no_target'), 'left': ('done', 'no_target')}"
+        ],
+        [
+          2296,
+          0,
+          "box_done",
+          "aborted [box=0 attempts=2 box_steps=2296]"
+        ],
+        [
+          2296,
+          1,
+          "box_done",
+          "aborted [box=1 attempts=1 box_steps=0]"
+        ],
+        [
+          2296,
+          2,
+          "box_done",
+          "aborted [box=2 attempts=1 box_steps=0]"
+        ],
+        [
+          2296,
+          3,
+          "box_done",
+          "aborted [box=3 attempts=1 box_steps=0]"
+        ]
+      ],
+      "events_by_box": {
+        "0": [
+          [
+            1,
+            0,
+            "enter",
+            "grasp (normal pose up_z=1.00 psi=11deg) [box=0 attempt=1 target=clutter_box_03 held=False placed=0 prev_act_norm=0.00 at_observe={'right': True, 'left': True}]"
+          ],
+          [
+            360,
+            0,
+            "success",
+            "grasp [box=0 attempt=1 skill_steps=359]"
+          ],
+          [
+            360,
+            0,
+            "enter",
+            "lift_carry (prev success) [box=0 attempt=1 target=clutter_box_01 held=True placed=0 prev_act_norm=1.07 at_observe={'right': False, 'left': False}]"
+          ],
+          [
+            362,
+            0,
+            "force_over_18",
+            "cur_force=19.5N limit=18.0N (recorded, box continues)"
+          ],
+          [
+            941,
+            0,
+            "fail",
+            "lift_carry: skill timeout (retry 1)"
+          ],
+          [
+            942,
+            0,
+            "enter",
+            "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=0.52 at_observe={'right': False, 'left': False}]"
+          ],
+          [
+            974,
+            0,
+            "reset_observe_done",
+            "steps=33 reached=True"
+          ],
+          [
+            975,
+            0,
+            "enter",
+            "grasp (normal pose up_z=1.00 psi=3deg) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+          ],
+          [
+            1321,
+            0,
+            "success",
+            "grasp [box=0 attempt=2 skill_steps=346]"
+          ],
+          [
+            1321,
+            0,
+            "enter",
+            "lift_carry (prev success) [box=0 attempt=2 target=clutter_box_01 held=True placed=0 prev_act_norm=1.39 at_observe={'right': False, 'left': False}]"
+          ],
+          [
+            1651,
+            0,
+            "fail",
+            "model box cap 1650 steps burned (box_steps=1651) -> expert rescue"
+          ],
+          [
+            1651,
+            0,
+            "enter",
+            "expert (model box cap) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.43 at_observe={'right': False, 'left': False}]"
+          ],
+          [
+            2296,
+            0,
+            "fail",
+            "expert done/failed: {'right': ('done', 'no_target'), 'left': ('done', 'no_target')}"
+          ],
+          [
+            2296,
+            0,
+            "box_done",
+            "aborted [box=0 attempts=2 box_steps=2296]"
+          ]
+        ],
+        "1": [
+          [
+            2296,
+            1,
+            "box_done",
+            "aborted [box=1 attempts=1 box_steps=0]"
+          ]
+        ],
+        "2": [
+          [
+            2296,
+            2,
+            "box_done",
+            "aborted [box=2 attempts=1 box_steps=0]"
+          ]
+        ],
+        "3": [
+          [
+            2296,
+            3,
+            "box_done",
+            "aborted [box=3 attempts=1 box_steps=0]"
+          ]
+        ]
+      },
+      "curriculum": 1,
+      "episode": 17
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950018,
+      "steps": 1434,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 2,
+      "active_count": 4,
+      "peak_force": 176.87,
+      "peak_step": 606,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 2,
+      "boxes_aborted": 2,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 1,
+      "fail": "force_over_18",
+      "wall_s": 23.54,
+      "model_steps": 780,
+      "expert_steps": 651,
+      "reset_seam_steps": 0,
+      "confirm_steps": 2,
+      "model_participation": {
+        "model_step_frac": 0.5451,
+        "expert_step_frac": 0.4549,
+        "reset_seam_step_frac": 0.0,
+        "boxes_by_model": 0,
+        "boxes_by_expert": 2
+      },
+      "attempts_per_box": {
+        "0": 2,
+        "1": 1,
+        "2": 1,
+        "3": 1
+      },
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-2deg) [box=0 attempt=1 target=clutter_box_03 held=False placed=0 prev_act_norm=0.00 at_observe={'right': True, 'left': True}]"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=-0.00 psi=97deg) [box=0 attempt=2 target=clutter_box_01 held=True placed=0 prev_act_norm=1.07 at_observe={'right': False, 'left': False}]"
+        ],
+        [
+          1169,
+          0,
+          "box_done",
+          "expert [box=0 attempts=2 box_steps=1169]"
+        ],
+        [
+          1419,
+          1,
+          "box_done",
+          "expert [box=1 attempts=1 box_steps=250]"
+        ],
+        [
+          1435,
+          2,
+          "fail",
+          "expert done/failed: {'right': ('done', None), 'left': ('done', 'no_target')}"
+        ],
+        [
+          1435,
+          2,
+          "box_done",
+          "aborted [box=2 attempts=1 box_steps=16]"
+        ],
+        [
+          1435,
+          3,
+          "box_done",
+          "aborted [box=3 attempts=1 box_steps=0]"
+        ]
+      ],
+      "events_by_box": {
+        "0": [
+          [
+            1,
+            0,
+            "enter",
+            "grasp (normal pose up_z=1.00 psi=-2deg) [box=0 attempt=1 target=clutter_box_03 held=False placed=0 prev_act_norm=0.00 at_observe={'right': True, 'left': True}]"
+          ],
+          [
+            781,
+            0,
+            "fail",
+            "grasp: skill timeout (retry 1)"
+          ],
+          [
+            782,
+            0,
+            "enter",
+            "expert (abnormal, orient deferred: up_z=-0.00 psi=97deg) [box=0 attempt=2 target=clutter_box_01 held=True placed=0 prev_act_norm=1.07 at_observe={'right': False, 'left': False}]"
+          ],
+          [
+            1169,
+            0,
+            "box_done",
+            "expert [box=0 attempts=2 box_steps=1169]"
+          ]
+        ],
+        "1": [
+          [
+            1419,
+            1,
+            "box_done",
+            "expert [box=1 attempts=1 box_steps=250]"
+          ]
+        ],
+        "2": [
+          [
+            1435,
+            2,
+            "fail",
+            "expert done/failed: {'right': ('done', None), 'left': ('done', 'no_target')}"
+          ],
+          [
+            1435,
+            2,
+            "box_done",
+            "aborted [box=2 attempts=1 box_steps=16]"
+          ]
+        ],
+        "3": [
+          [
+            1435,
+            3,
+            "box_done",
+            "aborted [box=3 attempts=1 box_steps=0]"
+          ]
+        ]
+      },
+      "curriculum": 1,
+      "episode": 18
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950019,
+      "steps": 2295,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 217.48,
+      "peak_step": 636,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 4,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 1,
+      "fail": "force_over_18",
+      "wall_s": 37.08,
+      "model_steps": 1586,
+      "expert_steps": 644,
+      "reset_seam_steps": 62,
+      "confirm_steps": 2,
+      "model_participation": {
+        "model_step_frac": 0.692,
+        "expert_step_frac": 0.281,
+        "reset_seam_step_frac": 0.0271,
+        "boxes_by_model": 0,
+        "boxes_by_expert": 0
+      },
+      "attempts_per_box": {
+        "0": 3,
+        "1": 1,
+        "2": 1,
+        "3": 1
+      },
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-1deg) [box=0 attempt=1 target=clutter_box_03 held=False placed=0 prev_act_norm=0.00 at_observe={'right': True, 'left': True}]"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.08 at_observe={'right': False, 'left': False}]"
+        ],
+        [
+          819,
+          0,
+          "reset_observe_done",
+          "steps=38 reached=True"
+        ],
+        [
+          820,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=5deg) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+        ],
+        [
+          1600,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 2)"
+        ],
+        [
+          1601,
+          0,
+          "enter",
+          "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=3 target=clutter_box_03 held=False placed=0 prev_act_norm=1.36 at_observe={'right': False, 'left': False}]"
+        ],
+        [
+          1624,
+          0,
+          "reset_observe_done",
+          "steps=24 reached=True"
+        ],
+        [
+          1625,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=5deg) [box=0 attempt=3 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+        ],
+        [
+          1651,
+          0,
+          "fail",
+          "model box cap 1650 steps burned (box_steps=1651) -> expert rescue"
+        ],
+        [
+          1651,
+          0,
+          "enter",
+          "expert (model box cap) [box=0 attempt=3 target=clutter_box_03 held=False placed=0 prev_act_norm=1.50 at_observe={'right': True, 'left': False}]"
+        ],
+        [
+          2296,
+          0,
+          "fail",
+          "expert done/failed: {'right': ('done', 'no_target'), 'left': ('done', 'no_target')}"
+        ],
+        [
+          2296,
+          0,
+          "box_done",
+          "aborted [box=0 attempts=3 box_steps=2296]"
+        ],
+        [
+          2296,
+          1,
+          "box_done",
+          "aborted [box=1 attempts=1 box_steps=0]"
+        ],
+        [
+          2296,
+          2,
+          "box_done",
+          "aborted [box=2 attempts=1 box_steps=0]"
+        ],
+        [
+          2296,
+          3,
+          "box_done",
+          "aborted [box=3 attempts=1 box_steps=0]"
+        ]
+      ],
+      "events_by_box": {
+        "0": [
+          [
+            1,
+            0,
+            "enter",
+            "grasp (normal pose up_z=1.00 psi=-1deg) [box=0 attempt=1 target=clutter_box_03 held=False placed=0 prev_act_norm=0.00 at_observe={'right': True, 'left': True}]"
+          ],
+          [
+            781,
+            0,
+            "fail",
+            "grasp: skill timeout (retry 1)"
+          ],
+          [
+            782,
+            0,
+            "enter",
+            "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.08 at_observe={'right': False, 'left': False}]"
+          ],
+          [
+            819,
+            0,
+            "reset_observe_done",
+            "steps=38 reached=True"
+          ],
+          [
+            820,
+            0,
+            "enter",
+            "grasp (normal pose up_z=1.00 psi=5deg) [box=0 attempt=2 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+          ],
+          [
+            1600,
+            0,
+            "fail",
+            "grasp: skill timeout (retry 2)"
+          ],
+          [
+            1601,
+            0,
+            "enter",
+            "reset_observe (empty-handed grasp entry off observe pose) [box=0 attempt=3 target=clutter_box_03 held=False placed=0 prev_act_norm=1.36 at_observe={'right': False, 'left': False}]"
+          ],
+          [
+            1624,
+            0,
+            "reset_observe_done",
+            "steps=24 reached=True"
+          ],
+          [
+            1625,
+            0,
+            "enter",
+            "grasp (normal pose up_z=1.00 psi=5deg) [box=0 attempt=3 target=clutter_box_03 held=False placed=0 prev_act_norm=1.41 at_observe={'right': True, 'left': True}]"
+          ],
+          [
+            1651,
+            0,
+            "fail",
+            "model box cap 1650 steps burned (box_steps=1651) -> expert rescue"
+          ],
+          [
+            1651,
+            0,
+            "enter",
+            "expert (model box cap) [box=0 attempt=3 target=clutter_box_03 held=False placed=0 prev_act_norm=1.50 at_observe={'right': True, 'left': False}]"
+          ],
+          [
+            2296,
+            0,
+            "fail",
+            "expert done/failed: {'right': ('done', 'no_target'), 'left': ('done', 'no_target')}"
+          ],
+          [
+            2296,
+            0,
+            "box_done",
+            "aborted [box=0 attempts=3 box_steps=2296]"
+          ]
+        ],
+        "1": [
+          [
+            2296,
+            1,
+            "box_done",
+            "aborted [box=1 attempts=1 box_steps=0]"
+          ]
+        ],
+        "2": [
+          [
+            2296,
+            2,
+            "box_done",
+            "aborted [box=2 attempts=1 box_steps=0]"
+          ]
+        ],
+        "3": [
+          [
+            2296,
+            3,
+            "box_done",
+            "aborted [box=3 attempts=1 box_steps=0]"
+          ]
+        ]
+      },
+      "curriculum": 1,
+      "episode": 19
+    }
+  ]
+}

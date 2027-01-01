@@ -1,0 +1,147 @@
+﻿python.exe : Motphys profiler initialized: disabled
+所在位置 行:15 字符: 2515
++ ... TEXITCODE"; & $py -u 'C:\Users\Lenovo\AppData\Local\Temp\probe_v15_co ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Motphys profiler initialized: disabled:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+=== orient/side eps=20 eps_with_contact=20 lines=63 success=0 crush=0 fell=0 timeout=20 steps_mean=1880.0 close_pause_total=0 close_pause_eps=0
+  side={'0': 30, '1': 33} sign_src={'geom': 63}
+  directed_off: n=63 pos=33 neg=30 zero=0 median=11.40 mean=0.95
+  fdiff: median=15.30 mean=16.17 max=32.40 | lat_log: pos=35 neg=28 zero=0 median=12.20
+  offs=[-13.6, 13.1, -16.0, 13.9, -16.0, -16.0, 13.9, 13.7, 13.5, 12.7, 12.1, -13.1, -15.3, -10.7, 12.6, -16.0, 11.4, -10.9, -9.1, -12.1, 12.9, 14.4, 14.6, -16.0, -10.7, -9.7, -8.6, 10.3, 15.1, -10.8, -10.4, 14.1, -11.0, -16.0, -12.2, 11.4, 13.0, 12.0, -16.0, -10.1, 16.0, 13.6, 13.4, -13.8, -10.5, 12.3, 16.0, 12.4, 13.4, -16.0, -9.4, 13.2, 16.0, 13.5, -7.8, 13.6, 14.0, -14.3, -16.0, 13.2, -12.7, 13.5, 12.0]
+  fds=[16.0, 15.2, 24.5, 16.5, 25.1, 27.4, 16.5, 16.1, 15.9, 14.5, 13.5, 15.1, 18.8, 11.1, 14.4, 24.8, 12.3, 11.5, 8.5, 13.5, 14.8, 17.3, 17.7, 27.1, 11.1, 9.4, 7.7, 10.5, 18.5, 11.4, 10.7, 16.9, 11.7, 21.5, 13.6, 12.4, 15.0, 13.3, 20.7, 10.2, 29.4, 16.0, 15.6, 16.4, 10.8, 13.8, 25.5, 14.0, 15.7, 28.1, 8.9, 15.3, 22.7, 15.9, 6.3, 16.0, 16.7, 17.2, 32.4, 15.3, 14.6, 15.8, 13.4]
+  LINE ep0 [right descend] descend contact side=0 f0=16.0 f1=0.0 fdiff=16.0 directed_off=-13.6mm sign_src=geom lat_log=-16.1mm
+  LINE ep0 [right descend] descend contact side=1 f0=0.0 f1=15.2 fdiff=15.2 directed_off=13.1mm sign_src=geom lat_log=-13.3mm
+  LINE ep0 [left descend] descend contact side=0 f0=24.5 f1=0.0 fdiff=24.5 directed_off=-16.0mm sign_src=geom lat_log=16.3mm
+  LINE ep1 [right descend] descend contact side=1 f0=0.0 f1=16.5 fdiff=16.5 directed_off=13.9mm sign_src=geom lat_log=-15.1mm
+  LINE ep1 [left descend] descend contact side=0 f0=25.1 f1=0.0 fdiff=25.1 directed_off=-16.0mm sign_src=geom lat_log=16.6mm
+  LINE ep2 [right descend] descend contact side=0 f0=27.4 f1=0.0 fdiff=27.4 directed_off=-16.0mm sign_src=geom lat_log=-16.9mm
+  LINE ep2 [right descend] descend contact side=1 f0=0.0 f1=16.5 fdiff=16.5 directed_off=13.9mm sign_src=geom lat_log=-15.5mm
+  LINE ep2 [left descend] descend contact side=1 f0=0.0 f1=16.1 fdiff=16.1 directed_off=13.7mm sign_src=geom lat_log=15.6mm
+  LINE ep2 [left descend] descend contact side=1 f0=0.0 f1=15.9 fdiff=15.9 directed_off=13.5mm sign_src=geom lat_log=13.5mm
+  LINE ep3 [right descend] descend contact side=1 f0=0.0 f1=14.5 fdiff=14.5 directed_off=12.7mm sign_src=geom lat_log=-14.3mm
+  LINE ep3 [left descend] descend contact side=1 f0=0.0 f1=13.5 fdiff=13.5 directed_off=12.1mm sign_src=geom lat_log=15.5mm
+  LINE ep3 [left descend] descend contact side=0 f0=15.1 f1=0.0 fdiff=15.1 directed_off=-13.1mm sign_src=geom lat_log=12.7mm
+  LINE ep4 [right descend] descend contact side=0 f0=18.8 f1=0.0 fdiff=18.8 directed_off=-15.3mm sign_src=geom lat_log=-16.1mm
+  LINE ep4 [right descend] descend contact side=0 f0=11.1 f1=0.0 fdiff=11.1 directed_off=-10.7mm sign_src=geom lat_log=-14.5mm
+  LINE ep4 [left descend] descend contact side=1 f0=0.0 f1=14.4 fdiff=14.4 directed_off=12.6mm sign_src=geom lat_log=15.6mm
+  LINE ep5 [right descend] descend contact side=0 f0=24.8 f1=0.0 fdiff=24.8 directed_off=-16.0mm sign_src=geom lat_log=-40.1mm
+  LINE ep5 [left descend] descend contact side=1 f0=0.0 f1=12.3 fdiff=12.3 directed_off=11.4mm sign_src=geom lat_log=15.5mm
+  LINE ep6 [right descend] descend contact side=0 f0=11.5 f1=0.0 fdiff=11.5 directed_off=-10.9mm sign_src=geom lat_log=-15.9mm
+  LINE ep6 [right descend] descend contact side=0 f0=8.5 f1=0.0 fdiff=8.5 directed_off=-9.1mm sign_src=geom lat_log=-10.3mm
+  LINE ep6 [left descend] descend contact side=0 f0=13.5 f1=0.0 fdiff=13.5 directed_off=-12.1mm sign_src=geom lat_log=16.1mm
+  LINE ep7 [right descend] descend contact side=1 f0=0.0 f1=14.8 fdiff=14.8 directed_off=12.9mm sign_src=geom lat_log=16.6mm
+  LINE ep7 [right descend] descend contact side=1 f0=0.0 f1=17.3 fdiff=17.3 directed_off=14.4mm sign_src=geom lat_log=13.0mm
+  LINE ep7 [right descend] descend contact side=1 f0=0.0 f1=17.7 fdiff=17.7 directed_off=14.6mm sign_src=geom lat_log=14.5mm
+  LINE ep7 [left descend] descend contact side=0 f0=27.1 f1=0.0 fdiff=27.1 directed_off=-16.0mm sign_src=geom lat_log=8.3mm
+  LINE ep8 [right descend] descend contact side=0 f0=11.1 f1=0.0 fdiff=11.1 directed_off=-10.7mm sign_src=geom lat_log=-15.2mm
+  LINE ep8 [left descend] descend contact side=0 f0=9.4 f1=0.0 fdiff=9.4 directed_off=-9.7mm sign_src=geom lat_log=16.4mm
+  LINE ep9 [right descend] descend contact side=0 f0=7.7 f1=0.0 fdiff=7.7 directed_off=-8.6mm sign_src=geom lat_log=-15.3mm
+  LINE ep9 [left descend] descend contact side=1 f0=0.0 f1=10.5 fdiff=10.5 directed_off=10.3mm sign_src=geom lat_log=15.8mm
+  LINE ep9 [left descend] descend contact side=1 f0=0.0 f1=18.5 fdiff=18.5 directed_off=15.1mm sign_src=geom lat_log=10.0mm
+  LINE ep9 [left descend] descend contact side=0 f0=11.4 f1=0.0 fdiff=11.4 directed_off=-10.8mm sign_src=geom lat_log=14.3mm
+  LINE ep10 [right descend] descend contact side=0 f0=10.7 f1=0.0 fdiff=10.7 directed_off=-10.4mm sign_src=geom lat_log=-15.0mm
+  LINE ep10 [left descend] descend contact side=1 f0=0.0 f1=16.9 fdiff=16.9 directed_off=14.1mm sign_src=geom lat_log=15.6mm
+  LINE ep10 [left descend] descend contact side=0 f0=11.7 f1=0.0 fdiff=11.7 directed_off=-11.0mm sign_src=geom lat_log=13.5mm
+  LINE ep11 [right descend] descend contact side=0 f0=21.5 f1=0.0 fdiff=21.5 directed_off=-16.0mm sign_src=geom lat_log=-16.3mm
+  LINE ep11 [right descend] descend contact side=0 f0=13.6 f1=0.0 fdiff=13.6 directed_off=-12.2mm sign_src=geom lat_log=-15.5mm
+  LINE ep11 [left descend] descend contact side=1 f0=0.0 f1=12.4 fdiff=12.4 directed_off=11.4mm sign_src=geom lat_log=15.5mm
+  LINE ep12 [right descend] descend contact side=1 f0=0.0 f1=15.0 fdiff=15.0 directed_off=13.0mm sign_src=geom lat_log=-15.7mm
+  LINE ep12 [left descend] descend contact side=1 f0=0.0 f1=13.3 fdiff=13.3 directed_off=12.0mm sign_src=geom lat_log=16.1mm
+  LINE ep13 [right descend] descend contact side=0 f0=20.7 f1=0.0 fdiff=20.7 directed_off=-16.0mm sign_src=geom lat_log=-17.3mm
+  LINE ep13 [right descend] descend contact side=0 f0=10.2 f1=0.0 fdiff=10.2 directed_off=-10.1mm sign_src=geom lat_log=-15.4mm
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+=== orient/tilted eps=20 eps_with_contact=10 lines=27 success=0 crush=3 fell=3 timeout=14 steps_mean=1470.8 close_pause_total=0 close_pause_eps=0
+  side={'1': 14, '0': 12, 'None': 1} sign_src={'geom': 27}
+  directed_off: n=27 pos=14 neg=12 zero=1 median=9.00 mean=1.36
+  fdiff: median=13.90 mean=13.44 max=19.50 | lat_log: pos=15 neg=12 zero=0 median=11.10
+  offs=[10.4, 15.4, 15.7, 13.7, 11.1, 9.0, 15.7, 11.5, -12.9, -12.3, 14.2, 14.1, 14.1, -8.5, -8.5, -14.4, -14.6, -14.5, -8.6, 11.8, -12.5, 11.6, 9.1, 0.0, -13.0, -12.2, -8.7]
+  fds=[10.6, 18.9, 19.4, 16.2, 11.8, 8.4, 19.5, 12.5, 14.8, 13.9, 17.0, 16.9, 16.9, 7.5, 7.5, 17.3, 17.6, 17.6, 7.7, 13.0, 14.2, 12.6, 8.5, 6.2, 14.9, 13.7, 7.9]
+  LINE ep3 [left descend] descend contact side=1 f0=0.0 f1=10.6 fdiff=10.6 directed_off=10.4mm sign_src=geom lat_log=15.8mm
+  LINE ep5 [right descend] descend contact side=1 f0=0.0 f1=18.9 fdiff=18.9 directed_off=15.4mm sign_src=geom lat_log=-7.7mm
+  LINE ep5 [right descend] descend contact side=1 f0=0.0 f1=19.4 fdiff=19.4 directed_off=15.7mm sign_src=geom lat_log=15.0mm
+  LINE ep5 [right descend] descend contact side=1 f0=0.0 f1=16.2 fdiff=16.2 directed_off=13.7mm sign_src=geom lat_log=15.3mm
+  LINE ep5 [right descend] descend contact side=1 f0=0.0 f1=11.8 fdiff=11.8 directed_off=11.1mm sign_src=geom lat_log=14.2mm
+  LINE ep5 [left descend] descend contact side=1 f0=0.0 f1=8.4 fdiff=8.4 directed_off=9.0mm sign_src=geom lat_log=15.9mm
+  LINE ep7 [left descend] descend contact side=1 f0=0.0 f1=19.5 fdiff=19.5 directed_off=15.7mm sign_src=geom lat_log=15.7mm
+  LINE ep7 [left descend] descend contact side=1 f0=0.0 f1=12.5 fdiff=12.5 directed_off=11.5mm sign_src=geom lat_log=15.6mm
+  LINE ep8 [right descend] descend contact side=0 f0=14.8 f1=0.0 fdiff=14.8 directed_off=-12.9mm sign_src=geom lat_log=-17.2mm
+  LINE ep8 [right descend] descend contact side=0 f0=13.9 f1=0.0 fdiff=13.9 directed_off=-12.3mm sign_src=geom lat_log=-14.2mm
+  LINE ep9 [left descend] descend contact side=1 f0=0.0 f1=17.0 fdiff=17.0 directed_off=14.2mm sign_src=geom lat_log=16.0mm
+  LINE ep9 [left descend] descend contact side=1 f0=0.0 f1=16.9 fdiff=16.9 directed_off=14.1mm sign_src=geom lat_log=14.1mm
+  LINE ep9 [left descend] descend contact side=1 f0=0.0 f1=16.9 fdiff=16.9 directed_off=14.1mm sign_src=geom lat_log=14.1mm
+  LINE ep10 [right descend] descend contact side=0 f0=7.5 f1=0.0 fdiff=7.5 directed_off=-8.5mm sign_src=geom lat_log=-28.8mm
+  LINE ep10 [right descend] descend contact side=0 f0=7.5 f1=0.0 fdiff=7.5 directed_off=-8.5mm sign_src=geom lat_log=-29.7mm
+  LINE ep10 [right descend] descend contact side=0 f0=17.3 f1=0.0 fdiff=17.3 directed_off=-14.4mm sign_src=geom lat_log=-29.7mm
+  LINE ep10 [right descend] descend contact side=0 f0=17.6 f1=0.0 fdiff=17.6 directed_off=-14.6mm sign_src=geom lat_log=-30.1mm
+  LINE ep10 [right descend] descend contact side=0 f0=17.6 f1=0.0 fdiff=17.6 directed_off=-14.5mm sign_src=geom lat_log=-30.1mm
+  LINE ep13 [right descend] descend contact side=0 f0=7.7 f1=0.0 fdiff=7.7 directed_off=-8.6mm sign_src=geom lat_log=-17.3mm
+  LINE ep13 [left descend] descend contact side=1 f0=0.0 f1=13.0 fdiff=13.0 directed_off=11.8mm sign_src=geom lat_log=16.3mm
+  LINE ep13 [left descend] descend contact side=0 f0=14.2 f1=0.0 fdiff=14.2 directed_off=-12.5mm sign_src=geom lat_log=11.1mm
+  LINE ep14 [right descend] descend contact side=1 f0=0.0 f1=12.6 fdiff=12.6 directed_off=11.6mm sign_src=geom lat_log=12.7mm
+  LINE ep14 [right descend] descend contact side=1 f0=0.0 f1=8.5 fdiff=8.5 directed_off=9.1mm sign_src=geom lat_log=10.5mm
+  LINE ep14 [left descend] descend contact side=None f0=7.8 f1=14.0 fdiff=6.2 directed_off=0.0mm sign_src=geom lat_log=16.0mm
+  LINE ep16 [right descend] descend contact side=0 f0=14.9 f1=0.0 fdiff=14.9 directed_off=-13.0mm sign_src=geom lat_log=-15.3mm
+  LINE ep16 [right descend] descend contact side=0 f0=13.7 f1=0.0 fdiff=13.7 directed_off=-12.2mm sign_src=geom lat_log=-12.7mm
+  LINE ep17 [right descend] descend contact side=0 f0=7.9 f1=0.0 fdiff=7.9 directed_off=-8.7mm sign_src=geom lat_log=-15.6mm
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+=== grasp/normal eps=20 eps_with_contact=0 lines=0 success=20 crush=0 fell=0 timeout=0 steps_mean=147.9 close_pause_total=0 close_pause_eps=0

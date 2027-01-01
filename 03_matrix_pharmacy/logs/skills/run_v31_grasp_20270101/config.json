@@ -1,0 +1,43 @@
+{
+  "args": {
+    "workers": 11,
+    "skills": "grasp",
+    "rounds": 4,
+    "episodes_per_round": 48,
+    "eval_episodes": 20,
+    "eval_seed_base": 950000,
+    "bc_epochs": 80,
+    "hidden": 256,
+    "seed": 0,
+    "perception": false,
+    "no_force_shield": false,
+    "no_hard_clamp": false,
+    "expert_gate": 0.85,
+    "no_expert_gate": false,
+    "out_dir": "logs\\skills\\run_v31_grasp_20270101"
+  },
+  "allocation": {
+    "grasp": 11
+  },
+  "seed_blocks": {
+    "selection_eval": 950000,
+    "selection_block": "selection",
+    "decision_reserved": 970000
+  },
+  "skill_specs": {
+    "grasp": {
+      "max_steps": 780,
+      "curriculum": 0,
+      "target": 0.95,
+      "start": "random_pose",
+      "yaw_range": 0.3,
+      "tilt_range": 0.1,
+      "start_noise": {
+        "yaw": 0.1,
+        "pos_m": 0.01
+      },
+      "success": "grasped_and_force_ok",
+      "desc": "approach + pinch with force control, random pose"
+    }
+  }
+}

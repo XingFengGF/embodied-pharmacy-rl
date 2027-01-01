@@ -1,0 +1,75 @@
+{
+  "episodes_per_cell": 20,
+  "gates": {
+    "b": {
+      "grasp": {
+        "normal": {
+          "episodes": 20,
+          "usable": 20,
+          "expert_success": 0.85,
+          "expert_placed_success": 0.9,
+          "expert_force_success": 0.85,
+          "placed_but_force_fail": 1,
+          "force_over_limit_rate": 0.15,
+          "force_limit_n": 18.0,
+          "placed_count_mean": 0.0,
+          "preroll_fail_rate": 0.0,
+          "peak_force_p95": 57.96,
+          "crush_rate": 0.0,
+          "peak_step_hist": {
+            "reset(<0)": 0,
+            "0-2": 0,
+            "3-10": 0,
+            "11-50": 4,
+            ">50": 16
+          },
+          "peak_phase_hist": {
+            "skill": 20
+          },
+          "first_frame_force_max": 0.0,
+          "fail_classes": {
+            "None": 17,
+            "force_over_18": 1,
+            "timeout": 2
+          },
+          "peak_expert_phase_hist": {
+            "close": 16,
+            "descend": 4
+          },
+          "crush_phase_hist": {
+            "descend": 3
+          },
+          "fail_expert_phase_hist": {
+            "close": 1,
+            "select": 5
+          },
+          "peak_fmin_median": 2.83,
+          "peak_fmax_median": 4.46,
+          "preroll_fail_reasons": {},
+          "guard_trigger_count": {
+            "mean": 0.25,
+            "max": 2,
+            "total": 5
+          },
+          "directed_off_mm": {
+            "count": 5,
+            "mean": 7.57,
+            "max": 8.0,
+            "full_8mm_frac": 0.4
+          },
+          "close_corner_freezes_mean": 0.0,
+          "close_df_freezes_mean": 0.0,
+          "target": 0.9,
+          "pass": false
+        }
+      }
+    }
+  },
+  "tier": "current",
+  "ablation": {
+    "directed_offset": true,
+    "first_contact_pause": false,
+    "close_v17": true
+  },
+  "elapsed_s": 105.2
+}

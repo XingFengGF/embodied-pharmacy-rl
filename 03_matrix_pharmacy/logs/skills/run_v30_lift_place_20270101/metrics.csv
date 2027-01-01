@@ -1,0 +1,9 @@
+skill,round,episodes,collect_success,eval_success,eval_peak_force_mean,eval_peak_force_p95,crush_rate,policy_prob,time_s,gate_pass,preroll_fail_rate,peak_step_median,collect_placed_success,eval_placed_success,collect_force_success,eval_force_success,eval_mode,scene_breakdown,placed_count_mean
+lift_carry,0,48,0.913,0.21,146.97,644.24,0.0,0.0,233.5,1,0.042,-76,0.9348,0.2105,0.9130434782608695,0.2105,policy,normal:0.913/48,1.042
+place,0,48,1.0,0.684,21.29,43.8,0.1,0.0,233.5,1,0.062,30,1.0,0.8421,1.0,0.6842,policy,normal:1.000/48,2.062
+lift_carry,1,48,0.543,0.8,160.17,1143.15,0.0,0.4,207.1,,0.042,13,0.587,0.8,0.5434782608695652,0.8,policy,normal:0.543/48,1.042
+place,1,48,0.75,0.75,21.41,50.5,0.05,0.4,207.1,,0.167,31,0.95,0.95,0.75,0.75,policy,normal:0.750/48,1.896
+lift_carry,2,48,0.578,1.0,13.28,14.56,0.0,0.6000000000000001,232.3,,0.062,-64,0.5778,1.0,0.5777777777777777,1.0,policy,normal:0.578/48,1.083
+place,2,48,0.652,0.778,24.75,99.54,0.15,0.6000000000000001,232.3,,0.042,34,0.7391,0.8333,0.6521739130434783,0.7778,policy,normal:0.652/48,1.75
+lift_carry,3,48,0.478,0.7,17.04,28.3,0.0,0.8,239.3,,0.042,7,0.5,0.75,0.4782608695652174,0.7,policy,normal:0.478/48,1.0
+place,3,48,0.5,0.895,59.04,130.11,0.0,0.8,239.3,,0.042,50,0.6957,1.0,0.5,0.8947,policy,normal:0.500/48,1.729

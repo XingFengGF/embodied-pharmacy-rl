@@ -1,0 +1,130 @@
+﻿python.exe : Motphys profiler initialized: disabled
+所在位置 行:15 字符: 2131
++ ... ython.exe'; & $py -u scripts\train_skills.py --skills lift_carry,plac ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Motphys profiler initialized: disabled:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[run] out_dir=logs\skills\run_v30_lift_place_20270101 allocation={'lift_carry': 6, 'place': 5}
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] lift_carry worker 1/6 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] lift_carry worker 2/6 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] lift_carry worker 3/6 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] lift_carry worker 4/6 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] lift_carry worker 5/6 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] lift_carry worker 6/6 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] place worker 1/5 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] place worker 2/5 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] place worker 3/5 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] place worker 4/5 ready
+Motphys profiler initialized: disabled
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[pool] place worker 5/5 ready
+[lift_carry actor] epoch   0 huber 1.0478
+[lift_carry actor] epoch  20 huber 0.0386
+[lift_carry actor] epoch  40 huber 0.0238
+[lift_carry actor] epoch  60 huber 0.0166
+[lift_carry actor] epoch  79 huber 0.0118
+[lift_carry actor] best train loss 0.0118
+[lift_carry critic] epoch   0 mse 190.7
+[lift_carry critic] epoch  20 mse 1.1
+[lift_carry critic] epoch  39 mse 0.5
+[place actor] epoch   0 huber 0.9823
+[place actor] epoch  20 huber 0.0385
+[place actor] epoch  40 huber 0.0305
+[place actor] epoch  60 huber 0.0185
+[place actor] epoch  79 huber 0.0149
+[place actor] best train loss 0.0144
+[place critic] epoch   0 mse 252.4
+[place critic] epoch  20 mse 0.1
+[place critic] epoch  39 mse 0.0
+[lift_carry round 0] new best ckpt (force=0.210 placed=0.210 crush=0.000) -> ckpt_skill_lift_carry_best.npz
+[lift_carry round 0] collect placed=0.93 force=0.91 eval placed=0.21 force=0.21 (target 0.95) scenes=normal:0.913/48 peakF mean=147.0 p95=644.2 crush=0.00
+[place round 0] new best ckpt (force=0.684 placed=0.842 crush=0.100) -> ckpt_skill_place_best.npz
+[place round 0] collect placed=1.00 force=1.00 eval placed=0.84 force=0.68 (target 0.95) scenes=normal:1.000/48 peakF mean=21.3 p95=43.8 crush=0.10
+[lift_carry actor] epoch   0 huber 0.2050
+[lift_carry actor] epoch  20 huber 0.0400
+[lift_carry actor] epoch  40 huber 0.0263
+[lift_carry actor] epoch  60 huber 0.0208
+[lift_carry actor] epoch  79 huber 0.0168
+[lift_carry actor] best train loss 0.0167
+[lift_carry critic] epoch   0 mse 9.5
+[lift_carry critic] epoch  20 mse 0.8
+[lift_carry critic] epoch  39 mse 0.3
+[place actor] epoch   0 huber 0.1863
+[place actor] epoch  20 huber 0.0380
+[place actor] epoch  40 huber 0.0233
+[place actor] epoch  60 huber 0.0206
+[place actor] epoch  79 huber 0.0216
+[place actor] best train loss 0.0184
+[place critic] epoch   0 mse 2.3
+[place critic] epoch  20 mse 0.3
+[place critic] epoch  39 mse 0.1
+[lift_carry round 1] new best ckpt (force=0.800 placed=0.800 crush=0.000) -> ckpt_skill_lift_carry_best.npz
+[lift_carry round 1] collect placed=0.59 force=0.54 eval placed=0.80 force=0.80 (target 0.95) scenes=normal:0.543/48 peakF mean=160.2 p95=1143.2 crush=0.00
+[place round 1] new best ckpt (force=0.750 placed=0.950 crush=0.050) -> ckpt_skill_place_best.npz
+[place round 1] collect placed=0.95 force=0.75 eval placed=0.95 force=0.75 (target 0.95) scenes=normal:0.750/48 peakF mean=21.4 p95=50.5 crush=0.05
+[lift_carry actor] epoch   0 huber 0.2011
+[lift_carry actor] epoch  20 huber 0.0459
+[lift_carry actor] epoch  40 huber 0.0309
+[lift_carry actor] epoch  60 huber 0.0247
+[lift_carry actor] epoch  79 huber 0.0216
+[lift_carry actor] best train loss 0.0203
+[lift_carry critic] epoch   0 mse 3.2
+[lift_carry critic] epoch  20 mse 0.3
+[lift_carry critic] epoch  39 mse 0.2
+[place actor] epoch   0 huber 0.1731
+[place actor] epoch  20 huber 0.0380
+[place actor] epoch  40 huber 0.0281
+[place actor] epoch  60 huber 0.0218
+[place actor] epoch  79 huber 0.0190
+[place actor] best train loss 0.0190
+[place critic] epoch   0 mse 1.6
+[place critic] epoch  20 mse 0.1
+[place critic] epoch  39 mse 0.1
+[lift_carry round 2] new best ckpt (force=1.000 placed=1.000 crush=0.000) -> ckpt_skill_lift_carry_best.npz
+[lift_carry round 2] collect placed=0.58 force=0.58 eval placed=1.00 force=1.00 (target 0.95) scenes=normal:0.578/48 peakF mean=13.3 p95=14.6 crush=0.00
+[place round 2] new best ckpt (force=0.778 placed=0.833 crush=0.150) -> ckpt_skill_place_best.npz
+[place round 2] collect placed=0.74 force=0.65 eval placed=0.83 force=0.78 (target 0.95) scenes=normal:0.652/48 peakF mean=24.8 p95=99.5 crush=0.15
+[lift_carry actor] epoch   0 huber 0.2623
+[lift_carry actor] epoch  20 huber 0.0496
+[lift_carry actor] epoch  40 huber 0.0381
+[lift_carry actor] epoch  60 huber 0.0312
+[lift_carry actor] epoch  79 huber 0.0261
+[lift_carry actor] best train loss 0.0259
+[lift_carry critic] epoch   0 mse 2.2
+[lift_carry critic] epoch  20 mse 0.2
+[lift_carry critic] epoch  39 mse 0.1
+[place actor] epoch   0 huber 0.1668
+[place actor] epoch  20 huber 0.0448
+[place actor] epoch  40 huber 0.0328
+[place actor] epoch  60 huber 0.0295
+[place actor] epoch  79 huber 0.0252
+[place actor] best train loss 0.0252
+[place critic] epoch   0 mse 2.7
+[place critic] epoch  20 mse 0.1
+[place critic] epoch  39 mse 0.1
+[lift_carry round 3] collect placed=0.50 force=0.48 eval placed=0.75 force=0.70 (target 0.95) scenes=normal:0.478/48 peakF mean=17.0 p95=28.3 crush=0.00
+[place round 3] new best ckpt (force=0.895 placed=1.000 crush=0.000) -> ckpt_skill_place_best.npz
+[place round 3] collect placed=0.70 force=0.50 eval placed=1.00 force=0.89 (target 0.95) scenes=normal:0.500/48 peakF mean=59.0 p95=130.1 crush=0.00
+[run] best checkpoints (force caliber): {'lift_carry': {'key': (1.0, 1.0, -0.0), 'round': 2}, 'place': {'key': (0.8947, 1.0, -0.0), 'round': 3}}
+[run] done -> logs\skills\run_v30_lift_place_20270101

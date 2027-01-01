@@ -1,0 +1,58 @@
+{
+  "args": {
+    "workers": 11,
+    "skills": "lift_carry,place",
+    "rounds": 4,
+    "episodes_per_round": 48,
+    "eval_episodes": 20,
+    "eval_seed_base": 950000,
+    "bc_epochs": 80,
+    "hidden": 256,
+    "seed": 0,
+    "perception": false,
+    "no_force_shield": false,
+    "no_hard_clamp": false,
+    "expert_gate": 0.9,
+    "no_expert_gate": false,
+    "out_dir": "logs\\skills\\run_v30_lift_place_20270101"
+  },
+  "allocation": {
+    "lift_carry": 6,
+    "place": 5
+  },
+  "seed_blocks": {
+    "selection_eval": 950000,
+    "selection_block": "selection",
+    "decision_reserved": 970000
+  },
+  "skill_specs": {
+    "lift_carry": {
+      "max_steps": 580,
+      "curriculum": 1,
+      "target": 0.95,
+      "start": "expert_preroll:lift",
+      "yaw_range": 0.2,
+      "tilt_range": 0.05,
+      "start_noise": {
+        "yaw": 0.06,
+        "pos_m": 0.008
+      },
+      "success": "carry_ready_no_drop",
+      "desc": "starts grasped, lift + reorient + carry to above own pad"
+    },
+    "place": {
+      "max_steps": 300,
+      "curriculum": 1,
+      "target": 0.95,
+      "start": "expert_preroll:carry",
+      "yaw_range": 0.2,
+      "tilt_range": 0.05,
+      "start_noise": {
+        "yaw": 0.06,
+        "pos_m": 0.008
+      },
+      "success": "placed",
+      "desc": "starts in carry, align + release + retreat on the slot"
+    }
+  }
+}

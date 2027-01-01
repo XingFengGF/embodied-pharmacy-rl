@@ -1,0 +1,30 @@
+﻿python.exe : Motphys profiler initialized: disabled
+所在位置 行:15 字符: 2271
++ ... s','9000'); & $py -u @common --curriculum 1 --out-dir logs\skills\cha ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (Motphys profiler initialized: disabled:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+[clutter_env] safety_status={'perception_yolo': 'ok', 'anti_collapse_cfg': 'ok', 'skill_cfg': 'ok', 'force_shield': 'on', 'hard_clamp': 'on'}
+[selector_chained] ep 1/20 seed=950000 placed=0/4 placed_ok=0 force_ok=0 model_only=0 peakF=43.0 peak_step=845 fallbacks=0 fail=fell steps=1652
+[selector_chained] ep 2/20 seed=950001 placed=2/4 placed_ok=0 force_ok=0 model_only=0 peakF=107.8 peak_step=473 fallbacks=1 fail=force_over_18 steps=2297
+[selector_chained] ep 3/20 seed=950002 placed=0/4 placed_ok=0 force_ok=0 model_only=0 peakF=5542.8 peak_step=4005 fallbacks=1 fail=force_over_18 steps=4248
+[selector_chained] ep 4/20 seed=950003 placed=2/4 placed_ok=0 force_ok=0 model_only=0 peakF=38.0 peak_step=1178 fallbacks=1 fail=force_over_18 steps=2297
+[selector_chained] ep 5/20 seed=950004 placed=4/4 placed_ok=1 force_ok=0 model_only=0 peakF=42.1 peak_step=894 fallbacks=1 fail=force_over_18 steps=2452
+[selector_chained] ep 6/20 seed=950005 placed=0/4 placed_ok=0 force_ok=0 model_only=0 peakF=27356.4 peak_step=1730 fallbacks=1 fail=fell steps=1916
+[selector_chained] ep 7/20 seed=950006 placed=0/4 placed_ok=0 force_ok=0 model_only=0 peakF=54.8 peak_step=2119 fallbacks=1 fail=fell steps=2322
+[selector_chained] ep 8/20 seed=950007 placed=0/4 placed_ok=0 force_ok=0 model_only=0 peakF=10.4 peak_step=2278 fallbacks=1 fail=incomplete steps=3429
+[selector_chained] ep 9/20 seed=950008 placed=0/4 placed_ok=0 force_ok=0 model_only=0 peakF=320.3 peak_step=896 fallbacks=0 fail=fell steps=903
+[selector_chained] ep 10/20 seed=950009 placed=0/4 placed_ok=0 force_ok=0 model_only=0 peakF=34.0 peak_step=840 fallbacks=0 fail=fell steps=1451
+[selector_chained] ep 11/20 seed=950010 placed=0/4 placed_ok=0 force_ok=0 model_only=0 peakF=4055.1 peak_step=619 fallbacks=1 fail=force_over_18 steps=4122
+[selector_chained] ep 12/20 seed=950011 placed=0/4 placed_ok=0 force_ok=0 model_only=0 peakF=37.8 peak_step=2550 fallbacks=0 fail=fell steps=2574
+[selector_chained] ep 13/20 seed=950012 placed=2/4 placed_ok=0 force_ok=0 model_only=0 peakF=53.6 peak_step=2349 fallbacks=1 fail=force_over_18 steps=3127
+[selector_chained] ep 14/20 seed=950013 placed=2/4 placed_ok=0 force_ok=0 model_only=0 peakF=33.0 peak_step=1027 fallbacks=1 fail=force_over_18 steps=3068
+[selector_chained] ep 15/20 seed=950014 placed=4/4 placed_ok=1 force_ok=0 model_only=0 peakF=344.4 peak_step=1394 fallbacks=1 fail=force_over_18 steps=2252
+[selector_chained] ep 16/20 seed=950015 placed=2/4 placed_ok=0 force_ok=0 model_only=0 peakF=23.5 peak_step=1333 fallbacks=1 fail=force_over_18 steps=2317
+[selector_chained] ep 17/20 seed=950016 placed=2/4 placed_ok=0 force_ok=0 model_only=0 peakF=37.6 peak_step=2900 fallbacks=1 fail=force_over_18 steps=3665
+[selector_chained] ep 18/20 seed=950017 placed=2/4 placed_ok=0 force_ok=0 model_only=0 peakF=45.6 peak_step=1525 fallbacks=1 fail=force_over_18 steps=4206
+[selector_chained] ep 19/20 seed=950018 placed=2/4 placed_ok=0 force_ok=0 model_only=0 peakF=84.2 peak_step=4567 fallbacks=1 fail=force_over_18 steps=5298
+[selector_chained] ep 20/20 seed=950019 placed=0/4 placed_ok=0 force_ok=0 model_only=0 peakF=44.5 peak_step=891 fallbacks=0 fail=fell steps=1736
+[selector_chained] episodes=20 placed=0.100 force=0.000 model_only_force=0.000 placed_count_mean=1.20 fallbacks=15 peakF_p95=6633.5
+[chained] wrote logs\skills\chained_v35_main\chained.csv and logs\skills\chained_v35_main\chained_summary.json

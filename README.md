@@ -153,6 +153,15 @@ T-02 独立评估（run23 PPO checkpoint，报告见 `01_文档/03_评估报告_
 - orient 三场景仍 0 / 0 / 0，>18N 率 40% / 70% / 65%，descend crush 与 v13 持平（side 6 / tilted 8）；grasp 门槛 A normal placed 1.000 / force 1.000 PASS、peakF_p95 5.71 N，护栏无回归。
 - 逐局 surface coords 探针显示定向偏移方向**不稳定**：side `lat` 正 13 / 负 7、tilted 正 15 / 负 7，幅值聚在 ±15–16 mm（tilted 另有 ±30 mm），符号两侧都有，说明捏取点估计能反映「偏了约半指宽」但不能稳定判断哪只指垫接触。按 36 号文档停在第 1 步回传，未硬跑第 2 步 100 局门槛；后续需改为基于分指力（fmin/fmax）判定接触侧。
 
+### 3.10 第十五至三十五轮 v15–v35：力控/时域打磨、技能重训与串联力尖峰
+
+主体代码见 `7538d5b`（v15）至 `94da110`（v35），本地回传见 `01_文档/40` 至 `01_文档/107`。
+
+- **v15–v29（力控与时域逐轮消融）**：v15 改为分指力接触侧判定（几何符号源 100%、偏移方向与受力指 100% 一致、正常抓取 20/20 且 p95 6.52 N），orient 降级不阻塞；此后依次做 close 力曲线、预测减速、接触停/高度下限、分段 descend、导纳限力、z floor、hover 走廊、skip churn guard、阶段超时退出、yaw 限幅等消融。grasp 门槛 B 与 extended 一度达到 `force_over` 4% / p95 9.9 N / crush 0，但 timeout 与 extended 退化（>20 pp）反复卡住 0.85 门槛与 15 pp 红线，按分步口径多次停在 step1/step2 未重训。
+- **v30–v33（技能重训）**：`lift_carry` / `place` 各 4 轮 × 48 局（11 worker，17.1 min），最佳 `lift_carry` eval 1.000 / 1.000 crush 0，最佳 `place` placed 1.000 / force 0.8947 crush 0；`grasp` 按人工降门 0.85 开训（v31），6 轮复训最佳 round5 eval placed 0.60 / force 0.55 / crush 0 / p95 96.3 N（力 < 0.60 未放行）；v33 串联 smoke 20 局 `boxes_by_model` 0、peakF p95 10144.78 N。
+- **v34–v35（串联断点与力尖峰）**：grasp obs mask、expert fallback 出口与 cap、anti-windup、rot cap、shield 脱困、grasp reset seam、expert finish-all；同 ckpt（`ckpt_merged_v33`）串联四组各 20 局，自检 `test_v35` 71 / `test_v34` 56 全过。主组 `boxes_by_model_total` 0/80、`force_success_rate` 0.000、`unresolved_boxes` 28、`peak_force_p95` **6633.46 N（>500 N）**；3c 关 anti-windup 组 p95 10323.51 N、>500 N 局 9 个（主组 3 个），anti-windup 有改善但未消除离群尖峰（离群局跨组互换，需上游定位 rot cap / seam / IK q 限幅方向）。按 106 号口径停在回传、不重训。
+- **当前核心阻塞**：串联下 grasp 策略的力尖峰与 `boxes_by_model=0`（模型未产出药盒、全靠专家救援），以及 orient 专家自身 0% 成功。
+
 ---
 
 ## 4. 仓库内容（原样目录结构）
@@ -162,7 +171,7 @@ README.md                              本文件（背景 / 目标 / 问题 / �
 00_README_迁移说明.md                   迁移与目录说明
 AGENTS.md, CLAUDE.md                    协作 agent 说明
 01_文档/                                设计、Sprint 0 审计、环境配置、接入指南、
-                                        03/04/06/07/08/09/10/11/12/13/14/15–37 各阶段评估与回传报告
+                                        03/04/06/07/08/09/10/11/12/13/14/15–107 各阶段评估与回传报告
 competition_submission/                 比赛提交骨架（run_control / run_model、src 适配层与文档）
 03_matrix_pharmacy/
   README.md, CREDITS.md                 场景说明与素材来源
@@ -188,8 +197,9 @@ competition_submission/                 比赛提交骨架（run_control / run_m
     eval.csv / eval_summary.json / .log；v5 技能线 logs/skills/run_20261229_220435、
     ablation_no_hard_clamp、run_full_20261229_224335 与 v5_expert_c1_20 专家对照；
     v9 专家 c1 100 局双口径 v9_expert_c1_100_{dev,comp}、v10 门槛 A/B 诊断
-    diagnose_v10_gate*.{json,log} 及 v12/v13/v14 小样本相位与 descend 诊断
-    diagnose_v1{2,3,4}_{orient,grasp}20.{json,log}、probe_v14_surface.log
+    diagnose_v10_gate*.{json,log} 及 v12–v35 小样本相位、descend 与消融诊断
+    diagnose_v1{2,3,4}_*、diag_v3*、chained_v33/v34/v35_* 与训练 run_v3*
+    的 json / log / csv 文本指标（不含 .npz 权重）
 04_medicine_yolo/
   README.md, requirements.txt           视觉模块说明与依赖
   configs/                              数据与训练配置（含 160 张隔离集 data_clutter_holdout.yaml）
@@ -220,6 +230,6 @@ competition_submission/                 比赛提交骨架（run_control / run_m
 - `.claude/settings.local.json`（含 `SWITCHBOARD_CLONE_TOKEN`）
 - `07_switchboard/HUB_INFO.md`（含 Hub 加入密钥）
 
-其余所有文件（含 `.switchboard/config.json`、`hook.mjs`、IDE 与 MCP 配置、环境配置与接入指南、协作说明）均按原样保留；这些配置中的鉴权字段均使用环境变量占位符，不含真实密钥。模型权重（`.npz` / `.pt` / `.torchscript` / `.onnx`）、采集数据集与其余历史训练日志因体积原因未上传；`03_matrix_pharmacy/logs/` 下仅公开了防塌缩、v3、v4 pose-oracle、v5 技能线与 v9/v10/v12/v13/v14 专家门槛诊断的文本指标与逐局评估结果。
+其余所有文件（含 `.switchboard/config.json`、`hook.mjs`、IDE 与 MCP 配置、环境配置与接入指南、协作说明）均按原样保留；这些配置中的鉴权字段均使用环境变量占位符，不含真实密钥。模型权重（`.npz` / `.pt` / `.torchscript` / `.onnx`）、采集数据集与其余历史训练日志因体积原因未上传；`03_matrix_pharmacy/logs/` 下仅公开了防塌缩、v3、v4 pose-oracle、v5 技能线与 v9/v10/v12–v35 专家门槛诊断、技能重训及串联评估的文本指标与逐局评估结果。
 
 > 本仓库用于技术交流与问题讨论，未附加开源许可证；未经作者许可请勿商用或再分发。若你希望复现实验或讨论上述瓶颈，欢迎通过 GitHub Issue 交流。

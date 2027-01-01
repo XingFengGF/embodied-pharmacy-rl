@@ -1,0 +1,62 @@
+{
+  "episodes_per_cell": 100,
+  "gates": {
+    "b": {
+      "grasp": {
+        "normal": {
+          "episodes": 100,
+          "usable": 100,
+          "expert_success": 0.76,
+          "expert_placed_success": 0.96,
+          "expert_force_success": 0.76,
+          "placed_but_force_fail": 20,
+          "force_over_limit_rate": 0.24,
+          "force_limit_n": 18.0,
+          "placed_count_mean": 0.0,
+          "preroll_fail_rate": 0.0,
+          "peak_force_p95": 59.06,
+          "crush_rate": 0.0,
+          "peak_step_hist": {
+            "reset(<0)": 0,
+            "0-2": 0,
+            "3-10": 0,
+            "11-50": 25,
+            ">50": 75
+          },
+          "peak_phase_hist": {
+            "skill": 100
+          },
+          "first_frame_force_max": 0.0,
+          "fail_classes": {
+            "None": 76,
+            "force_over_18": 20,
+            "timeout": 4
+          },
+          "peak_expert_phase_hist": {
+            "close": 76,
+            "descend": 24
+          },
+          "crush_phase_hist": {
+            "close": 1,
+            "descend": 23
+          },
+          "fail_expert_phase_hist": {
+            "close": 20,
+            "pregrasp": 3,
+            "select": 25
+          },
+          "peak_fmin_median": 3.02,
+          "peak_fmax_median": 4.78,
+          "preroll_fail_reasons": {},
+          "target": 0.9,
+          "pass": false
+        }
+      }
+    }
+  },
+  "ablation": {
+    "directed_offset": true,
+    "first_contact_pause": false
+  },
+  "elapsed_s": 127.4
+}

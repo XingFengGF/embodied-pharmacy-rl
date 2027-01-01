@@ -1,0 +1,171 @@
+{
+  "episodes_per_cell": 20,
+  "gates": {
+    "a": {
+      "orient": {
+        "inverted": {
+          "episodes": 20,
+          "usable": 20,
+          "expert_success": 0.0,
+          "expert_placed_success": 0.0,
+          "expert_force_success": 0.0,
+          "placed_but_force_fail": 0,
+          "force_over_limit_rate": 0.95,
+          "force_limit_n": 18.0,
+          "placed_count_mean": 0.0,
+          "preroll_fail_rate": 0.0,
+          "peak_force_p95": 180.35,
+          "crush_rate": 0.15,
+          "peak_step_hist": {
+            "reset(<0)": 0,
+            "0-2": 0,
+            "3-10": 0,
+            "11-50": 0,
+            ">50": 20
+          },
+          "peak_phase_hist": {
+            "skill": 20
+          },
+          "first_frame_force_max": 0.0,
+          "fail_classes": {
+            "crush": 3,
+            "fell": 4,
+            "timeout": 13
+          },
+          "peak_expert_phase_hist": {
+            "carry": 2,
+            "descend": 7,
+            "lower": 1,
+            "reorient": 1,
+            "select": 9
+          },
+          "crush_phase_hist": {
+            "carry": 2,
+            "descend": 9,
+            "reorient": 1,
+            "select": 7
+          },
+          "fail_expert_phase_hist": {
+            "carry": 2,
+            "close": 1,
+            "done": 21,
+            "hold": 1,
+            "lower": 1,
+            "pregrasp": 1,
+            "reorient": 1,
+            "select": 12
+          },
+          "peak_fmin_median": 0.0,
+          "peak_fmax_median": 37.32,
+          "preroll_fail_reasons": {},
+          "target": 0.98,
+          "pass": false
+        },
+        "side": {
+          "episodes": 20,
+          "usable": 20,
+          "expert_success": 0.0,
+          "expert_placed_success": 0.0,
+          "expert_force_success": 0.0,
+          "placed_but_force_fail": 0,
+          "force_over_limit_rate": 0.9,
+          "force_limit_n": 18.0,
+          "placed_count_mean": 0.0,
+          "preroll_fail_rate": 0.0,
+          "peak_force_p95": 34.25,
+          "crush_rate": 0.0,
+          "peak_step_hist": {
+            "reset(<0)": 0,
+            "0-2": 0,
+            "3-10": 0,
+            "11-50": 0,
+            ">50": 20
+          },
+          "peak_phase_hist": {
+            "skill": 20
+          },
+          "first_frame_force_max": 0.0,
+          "fail_classes": {
+            "timeout": 20
+          },
+          "peak_expert_phase_hist": {
+            "descend": 6,
+            "done": 2,
+            "select": 12
+          },
+          "crush_phase_hist": {
+            "descend": 13,
+            "done": 1,
+            "select": 4
+          },
+          "fail_expert_phase_hist": {
+            "done": 37,
+            "select": 3
+          },
+          "peak_fmin_median": 0.0,
+          "peak_fmax_median": 28.48,
+          "preroll_fail_reasons": {},
+          "target": 0.98,
+          "pass": false
+        },
+        "tilted": {
+          "episodes": 20,
+          "usable": 20,
+          "expert_success": 0.0,
+          "expert_placed_success": 0.0,
+          "expert_force_success": 0.0,
+          "placed_but_force_fail": 0,
+          "force_over_limit_rate": 0.55,
+          "force_limit_n": 18.0,
+          "placed_count_mean": 0.0,
+          "preroll_fail_rate": 0.0,
+          "peak_force_p95": 35.23,
+          "crush_rate": 0.1,
+          "peak_step_hist": {
+            "reset(<0)": 0,
+            "0-2": 0,
+            "3-10": 0,
+            "11-50": 0,
+            ">50": 20
+          },
+          "peak_phase_hist": {
+            "skill": 20
+          },
+          "first_frame_force_max": 0.0,
+          "fail_classes": {
+            "crush": 2,
+            "fell": 3,
+            "timeout": 15
+          },
+          "peak_expert_phase_hist": {
+            "air": 3,
+            "carry": 3,
+            "close": 1,
+            "descend": 8,
+            "done": 3,
+            "select": 2
+          },
+          "crush_phase_hist": {
+            "carry": 2,
+            "descend": 7,
+            "done": 1,
+            "select": 1
+          },
+          "fail_expert_phase_hist": {
+            "carry": 2,
+            "close": 1,
+            "descend": 1,
+            "done": 30,
+            "select": 6
+          },
+          "peak_fmin_median": 0.0,
+          "peak_fmax_median": 20.41,
+          "preroll_fail_reasons": {},
+          "target": 0.98,
+          "pass": false
+        }
+      }
+    }
+  },
+  "elapsed_s": 518.8
+}

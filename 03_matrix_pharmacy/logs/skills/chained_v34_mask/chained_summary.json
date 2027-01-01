@@ -1,0 +1,2874 @@
+{
+  "episodes": 20,
+  "eval_mode": "selector_chained",
+  "placed_success_rate": 0.0,
+  "force_success_rate": 0.0,
+  "model_only_force_success_rate": 0.0,
+  "placed_but_force_fail": 0,
+  "force_over_limit_rate": 1.0,
+  "force_limit_n": 18.0,
+  "placed_count_mean": 0.25,
+  "placed_count_dist": {
+    "0": 16,
+    "1": 3,
+    "2": 1
+  },
+  "boxes_by_model_total": 0,
+  "boxes_by_expert_total": 5,
+  "boxes_aborted_total": 52,
+  "boxes_force_failed_total": 8,
+  "unresolved_boxes": 23,
+  "expert_fallbacks_total": 47,
+  "peak_force_mean": 7022.73,
+  "peak_force_p95": 47454.78,
+  "peak_step_hist": {
+    "0-2": 0,
+    "3-10": 0,
+    "11-50": 0,
+    ">50": 20,
+    "unknown": 0
+  },
+  "first_frame_force_max": 0.0,
+  "steps_mean": 6680.1,
+  "fail_classes": {
+    "fell": 5,
+    "force_over_18": 14,
+    "sim_unstable": 1
+  },
+  "generated_at": "2027-01-01 17:20:14",
+  "mode": "selector",
+  "curriculum": 1,
+  "seed_base": 950000,
+  "seed_block": "selection",
+  "max_steps": 9000,
+  "ckpt_dir": "logs\\skills\\ckpt_merged_v33",
+  "ckpt_files": {
+    "grasp": "ckpt_skill_grasp_best.npz",
+    "orient": "ckpt_skill_orient_best.npz",
+    "lift_carry": "ckpt_skill_lift_carry_best.npz",
+    "place": "ckpt_skill_place_best.npz"
+  },
+  "expert_fallback": true,
+  "policy_pos_cap": 0.5,
+  "expert_cap": 0.5,
+  "grasp_obs_mask": true,
+  "shield": true,
+  "clamp": true,
+  "agents_loaded": [
+    "grasp",
+    "lift_carry",
+    "place"
+  ],
+  "episodes_detail": [
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950000,
+      "steps": 8999,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 69.9,
+      "peak_step": 4244,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 4,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 4,
+      "fail": "force_over_18",
+      "wall_s": 136.68,
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=3deg)"
+        ],
+        [
+          132,
+          0,
+          "success",
+          "grasp"
+        ],
+        [
+          132,
+          0,
+          "enter",
+          "lift_carry (prev success)"
+        ],
+        [
+          151,
+          0,
+          "fail",
+          "lift_carry: dropped (retry 1)"
+        ],
+        [
+          152,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-9deg)"
+        ],
+        [
+          932,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 2)"
+        ],
+        [
+          933,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-5deg)"
+        ],
+        [
+          1713,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 3)"
+        ],
+        [
+          1713,
+          0,
+          "enter",
+          "expert (retries exhausted)"
+        ],
+        [
+          4214,
+          0,
+          "fail",
+          "expert horizon 2500 steps"
+        ],
+        [
+          4214,
+          0,
+          "box_done",
+          "aborted"
+        ],
+        [
+          4215,
+          1,
+          "enter",
+          "grasp (normal pose up_z=0.80 psi=-4deg)"
+        ],
+        [
+          4995,
+          1,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          4996,
+          1,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=0.53 psi=-4deg)"
+        ],
+        [
+          6750,
+          1,
+          "fail",
+          "box budget exhausted"
+        ],
+        [
+          6750,
+          1,
+          "box_done",
+          "aborted"
+        ],
+        [
+          6751,
+          2,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=-0.39 psi=175deg)"
+        ],
+        [
+          7875,
+          2,
+          "fail",
+          "box budget exhausted"
+        ],
+        [
+          7875,
+          2,
+          "box_done",
+          "aborted"
+        ],
+        [
+          7876,
+          3,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=-0.38 psi=176deg)"
+        ],
+        [
+          9000,
+          3,
+          "fail",
+          "box budget exhausted"
+        ],
+        [
+          9000,
+          3,
+          "box_done",
+          "aborted"
+        ]
+      ],
+      "curriculum": 1,
+      "episode": 0
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950001,
+      "steps": 8999,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 1572.86,
+      "peak_step": 1962,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 4,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 4,
+      "fail": "force_over_18",
+      "wall_s": 180.52,
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=4deg)"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-9deg)"
+        ],
+        [
+          1562,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 2)"
+        ],
+        [
+          1563,
+          0,
+          "enter",
+          "grasp (normal pose up_z=0.96 psi=-7deg)"
+        ],
+        [
+          2343,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 3)"
+        ],
+        [
+          2343,
+          0,
+          "enter",
+          "expert (retries exhausted)"
+        ],
+        [
+          4844,
+          0,
+          "fail",
+          "expert horizon 2500 steps"
+        ],
+        [
+          4844,
+          0,
+          "box_done",
+          "aborted"
+        ],
+        [
+          4845,
+          1,
+          "enter",
+          "grasp (normal pose up_z=0.91 psi=-9deg)"
+        ],
+        [
+          5625,
+          1,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          5626,
+          1,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-9deg)"
+        ],
+        [
+          6406,
+          1,
+          "fail",
+          "grasp: skill timeout (retry 2)"
+        ],
+        [
+          6407,
+          1,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=-0.21 psi=180deg)"
+        ],
+        [
+          6750,
+          1,
+          "fail",
+          "box budget exhausted"
+        ],
+        [
+          6750,
+          1,
+          "box_done",
+          "aborted"
+        ],
+        [
+          6751,
+          2,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=-0.21 psi=180deg)"
+        ],
+        [
+          7875,
+          2,
+          "fail",
+          "box budget exhausted"
+        ],
+        [
+          7875,
+          2,
+          "box_done",
+          "aborted"
+        ],
+        [
+          7876,
+          3,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=-0.20 psi=180deg)"
+        ],
+        [
+          9000,
+          3,
+          "fail",
+          "box budget exhausted"
+        ],
+        [
+          9000,
+          3,
+          "box_done",
+          "aborted"
+        ]
+      ],
+      "curriculum": 1,
+      "episode": 1
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950002,
+      "steps": 4922,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 48.35,
+      "peak_step": 998,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 4,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 4,
+      "fail": "force_over_18",
+      "wall_s": 85.29,
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=11deg)"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=11deg)"
+        ],
+        [
+          1562,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 2)"
+        ],
+        [
+          1563,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=1deg)"
+        ],
+        [
+          2343,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 3)"
+        ],
+        [
+          2343,
+          0,
+          "enter",
+          "expert (retries exhausted)"
+        ],
+        [
+          2988,
+          0,
+          "fail",
+          "expert done/failed: {'right': ('done', 'no_target'), 'left': ('done', 'no_target')}"
+        ],
+        [
+          2988,
+          0,
+          "box_done",
+          "aborted"
+        ],
+        [
+          2989,
+          1,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=0.00 psi=-18deg)"
+        ],
+        [
+          3633,
+          1,
+          "fail",
+          "expert done/failed: {'right': ('done', 'no_target'), 'left': ('done', 'no_target')}"
+        ],
+        [
+          3633,
+          1,
+          "box_done",
+          "aborted"
+        ],
+        [
+          3634,
+          2,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=0.00 psi=-11deg)"
+        ],
+        [
+          4278,
+          2,
+          "fail",
+          "expert done/failed: {'right': ('done', 'no_target'), 'left': ('done', 'no_target')}"
+        ],
+        [
+          4278,
+          2,
+          "box_done",
+          "aborted"
+        ],
+        [
+          4279,
+          3,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=0.00 psi=-11deg)"
+        ],
+        [
+          4923,
+          3,
+          "fail",
+          "expert done/failed: {'right': ('done', 'no_target'), 'left': ('done', 'no_target')}"
+        ],
+        [
+          4923,
+          3,
+          "box_done",
+          "aborted"
+        ]
+      ],
+      "curriculum": 1,
+      "episode": 2
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950003,
+      "steps": 4876,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 1,
+      "active_count": 4,
+      "peak_force": 10229.41,
+      "peak_step": 4871,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 1,
+      "boxes_aborted": 0,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 2,
+      "fail": "sim_unstable",
+      "wall_s": 97.97,
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=5deg)"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=5deg)"
+        ],
+        [
+          1562,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 2)"
+        ],
+        [
+          1563,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=5deg)"
+        ],
+        [
+          2343,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 3)"
+        ],
+        [
+          2343,
+          0,
+          "enter",
+          "expert (retries exhausted)"
+        ],
+        [
+          2598,
+          0,
+          "box_done",
+          "expert"
+        ],
+        [
+          2599,
+          1,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=5deg)"
+        ],
+        [
+          3347,
+          1,
+          "force_over_18",
+          "cur_force=48.1N limit=18.0N (recorded, box continues)"
+        ],
+        [
+          3379,
+          1,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          3380,
+          1,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-28deg)"
+        ],
+        [
+          4160,
+          1,
+          "fail",
+          "grasp: skill timeout (retry 2)"
+        ],
+        [
+          4161,
+          1,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=0.00 psi=-31deg)"
+        ]
+      ],
+      "curriculum": 1,
+      "episode": 3
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950004,
+      "steps": 8999,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 1253.91,
+      "peak_step": 690,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 4,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 4,
+      "fail": "force_over_18",
+      "wall_s": 146.77,
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=4deg)"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=0.00 psi=75deg)"
+        ],
+        [
+          3282,
+          0,
+          "fail",
+          "expert horizon 2500 steps"
+        ],
+        [
+          3282,
+          0,
+          "box_done",
+          "aborted"
+        ],
+        [
+          3283,
+          1,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=0.00 psi=19deg)"
+        ],
+        [
+          5783,
+          1,
+          "fail",
+          "expert horizon 2500 steps"
+        ],
+        [
+          5783,
+          1,
+          "box_done",
+          "aborted"
+        ],
+        [
+          5784,
+          2,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=0.00 psi=19deg)"
+        ],
+        [
+          7875,
+          2,
+          "fail",
+          "box budget exhausted"
+        ],
+        [
+          7875,
+          2,
+          "box_done",
+          "aborted"
+        ],
+        [
+          7876,
+          3,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=0.00 psi=19deg)"
+        ],
+        [
+          9000,
+          3,
+          "fail",
+          "box budget exhausted"
+        ],
+        [
+          9000,
+          3,
+          "box_done",
+          "aborted"
+        ]
+      ],
+      "curriculum": 1,
+      "episode": 4
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950005,
+      "steps": 2500,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 378.53,
+      "peak_step": 2352,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 0,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 1,
+      "fail": "fell",
+      "wall_s": 54.63,
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=3deg)"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-10deg)"
+        ],
+        [
+          1562,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 2)"
+        ],
+        [
+          1563,
+          0,
+          "enter",
+          "grasp (normal pose up_z=0.97 psi=-32deg)"
+        ],
+        [
+          2219,
+          0,
+          "force_over_18",
+          "cur_force=97.7N limit=18.0N (recorded, box continues)"
+        ],
+        [
+          2343,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 3)"
+        ],
+        [
+          2343,
+          0,
+          "enter",
+          "expert (retries exhausted)"
+        ]
+      ],
+      "curriculum": 1,
+      "episode": 5
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950006,
+      "steps": 8999,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 443.26,
+      "peak_step": 1965,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 4,
+      "boxes_force_failed": 1,
+      "expert_fallbacks": 3,
+      "fail": "force_over_18",
+      "wall_s": 235.53,
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=2deg)"
+        ],
+        [
+          232,
+          0,
+          "success",
+          "grasp"
+        ],
+        [
+          232,
+          0,
+          "enter",
+          "lift_carry (prev success)"
+        ],
+        [
+          506,
+          0,
+          "force_over_18",
+          "cur_force=26.2N limit=18.0N (recorded, box continues)"
+        ],
+        [
+          813,
+          0,
+          "fail",
+          "lift_carry: skill timeout (retry 1)"
+        ],
+        [
+          814,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-5deg)"
+        ],
+        [
+          1594,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 2)"
+        ],
+        [
+          1595,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=4deg)"
+        ],
+        [
+          2375,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 3)"
+        ],
+        [
+          2375,
+          0,
+          "enter",
+          "expert (retries exhausted)"
+        ],
+        [
+          4876,
+          0,
+          "fail",
+          "expert horizon 2500 steps"
+        ],
+        [
+          4876,
+          0,
+          "box_done",
+          "aborted"
+        ],
+        [
+          4877,
+          1,
+          "enter",
+          "grasp (normal pose up_z=0.96 psi=21deg)"
+        ],
+        [
+          5657,
+          1,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          5658,
+          1,
+          "enter",
+          "grasp (normal pose up_z=0.96 psi=21deg)"
+        ],
+        [
+          6438,
+          1,
+          "fail",
+          "grasp: skill timeout (retry 2)"
+        ],
+        [
+          6439,
+          1,
+          "enter",
+          "grasp (normal pose up_z=0.96 psi=21deg)"
+        ],
+        [
+          6750,
+          1,
+          "fail",
+          "box budget exhausted"
+        ],
+        [
+          6750,
+          1,
+          "box_done",
+          "aborted"
+        ],
+        [
+          6751,
+          2,
+          "enter",
+          "grasp (normal pose up_z=0.96 psi=21deg)"
+        ],
+        [
+          7531,
+          2,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          7532,
+          2,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=0.98 psi=100deg)"
+        ],
+        [
+          7875,
+          2,
+          "fail",
+          "box budget exhausted"
+        ],
+        [
+          7875,
+          2,
+          "box_done",
+          "aborted"
+        ],
+        [
+          7876,
+          3,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=0.98 psi=100deg)"
+        ],
+        [
+          9000,
+          3,
+          "fail",
+          "box budget exhausted"
+        ],
+        [
+          9000,
+          3,
+          "box_done",
+          "aborted"
+        ]
+      ],
+      "curriculum": 1,
+      "episode": 6
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950007,
+      "steps": 987,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 166.86,
+      "peak_step": 813,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 0,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 0,
+      "fail": "fell",
+      "wall_s": 16.76,
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-2deg)"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-2deg)"
+        ],
+        [
+          815,
+          0,
+          "force_over_18",
+          "cur_force=166.9N limit=18.0N (recorded, box continues)"
+        ]
+      ],
+      "curriculum": 1,
+      "episode": 7
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950008,
+      "steps": 8999,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 497.26,
+      "peak_step": 2177,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 4,
+      "boxes_force_failed": 1,
+      "expert_fallbacks": 1,
+      "fail": "force_over_18",
+      "wall_s": 166.13,
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=2deg)"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=2deg)"
+        ],
+        [
+          1562,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 2)"
+        ],
+        [
+          1563,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=1deg)"
+        ],
+        [
+          1644,
+          0,
+          "force_over_18",
+          "cur_force=21.2N limit=18.0N (recorded, box continues)"
+        ],
+        [
+          2343,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 3)"
+        ],
+        [
+          2343,
+          0,
+          "enter",
+          "expert (retries exhausted)"
+        ],
+        [
+          4844,
+          0,
+          "fail",
+          "expert horizon 2500 steps"
+        ],
+        [
+          4844,
+          0,
+          "box_done",
+          "aborted"
+        ],
+        [
+          4845,
+          1,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=1deg)"
+        ],
+        [
+          5625,
+          1,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          5626,
+          1,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=1deg)"
+        ],
+        [
+          6406,
+          1,
+          "fail",
+          "grasp: skill timeout (retry 2)"
+        ],
+        [
+          6407,
+          1,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=1deg)"
+        ],
+        [
+          6750,
+          1,
+          "fail",
+          "box budget exhausted"
+        ],
+        [
+          6750,
+          1,
+          "box_done",
+          "aborted"
+        ],
+        [
+          6751,
+          2,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=1deg)"
+        ],
+        [
+          7531,
+          2,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          7532,
+          2,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=1deg)"
+        ],
+        [
+          7875,
+          2,
+          "fail",
+          "box budget exhausted"
+        ],
+        [
+          7875,
+          2,
+          "box_done",
+          "aborted"
+        ],
+        [
+          7876,
+          3,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=1deg)"
+        ],
+        [
+          8656,
+          3,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          8657,
+          3,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=1deg)"
+        ],
+        [
+          9000,
+          3,
+          "fail",
+          "box budget exhausted"
+        ],
+        [
+          9000,
+          3,
+          "box_done",
+          "aborted"
+        ]
+      ],
+      "curriculum": 1,
+      "episode": 8
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950009,
+      "steps": 8999,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 73.79,
+      "peak_step": 8984,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 4,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 4,
+      "fail": "force_over_18",
+      "wall_s": 145.28,
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=7deg)"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=7deg)"
+        ],
+        [
+          1562,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 2)"
+        ],
+        [
+          1563,
+          0,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=-0.22 psi=-180deg)"
+        ],
+        [
+          4063,
+          0,
+          "fail",
+          "expert horizon 2500 steps"
+        ],
+        [
+          4063,
+          0,
+          "box_done",
+          "aborted"
+        ],
+        [
+          4064,
+          1,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=-0.54 psi=-163deg)"
+        ],
+        [
+          6564,
+          1,
+          "fail",
+          "expert horizon 2500 steps"
+        ],
+        [
+          6564,
+          1,
+          "box_done",
+          "aborted"
+        ],
+        [
+          6565,
+          2,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=-0.51 psi=-164deg)"
+        ],
+        [
+          7875,
+          2,
+          "fail",
+          "box budget exhausted"
+        ],
+        [
+          7875,
+          2,
+          "box_done",
+          "aborted"
+        ],
+        [
+          7876,
+          3,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=-0.50 psi=-164deg)"
+        ],
+        [
+          9000,
+          3,
+          "fail",
+          "box budget exhausted"
+        ],
+        [
+          9000,
+          3,
+          "box_done",
+          "aborted"
+        ]
+      ],
+      "curriculum": 1,
+      "episode": 9
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950010,
+      "steps": 8999,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 1,
+      "active_count": 4,
+      "peak_force": 47687.39,
+      "peak_step": 8644,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 1,
+      "boxes_aborted": 3,
+      "boxes_force_failed": 3,
+      "expert_fallbacks": 2,
+      "fail": "force_over_18",
+      "wall_s": 152.19,
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=11deg)"
+        ],
+        [
+          573,
+          0,
+          "force_over_18",
+          "cur_force=25.9N limit=18.0N (recorded, box continues)"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=11deg)"
+        ],
+        [
+          1562,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 2)"
+        ],
+        [
+          1563,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=11deg)"
+        ],
+        [
+          2343,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 3)"
+        ],
+        [
+          2343,
+          0,
+          "enter",
+          "expert (retries exhausted)"
+        ],
+        [
+          2627,
+          0,
+          "box_done",
+          "expert"
+        ],
+        [
+          2628,
+          1,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-4deg)"
+        ],
+        [
+          3408,
+          1,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          3409,
+          1,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-9deg)"
+        ],
+        [
+          4189,
+          1,
+          "fail",
+          "grasp: skill timeout (retry 2)"
+        ],
+        [
+          4190,
+          1,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-9deg)"
+        ],
+        [
+          4970,
+          1,
+          "fail",
+          "grasp: skill timeout (retry 3)"
+        ],
+        [
+          4970,
+          1,
+          "enter",
+          "expert (retries exhausted)"
+        ],
+        [
+          5106,
+          1,
+          "force_over_18",
+          "cur_force=24.4N limit=18.0N (recorded, box continues)"
+        ],
+        [
+          6750,
+          1,
+          "fail",
+          "box budget exhausted"
+        ],
+        [
+          6750,
+          1,
+          "box_done",
+          "aborted"
+        ],
+        [
+          6751,
+          2,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-31deg)"
+        ],
+        [
+          7531,
+          2,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          7532,
+          2,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-20deg)"
+        ],
+        [
+          7875,
+          2,
+          "fail",
+          "box budget exhausted"
+        ],
+        [
+          7875,
+          2,
+          "box_done",
+          "aborted"
+        ],
+        [
+          7876,
+          3,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-20deg)"
+        ],
+        [
+          8270,
+          3,
+          "force_over_18",
+          "cur_force=193.9N limit=18.0N (recorded, box continues)"
+        ],
+        [
+          8656,
+          3,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          8657,
+          3,
+          "enter",
+          "grasp (normal pose up_z=0.96 psi=1deg)"
+        ],
+        [
+          9000,
+          3,
+          "fail",
+          "box budget exhausted"
+        ],
+        [
+          9000,
+          3,
+          "box_done",
+          "aborted"
+        ]
+      ],
+      "curriculum": 1,
+      "episode": 10
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950011,
+      "steps": 8999,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 1,
+      "active_count": 4,
+      "peak_force": 952.87,
+      "peak_step": 2675,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 1,
+      "boxes_aborted": 3,
+      "boxes_force_failed": 1,
+      "expert_fallbacks": 2,
+      "fail": "force_over_18",
+      "wall_s": 151.07,
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-2deg)"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-2deg)"
+        ],
+        [
+          1562,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 2)"
+        ],
+        [
+          1563,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-2deg)"
+        ],
+        [
+          2343,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 3)"
+        ],
+        [
+          2343,
+          0,
+          "enter",
+          "expert (retries exhausted)"
+        ],
+        [
+          2601,
+          0,
+          "box_done",
+          "expert"
+        ],
+        [
+          2602,
+          1,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-5deg)"
+        ],
+        [
+          3382,
+          1,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          3383,
+          1,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=19deg)"
+        ],
+        [
+          3951,
+          1,
+          "force_over_18",
+          "cur_force=95.2N limit=18.0N (recorded, box continues)"
+        ],
+        [
+          4163,
+          1,
+          "fail",
+          "grasp: skill timeout (retry 2)"
+        ],
+        [
+          4164,
+          1,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=23deg)"
+        ],
+        [
+          4944,
+          1,
+          "fail",
+          "grasp: skill timeout (retry 3)"
+        ],
+        [
+          4944,
+          1,
+          "enter",
+          "expert (retries exhausted)"
+        ],
+        [
+          6750,
+          1,
+          "fail",
+          "box budget exhausted"
+        ],
+        [
+          6750,
+          1,
+          "box_done",
+          "aborted"
+        ],
+        [
+          6751,
+          2,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=21deg)"
+        ],
+        [
+          7531,
+          2,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          7532,
+          2,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=21deg)"
+        ],
+        [
+          7875,
+          2,
+          "fail",
+          "box budget exhausted"
+        ],
+        [
+          7875,
+          2,
+          "box_done",
+          "aborted"
+        ],
+        [
+          7876,
+          3,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=21deg)"
+        ],
+        [
+          8656,
+          3,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          8657,
+          3,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=21deg)"
+        ],
+        [
+          9000,
+          3,
+          "fail",
+          "box budget exhausted"
+        ],
+        [
+          9000,
+          3,
+          "box_done",
+          "aborted"
+        ]
+      ],
+      "curriculum": 1,
+      "episode": 11
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950012,
+      "steps": 2172,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 518.91,
+      "peak_step": 1739,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 0,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 0,
+      "fail": "fell",
+      "wall_s": 49.29,
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=9deg)"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=3deg)"
+        ],
+        [
+          1562,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 2)"
+        ],
+        [
+          1563,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=6deg)"
+        ]
+      ],
+      "curriculum": 1,
+      "episode": 12
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950013,
+      "steps": 8999,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 13704.56,
+      "peak_step": 2527,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 4,
+      "boxes_force_failed": 1,
+      "expert_fallbacks": 3,
+      "fail": "force_over_18",
+      "wall_s": 157.82,
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=1deg)"
+        ],
+        [
+          361,
+          0,
+          "force_over_18",
+          "cur_force=49.9N limit=18.0N (recorded, box continues)"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=1deg)"
+        ],
+        [
+          1562,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 2)"
+        ],
+        [
+          1563,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-2deg)"
+        ],
+        [
+          2343,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 3)"
+        ],
+        [
+          2343,
+          0,
+          "enter",
+          "expert (retries exhausted)"
+        ],
+        [
+          4434,
+          0,
+          "fail",
+          "expert done/failed: {'right': ('done', 'descend_contact'), 'left': ('done', 'no_target')}"
+        ],
+        [
+          4434,
+          0,
+          "box_done",
+          "aborted"
+        ],
+        [
+          4435,
+          1,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=1deg)"
+        ],
+        [
+          5215,
+          1,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          5216,
+          1,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-11deg)"
+        ],
+        [
+          5996,
+          1,
+          "fail",
+          "grasp: skill timeout (retry 2)"
+        ],
+        [
+          5997,
+          1,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-5deg)"
+        ],
+        [
+          6750,
+          1,
+          "fail",
+          "box budget exhausted"
+        ],
+        [
+          6750,
+          1,
+          "box_done",
+          "aborted"
+        ],
+        [
+          6751,
+          2,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=0.00 psi=141deg)"
+        ],
+        [
+          7875,
+          2,
+          "fail",
+          "box budget exhausted"
+        ],
+        [
+          7875,
+          2,
+          "box_done",
+          "aborted"
+        ],
+        [
+          7876,
+          3,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=0.00 psi=171deg)"
+        ],
+        [
+          9000,
+          3,
+          "fail",
+          "box budget exhausted"
+        ],
+        [
+          9000,
+          3,
+          "box_done",
+          "aborted"
+        ]
+      ],
+      "curriculum": 1,
+      "episode": 13
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950014,
+      "steps": 1190,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 13485.29,
+      "peak_step": 1165,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 0,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 0,
+      "fail": "fell",
+      "wall_s": 30.23,
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=11deg)"
+        ],
+        [
+          194,
+          0,
+          "force_over_18",
+          "cur_force=21.5N limit=18.0N (recorded, box continues)"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-6deg)"
+        ],
+        [
+          1046,
+          0,
+          "success",
+          "grasp"
+        ],
+        [
+          1046,
+          0,
+          "enter",
+          "lift_carry (prev success)"
+        ]
+      ],
+      "curriculum": 1,
+      "episode": 14
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950015,
+      "steps": 8999,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 746.75,
+      "peak_step": 4664,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 4,
+      "boxes_force_failed": 1,
+      "expert_fallbacks": 4,
+      "fail": "force_over_18",
+      "wall_s": 165.76,
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-3deg)"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-3deg)"
+        ],
+        [
+          1562,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 2)"
+        ],
+        [
+          1563,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-3deg)"
+        ],
+        [
+          2343,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 3)"
+        ],
+        [
+          2343,
+          0,
+          "enter",
+          "expert (retries exhausted)"
+        ],
+        [
+          2349,
+          0,
+          "force_over_18",
+          "cur_force=32.2N limit=18.0N (recorded, box continues)"
+        ],
+        [
+          4844,
+          0,
+          "fail",
+          "expert horizon 2500 steps"
+        ],
+        [
+          4844,
+          0,
+          "box_done",
+          "aborted"
+        ],
+        [
+          4845,
+          1,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=-0.00 psi=166deg)"
+        ],
+        [
+          6750,
+          1,
+          "fail",
+          "box budget exhausted"
+        ],
+        [
+          6750,
+          1,
+          "box_done",
+          "aborted"
+        ],
+        [
+          6751,
+          2,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=0.00 psi=-33deg)"
+        ],
+        [
+          7875,
+          2,
+          "fail",
+          "box budget exhausted"
+        ],
+        [
+          7875,
+          2,
+          "box_done",
+          "aborted"
+        ],
+        [
+          7876,
+          3,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=0.00 psi=-48deg)"
+        ],
+        [
+          9000,
+          3,
+          "fail",
+          "box budget exhausted"
+        ],
+        [
+          9000,
+          3,
+          "box_done",
+          "aborted"
+        ]
+      ],
+      "curriculum": 1,
+      "episode": 15
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950016,
+      "steps": 8644,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 2,
+      "active_count": 4,
+      "peak_force": 409.83,
+      "peak_step": 3372,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 2,
+      "boxes_aborted": 2,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 4,
+      "fail": "force_over_18",
+      "wall_s": 179.72,
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-1deg)"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-1deg)"
+        ],
+        [
+          1562,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 2)"
+        ],
+        [
+          1563,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-1deg)"
+        ],
+        [
+          2343,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 3)"
+        ],
+        [
+          2343,
+          0,
+          "enter",
+          "expert (retries exhausted)"
+        ],
+        [
+          2611,
+          0,
+          "box_done",
+          "expert"
+        ],
+        [
+          2612,
+          1,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-10deg)"
+        ],
+        [
+          3392,
+          1,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          3393,
+          1,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=-0.00 psi=175deg)"
+        ],
+        [
+          3643,
+          1,
+          "box_done",
+          "expert"
+        ],
+        [
+          3644,
+          2,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=-0.00 psi=132deg)"
+        ],
+        [
+          6144,
+          2,
+          "fail",
+          "expert horizon 2500 steps"
+        ],
+        [
+          6144,
+          2,
+          "box_done",
+          "aborted"
+        ],
+        [
+          6145,
+          3,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=-0.00 psi=169deg)"
+        ],
+        [
+          8645,
+          3,
+          "fail",
+          "expert horizon 2500 steps"
+        ],
+        [
+          8645,
+          3,
+          "box_done",
+          "aborted"
+        ]
+      ],
+      "curriculum": 1,
+      "episode": 16
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950017,
+      "steps": 324,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 700.85,
+      "peak_step": 221,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 0,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 0,
+      "fail": "fell",
+      "wall_s": 5.91,
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=11deg)"
+        ],
+        [
+          282,
+          0,
+          "force_over_18",
+          "cur_force=71.1N limit=18.0N (recorded, box continues)"
+        ]
+      ],
+      "curriculum": 1,
+      "episode": 17
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950018,
+      "steps": 8999,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 47442.54,
+      "peak_step": 1105,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 4,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 1,
+      "fail": "force_over_18",
+      "wall_s": 171.71,
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-2deg)"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-8deg)"
+        ],
+        [
+          1562,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 2)"
+        ],
+        [
+          1563,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-44deg)"
+        ],
+        [
+          2343,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 3)"
+        ],
+        [
+          2343,
+          0,
+          "enter",
+          "expert (retries exhausted)"
+        ],
+        [
+          4844,
+          0,
+          "fail",
+          "expert horizon 2500 steps"
+        ],
+        [
+          4844,
+          0,
+          "box_done",
+          "aborted"
+        ],
+        [
+          4845,
+          1,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-44deg)"
+        ],
+        [
+          5625,
+          1,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          5626,
+          1,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-44deg)"
+        ],
+        [
+          6406,
+          1,
+          "fail",
+          "grasp: skill timeout (retry 2)"
+        ],
+        [
+          6407,
+          1,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-44deg)"
+        ],
+        [
+          6750,
+          1,
+          "fail",
+          "box budget exhausted"
+        ],
+        [
+          6750,
+          1,
+          "box_done",
+          "aborted"
+        ],
+        [
+          6751,
+          2,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-44deg)"
+        ],
+        [
+          7531,
+          2,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          7532,
+          2,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-44deg)"
+        ],
+        [
+          7875,
+          2,
+          "fail",
+          "box budget exhausted"
+        ],
+        [
+          7875,
+          2,
+          "box_done",
+          "aborted"
+        ],
+        [
+          7876,
+          3,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-44deg)"
+        ],
+        [
+          8656,
+          3,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          8657,
+          3,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-44deg)"
+        ],
+        [
+          9000,
+          3,
+          "fail",
+          "box budget exhausted"
+        ],
+        [
+          9000,
+          3,
+          "box_done",
+          "aborted"
+        ]
+      ],
+      "curriculum": 1,
+      "episode": 18
+    },
+    {
+      "mode": "selector",
+      "eval_mode": "selector_chained",
+      "seed": 950019,
+      "steps": 8999,
+      "placed_success": 0,
+      "force_success": 0,
+      "model_only_force_success": 0,
+      "placed_count": 0,
+      "active_count": 4,
+      "peak_force": 71.45,
+      "peak_step": 1048,
+      "first_frame_force": 0.0,
+      "first_forces": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "boxes_by_model": 0,
+      "boxes_by_expert": 0,
+      "boxes_aborted": 4,
+      "boxes_force_failed": 0,
+      "expert_fallbacks": 4,
+      "fail": "force_over_18",
+      "wall_s": 146.51,
+      "events": [
+        [
+          1,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-1deg)"
+        ],
+        [
+          781,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 1)"
+        ],
+        [
+          782,
+          0,
+          "enter",
+          "grasp (normal pose up_z=1.00 psi=-1deg)"
+        ],
+        [
+          1562,
+          0,
+          "fail",
+          "grasp: skill timeout (retry 2)"
+        ],
+        [
+          1563,
+          0,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=-0.00 psi=125deg)"
+        ],
+        [
+          4063,
+          0,
+          "fail",
+          "expert horizon 2500 steps"
+        ],
+        [
+          4063,
+          0,
+          "box_done",
+          "aborted"
+        ],
+        [
+          4064,
+          1,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=-0.00 psi=125deg)"
+        ],
+        [
+          6564,
+          1,
+          "fail",
+          "expert horizon 2500 steps"
+        ],
+        [
+          6564,
+          1,
+          "box_done",
+          "aborted"
+        ],
+        [
+          6565,
+          2,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=-0.00 psi=125deg)"
+        ],
+        [
+          7875,
+          2,
+          "fail",
+          "box budget exhausted"
+        ],
+        [
+          7875,
+          2,
+          "box_done",
+          "aborted"
+        ],
+        [
+          7876,
+          3,
+          "enter",
+          "expert (abnormal, orient deferred: up_z=-0.00 psi=125deg)"
+        ],
+        [
+          9000,
+          3,
+          "fail",
+          "box budget exhausted"
+        ],
+        [
+          9000,
+          3,
+          "box_done",
+          "aborted"
+        ]
+      ],
+      "curriculum": 1,
+      "episode": 19
+    }
+  ]
+}
