@@ -456,3 +456,99 @@ def task_skip_available(task_slots, done_slots, skipped_slots,
             continue
         return True
     return False
+
+# ---- v29: extended large-rel_yaw descend/pregrasp timeout (83号:
+# default timeout 3/20 = predict-off group; predict two-segment
+# saved only 14 close steps total, corner/missed never triggered
+# in the 20-ep sample. The 3 timeouts are all rel_yaw 14-17deg;
+# 2 end descend/pregrasp, 1 close with close_steps 306.)
+# Investigation:
+# - The pregrasp arm is the row-lock VICTIM, not the cause:
+#   single-task grasp gate + v27 skip guard = peer waits in
+#   pregrasp while the root arm cycles descend/close retries.
+#   Each failed attempt pays select (observe-pose return) +
+#   pregrasp transit + descend (<=240) + close (<=240/380):
+#   ~200-300 steps/attempt, so the 780 horizon fits ~3 attempts
+#   and the attempts budget (6) is unreachable -- failures read
+#   timeout, never expert_failed. Large rel_yaw makes every
+#   phase slower (stage-2 soft gain, guard contact, close creep
+#   scaled by rel_yaw), so extended burns the horizon on retry
+#   CYCLE COST, not on any single phase cap v28 tuned.
+# - Root geometry: the +-8deg hand-yaw clamp is symmetric but
+#   wall reach is not. _refresh_grasp: reach_left =
+#   88.7-33*sin(th) mm, reach_right = 88.7+33*sin(th) mm.
+#   Yawing AWAY from the own wall (left th>0, right th<0)
+#   SHRINKS reach -- the clamp wastes alignment there for no
+#   clearance. Yawing toward the wall grows reach; columns sit
+#   88 mm from the wall (+-15 mm extended pos jitter), and the
+#   existing design already tolerates ~7 mm pinch shift from
+#   the grasp_pos wall clamp (reach 95.3 mm at 8deg vs 88 mm
+#   nominal clearance). So: favourable sign may yaw to 16deg
+#   (rel 14-17 -> ~0-9, out of predict/corner/creep zone);
+#   unfavourable sign limited by reach <= clearance+7 mm,
+#   floored at the v28 8deg so current-tier behaviour never
+#   tightens. Centre-side knuckle reach stays < column gap
+#   (148 mm cols, envelope ~89 mm + box half-proj ~26 mm).
+# - Retry cycle cost: descend-contact / close-missed retries
+#   return to select + observe pose only to re-pick the same
+#   task. Fast retry re-setups the same target and re-enters
+#   descend stage 0 (lift xy-held -> hover translate -> vertical,
+#   the segmented safe path), keeping the row lock. Capped at
+#   2 consecutive: after that the box may have moved and select
+#   rescan (fresh perception/task choice) is worth its cost.
+#   Over-force / moved-abort keep the select path (box state
+#   uncertain).
+import math as _math
+
+HAND_YAW_BASE_RAD = _math.radians(8.0)    # v28 clamp
+HAND_YAW_MAX_RAD = _math.radians(16.0)    # v29 favourable cap
+HAND_REACH0_M = 0.0887                    # envelope at yaw 0
+HAND_REACH_SLOPE_M = 0.033                # reach growth / sin(yaw)
+HAND_REACH_MARGIN_M = 0.002               # control margin
+PINCH_SHIFT_ALLOW_M = 0.007               # tolerated wall-clamp shift
+FAST_RETRY_MAX = 2                        # consecutive in-place retries
+
+
+def hand_yaw_favourable(side, theta):
+    """True when yawing by theta rotates the knuckle AWAY from
+    this arm's bin wall (reach shrinks, see header)."""
+    return (side == 'left' and float(theta) > 0.0) or \
+        (side == 'right' and float(theta) < 0.0)
+
+
+def hand_yaw_limit(side, theta, clearance_m=None, v29_on=True):
+    """Allowed |hand yaw| (rad) for a box grasp. v29 off or
+    unknown clearance on the unfavourable side = v28 8deg."""
+    if not v29_on:
+        return HAND_YAW_BASE_RAD
+    if hand_yaw_favourable(side, theta):
+        return HAND_YAW_MAX_RAD
+    if clearance_m is None:
+        return HAND_YAW_BASE_RAD
+    sin_lim = (float(clearance_m) + PINCH_SHIFT_ALLOW_M
+               - HAND_REACH0_M - HAND_REACH_MARGIN_M) \
+        / HAND_REACH_SLOPE_M
+    lim = _math.asin(max(-1.0, min(1.0, sin_lim)))
+    return max(HAND_YAW_BASE_RAD, min(HAND_YAW_MAX_RAD, lim))
+
+
+def clamp_hand_yaw(theta, side, clearance_m=None, v29_on=True):
+    lim = hand_yaw_limit(side, theta, clearance_m, v29_on)
+    return max(-lim, min(lim, float(theta)))
+
+
+def hand_reach_m(side, theta):
+    """Own-wall envelope reach incl margin (mirrors
+    _refresh_grasp arithmetic)."""
+    s = _math.sin(float(theta))
+    base = HAND_REACH0_M - HAND_REACH_SLOPE_M * s \
+        if side == 'left' else HAND_REACH0_M + HAND_REACH_SLOPE_M * s
+    return base + HAND_REACH_MARGIN_M
+
+
+def fast_retry_allowed(consecutive, attempts, max_attempts,
+                       v29_on=True):
+    """In-place retry (skip select/observe round trip) while
+    attempts remain and the consecutive cap is not hit."""
+    return bool(v29_on) and int(consecutive) < FAST_RETRY_MAX \
+        and int(attempts) <= int(max_attempts)

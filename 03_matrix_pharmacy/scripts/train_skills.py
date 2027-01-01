@@ -167,7 +167,16 @@ def _contact_stats(expert, base=None):
             'spike_events': spike_events,
             'rel_yaw_max_deg': round(max(
                 [getattr(arm, 'rel_yaw_max_deg', 0.0)
-                 for arm in expert.arms.values()] or [0.0]), 1)}
+                 for arm in expert.arms.values()] or [0.0]), 1),
+            'hand_yaw_max_deg': round(max(
+                [getattr(arm, 'hand_yaw_max_deg', 0.0)
+                 for arm in expert.arms.values()] or [0.0]), 1),
+            'fast_retry_cnt': int(sum(
+                getattr(arm, 'fast_retry_cnt', 0)
+                for arm in expert.arms.values())),
+            'fast_retry_total': int(sum(
+                getattr(arm, 'fast_retry_total', 0)
+                for arm in expert.arms.values()))}
 
 
 def _skill_episode(skill_env, expert, agent, seed, policy_prob, rng, deterministic=False):

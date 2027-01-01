@@ -185,6 +185,9 @@ class _ArmExpert:
         self.contact_retries = 0    # v27: stage-2 contact z-lift
         self.close_corner_cnt = 0   # v28: corner hits this close
         self.rel_yaw_max_deg = 0.0  # v28: episode max |rel_yaw|
+        self.hand_yaw_max_deg = 0.0  # v29: episode max |hand yaw|
+        self.fast_retry_cnt = 0     # v29: consecutive in-place retries (cap logic, resets)
+        self.fast_retry_total = 0   # v29: episode cumulative fast retries (stats, never resets mid-episode)
 
     # state that is rolled back during DAgger policy steps so the state machine only advances
     # on steps where its own action was actually executed (see ClutterExpert.act(advance=False))
@@ -207,6 +210,7 @@ class _ArmExpert:
         'desc_contact_stop_count', 'adm_lift', 'adm_events',
         'skipped_slots', 'hover_raise', 'skips_used',
         'contact_retries', 'close_corner_cnt', 'rel_yaw_max_deg',
+        'hand_yaw_max_deg', 'fast_retry_cnt', 'fast_retry_total',
     )
 
     def snapshot(self):
@@ -222,6 +226,59 @@ class _ArmExpert:
 
     def _max_attempts(self, env):
         return int(getattr(env, 'expert_cfg', {}).get('max_attempts', 5))
+
+    def _clamp_hand_yaw(self, env, th, center):
+        # v29 (83号): conditional hand-yaw clamp. Favourable sign
+        # (knuckle away from own wall) may yaw to 16deg, cutting
+        # rel_yaw 14-17deg to ~0-9; unfavourable limited by wall
+        # clearance, floored at v28 8deg. EPR_V29_HAND_YAW=0
+        # restores the symmetric +-8deg clamp.
+        clearance = None
+        try:
+            clearance = (float(center[0]) - env.ix0) \
+                if self.side == 'left' else \
+                (env.ix1 - float(center[0]))
+        except Exception:
+            clearance = None
+        return _desc.clamp_hand_yaw(
+            th, self.side, clearance,
+            v29_on=_ablation('EPR_V29_HAND_YAW', True))
+
+    def _retry_or_select(self, env, reason):
+        # v29 fast retry: attempts already incremented by caller.
+        # Re-setup the SAME target and re-enter descend stage 0
+        # (segmented lift/translate/vertical) instead of the
+        # select + observe-pose round trip (~200-300 step cycle
+        # is what extended large-rel_yaw timeouts burn). Cap 2
+        # consecutive, then select rescan. Returns True when the
+        # caller should servo-hold this tick.
+        if self.attempts > self._max_attempts(env):
+            self.task = None
+            self.target = None
+            self._fail_or_skip(env, reason)
+            return True
+        if self.task is not None and self.target is not None and \
+                _desc.fast_retry_allowed(
+                    self.fast_retry_cnt, self.attempts,
+                    self._max_attempts(env),
+                    v29_on=_ablation('EPR_V29_FAST_RETRY', True)):
+            t = self.target
+            psi = math.atan2(float(t['front'][0]),
+                             -float(t['front'][1]))
+            self.fast_retry_cnt += 1
+            self.fast_retry_total += 1
+            self._note('%s -> fast retry %d (in-place, %d/%d)'
+                       % (reason, self.attempts,
+                          self.fast_retry_cnt,
+                          _desc.FAST_RETRY_MAX))
+            self._setup_grasp(env, t, psi)
+            self._goto('descend')
+            return True
+        self.task = None
+        self.target = None
+        self.retreat_wait = True
+        self._goto('select')
+        return True
 
     def _finger_lat_signs(self, env):
         """Sign of each finger along the box lateral axis, measured from
@@ -537,7 +594,8 @@ class _ArmExpert:
         # rotated 17 deg is still pinched reliably by pads yawed 8 deg (rel <= 9 deg).
         if t['kind'] == 'box':
             theta = wrap_half_pi(psi)
-            theta = float(np.clip(theta, -math.radians(8.0), math.radians(8.0)))
+            theta = float(self._clamp_hand_yaw(env, theta,
+                                               t['center']))
         else:
             theta = float(np.clip(psi, -math.radians(8.0), math.radians(8.0)))
         self.grasp_yaw = theta
@@ -566,6 +624,9 @@ class _ArmExpert:
         self.rel_yaw_max_deg = max(
             self.rel_yaw_max_deg,
             abs(math.degrees(self.rel_yaw)))
+        self.hand_yaw_max_deg = max(
+            self.hand_yaw_max_deg,
+            abs(math.degrees(self.grasp_yaw)))
         self.close_prev_fmax = None     # v17: df/dt restarts per close
         self._refresh_grasp(env)
 
@@ -706,8 +767,14 @@ class _ArmExpert:
                 th = wrap_half_pi(psi)
             else:
                 th = psi
-            self.grasp_yaw = float(np.clip(th, -math.radians(8.0), math.radians(8.0)))
+            self.grasp_yaw = float(self._clamp_hand_yaw(
+                env, th, t['center'])) if t['kind'] == 'box' else \
+                float(np.clip(th, -math.radians(8.0),
+                              math.radians(8.0)))
             self.rel_yaw = float(th - self.grasp_yaw)
+            self.hand_yaw_max_deg = max(
+                self.hand_yaw_max_deg,
+                abs(math.degrees(self.grasp_yaw)))
         self._refresh_grasp(env)
         self.grasp_center = np.array(t['center'], dtype=float)
         if self.task is not None and self.phase in ('pregrasp', 'descend'):
@@ -828,6 +895,7 @@ class _ArmExpert:
                         self._goto('done')
                 return self._servo(env, cur, env.tgt_R[s], 0.0)
             task, (score, t, psi, feas, blocked) = pick
+            self.fast_retry_cnt = 0
             self.task = task
             self.slot = task['slot']
             self._setup_grasp(env, t, psi)
@@ -894,6 +962,13 @@ class _ArmExpert:
             return a
 
         if self.phase == 'descend':
+            # v29 fast retry from close: fingers may still be
+            # half-closed around the box; open fully in place
+            # before the stage-0 lift (mirror select retreat_wait,
+            # else the lift drags the box).
+            if self.fast_retry_cnt > 0 and env.grip_q[s] > 0.12 \
+                    and self.t_phase < 45:
+                return self._servo(env, cur, env.tgt_R[s], 0.0)
             self._refresh_target(env)
             # v13 descend force guard: gripper is OPEN here, so any pad
             # force is a collision, not a pinch. Side/tilted boxes
@@ -992,13 +1067,7 @@ class _ArmExpert:
                 self.desc_contact_cnt = 0
                 self._note('descend single-finger contact fmin=%.1f fmax=%.1f'
                            ' -> retry %d' % (fmin_d, fmax_d, self.attempts))
-                self.task = None
-                self.target = None
-                if self.attempts <= self._max_attempts(env):
-                    self.retreat_wait = True
-                    self._goto('select')
-                else:
-                    self._fail_or_skip(env, 'descend_contact')
+                self._retry_or_select(env, 'descend_contact')
                 return self._servo(env, cur, env.tgt_R[s], 0.0)
             # v21 segmented approach (58号: PD stiffness dominates,
             # spikes are one-step rigid-contact jumps; a finger
@@ -1301,14 +1370,8 @@ class _ArmExpert:
                         v28=_ablation('EPR_V28_MISSED', True))):
                 self.attempts += 1
                 self.cmd = 0.0
-                self.task = None
-                self.target = None
                 self._note('close missed (fmin=%.1f fmax=%.1f) -> retry %d' % (fmin, fmax, self.attempts))
-                if self.attempts <= self._max_attempts(env):
-                    self.retreat_wait = True
-                    self._goto('select')
-                else:
-                    self._fail_or_skip(env, 'close_failed')
+                self._retry_or_select(env, 'close_failed')
                 return self._servo(env, cur, self.R_grasp, 0.0)
             if (reached and self.hold_cnt >= 8) or self.t_phase > 380:
                 if fmin >= 2.5:
@@ -1320,18 +1383,13 @@ class _ArmExpert:
                     self.lift_goal = env.tcp[s] + np.array([0.0, 0.0, 0.10])
                     air_x = env.bin_center[0] + (0.0 if s == 'right' else -0.15)
                     self.air_point = np.array([air_x, env.bin_center[1] - 0.10, env.floor_top + 0.21])
+                    self.fast_retry_cnt = 0
                     self._goto('lift')
                 else:
                     self._note('close failed fmin=%.2f fmax=%.2f cmd=%.2f' % (fmin, fmax, self.cmd))
                     self.attempts += 1
                     self.cmd = 0.0
-                    self.task = None
-                    self.target = None
-                    if self.attempts <= self._max_attempts(env):
-                        self.retreat_wait = True
-                        self._goto('select')
-                    else:
-                        self._fail_or_skip(env, 'close_failed')
+                    self._retry_or_select(env, 'close_failed')
             return a
 
         if self.phase == 'lift':

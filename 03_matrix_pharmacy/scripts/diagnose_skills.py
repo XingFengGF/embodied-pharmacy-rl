@@ -165,6 +165,12 @@ def summarize(stats):
                                  for st in stats),
         'rel_yaw_max_deg': _count_dist(
             [st.get('rel_yaw_max_deg', 0.0) for st in stats]),
+        'hand_yaw_max_deg': _count_dist(
+            [st.get('hand_yaw_max_deg', 0.0) for st in stats]),
+        'fast_retry_cnt': _count_dist(
+            [st.get('fast_retry_cnt', 0) for st in stats]),
+        'fast_retry_total': _count_dist(
+            [st.get('fast_retry_total', 0) for st in stats]),
         'spike_events': [dict(ev, seed=st.get('seed'))
                          for st in stats
                          for ev in (st.get('spike_events') or [])],
@@ -427,6 +433,13 @@ def main():
     ap.add_argument('--no-v28-missed', action='store_true',
                     help='ablation: close-missed bound 160 '
                          '(v28: 240 large rel_yaw corner)')
+    # v29 extended large-rel_yaw timeout pieces (83号)
+    ap.add_argument('--no-v29-hand-yaw', action='store_true',
+                    help='ablation: symmetric +-8deg hand clamp '
+                         '(v29: conditional 16deg favourable)')
+    ap.add_argument('--no-v29-fast-retry', action='store_true',
+                    help='ablation: retry via select/observe '
+                         '(v29: in-place fast retry x2)')
     ap.add_argument('--horizon-v23', action='store_true',
                     help='ablation: grasp horizon 680 (v24: 780, '
                          'descend-timeout mirror correction)')
@@ -487,6 +500,9 @@ def main():
     os.environ['EPR_V28_PREDICT'] = '0' if args.no_v28_predict else '1'
     os.environ['EPR_V28_CORNER'] = '0' if args.no_v28_corner else '1'
     os.environ['EPR_V28_MISSED'] = '0' if args.no_v28_missed else '1'
+    os.environ['EPR_V29_HAND_YAW'] = '0' if args.no_v29_hand_yaw else '1'
+    os.environ['EPR_V29_FAST_RETRY'] = \
+        '0' if args.no_v29_fast_retry else '1'
     os.environ['EPR_HORIZON_V23'] = '1' if args.horizon_v23 else '0'
     skills = [s.strip() for s in args.skills.split(',') if s.strip() in SCENES]
     report = {'episodes_per_cell': args.episodes, 'gates': {},
@@ -521,6 +537,8 @@ def main():
                   'v28_predict': not args.no_v28_predict,
                   'v28_corner': not args.no_v28_corner,
                   'v28_missed': not args.no_v28_missed,
+                  'v29_hand_yaw': not args.no_v29_hand_yaw,
+                  'v29_fast_retry': not args.no_v29_fast_retry,
                   'horizon_v23': bool(args.horizon_v23)}}
     t0 = time.time()
     if args.snapshot:

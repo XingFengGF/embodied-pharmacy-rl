@@ -45,7 +45,9 @@ check('descend guard hard-load threshold present', 'fmax_d > 12.0' in src)
 check('descend guard needs 3 sustained steps',
       'desc_contact_cnt >= 3' in src)
 check('descend guard retries via select + retreat_wait',
-      "_fail_or_skip(env, 'descend_contact')" in src
+      # v29: guard retry routed through _retry_or_select
+      # (fast in-place or select; exhausted -> fail_or_skip)
+      "_retry_or_select(env, 'descend_contact')" in src
       and 'descend single-finger contact' in src)
 check('desc_contact_cnt in snapshot state keys',
       "'desc_contact_cnt'" in src.split('_STATE_KEYS')[1][:800])
