@@ -477,6 +477,34 @@ def dual_success(skill, state):
             'force_limit_n': FORCE_LIMIT_N}
 
 
+def expert_terminal_fail(phases, fail_reasons, t_phase_max=0):
+    """v25 (71号: done记timeout): expert 'done' is a TERMINAL phase,
+    not success. Per-arm done is entered with failed=True on attempts
+    exhausted / no_target / close_failed / over_force /
+    descend_contact / place_blocked, or non-failed when all its tasks
+    are placed; the arm then holds pose with gripper open and never
+    leaves done. Skill success stays the predicate above (grasp =
+    currently held AND fmin >= 2.5N, force caliber on top) -- done
+    must never count as success (a failed arm is done empty-handed).
+    But an expert-only episode whose BOTH arms are done can never
+    change outcome, yet the env only terminates on all-placed /
+    crush / fell / horizon, so it burned the full horizon and was
+    recorded 'timeout'. Return the honest fail label for early
+    termination, or None to keep running: one arm done + other
+    working keeps running; both done non-failed waits 25 steps for
+    the placement-hold window (mirrors clutter_expert main runner),
+    then 'expert_done_no_success' (predicate never fired)."""
+    vals = list((phases or {}).values())
+    if not vals or any(p != 'done' for p in vals):
+        return None
+    reasons = sorted({str(r) for r in (fail_reasons or []) if r})
+    if reasons:
+        return 'expert_failed:' + '+'.join(reasons)
+    if int(t_phase_max or 0) > 25:
+        return 'expert_done_no_success'
+    return None
+
+
 def dual_rates(stats):
     """Aggregate per-episode stat dicts into both calibers.
 

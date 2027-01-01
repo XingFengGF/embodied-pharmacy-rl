@@ -38,6 +38,7 @@ from skill_cfg import (ACTIVE_SKILL_ORDER, DECISION_SEED_BASE,  # noqa: E402
                        SELECTION_SEED_BASE, SKILLS, SKILL_ORDER,
                        allocate_workers, checkpoint_key, collect_stats,
                        default_workers, dual_rates, expert_gate_ok,
+                       expert_terminal_fail,
                        gate_by_scene, merge_peak, metrics_row,
                        resolve_policy_prob, scene_breakdown_str,
                        seed_block_name, summarize_reset_trace)
@@ -236,6 +237,7 @@ def _skill_episode(skill_env, expert, agent, seed, policy_prob, rng, determinist
     peak_fmin = peak_fmax = 0.0
     crush_step = None
     crush_phase = None
+    expert_term_fail = None
     while not skill_env.done:
         # policy_prob == 0 means expert-only (e.g. diagnose_skills gates pass
         # deterministic=True with policy_prob=0.0); never let deterministic
@@ -271,6 +273,22 @@ def _skill_episode(skill_env, expert, agent, seed, policy_prob, rng, determinist
         if crush_step is None and (info.get('crush') or f_now > 18.0):
             crush_step = len(ep_rew) - 1
             crush_phase = phases_before.get(side_peak)
+        # v25: expert-only episode, both arms terminal 'done' -> outcome
+        # cannot change (done arms hold pose, gripper open, no exit);
+        # stop instead of burning the horizon into a fake 'timeout'.
+        # Success is still only the predicate (info skill_success);
+        # done alone never counts. Policy/DAgger episodes excluded:
+        # expert state does not advance on policy steps there.
+        if agent is None or policy_prob <= 0.0:
+            if not info.get('placed_success'):
+                term = expert_terminal_fail(
+                    expert.phases,
+                    [getattr(a, 'fail_reason', None)
+                     for a in expert.arms.values()],
+                    getattr(expert, 't_phase', 0))
+                if term:
+                    expert_term_fail = term
+                    break
     ok = bool(info.get('skill_success'))          # force caliber (18 N)
     placed_ok = bool(info.get('placed_success', ok))
     # v7: overall peak covers reset/pre-roll (negative peak_step + phase tag)
@@ -300,7 +318,11 @@ def _skill_episode(skill_env, expert, agent, seed, policy_prob, rng, determinist
                      'placed_count': int(info.get('placed_count', 0)),
                      'active_count': int(info.get('active_count', 0)),
                      'steps': info.get('steps'),
-                     'fail': info.get('fail'),
+                     'fail': expert_term_fail or info.get('fail'),
+                     'expert_fail_reasons': sorted({
+                         getattr(a, 'fail_reason', None)
+                         for a in expert.arms.values()
+                         if getattr(a, 'fail_reason', None)}),
                      'peak_force': round(peak_all['peak_force'], 2),
                      'force_peak_force': round(force_peak, 2),
                      'skill_peak_force': round(peak, 2),

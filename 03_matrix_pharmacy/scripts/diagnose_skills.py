@@ -109,6 +109,11 @@ def summarize(stats):
         'fail_expert_phase_hist': _hist(
             [ph for st in stats if st.get('fail')
              for ph in (st.get('expert_phases') or {}).values()]),
+        # v25: why expert arms went terminal-done (71号 done记timeout);
+        # fail_classes now splits expert_failed:<reason> from timeout
+        'expert_fail_reason_hist': _hist(
+            [r for st in stats
+             for r in (st.get('expert_fail_reasons') or [])]),
         'peak_fmin_median': round(float(np.median(
             [st.get('peak_fmin', 0.0) for st in stats])), 2),
         'peak_fmax_median': round(float(np.median(
