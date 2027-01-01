@@ -262,7 +262,8 @@ class _ArmExpert:
                 _desc.fast_retry_allowed(
                     self.fast_retry_cnt, self.attempts,
                     self._max_attempts(env),
-                    v29_on=_ablation('EPR_V29_FAST_RETRY', True)):
+                    v29_on=_ablation('EPR_V29_FAST_RETRY', True),
+                    v32_on=_ablation('EPR_V32_FAST_RETRY4', True)):
             t = self.target
             psi = math.atan2(float(t['front'][0]),
                              -float(t['front'][1]))
@@ -1287,6 +1288,7 @@ class _ArmExpert:
                 cmd=self.cmd, corner_cnt=self.close_corner_cnt,
                 v28_predict=_ablation('EPR_V28_PREDICT', True),
                 v28_corner=_ablation('EPR_V28_CORNER', True),
+                v32_creep=_ablation('EPR_V32_CREEP_FLOOR', True),
                 ) if close_v17 else None
             self._trace_spike(
                 'close', env.forces[s][0], env.forces[s][1],
@@ -1391,6 +1393,19 @@ class _ArmExpert:
                 self.attempts += 1
                 self.cmd = 0.0
                 self._note('close missed (fmin=%.1f fmax=%.1f) -> retry %d' % (fmin, fmax, self.attempts))
+                self._retry_or_select(env, 'close_failed')
+                return self._servo(env, cur, self.R_grasp, 0.0)
+            if _close.close_stall_abort(
+                    self.t_phase, fmin, reached, self.rel_yaw,
+                    v32=_ablation('EPR_V32_CLOSE_STALL', True)):
+                # v32: loaded-but-unresolved large-rel close;
+                # fast retry instead of creeping to 380
+                self.attempts += 1
+                self.cmd = 0.0
+                self._note('close stall fmin=%.1f fmax=%.1f t=%d'
+                           ' -> retry %d'
+                           % (fmin, fmax, self.t_phase,
+                              self.attempts))
                 self._retry_or_select(env, 'close_failed')
                 return self._servo(env, cur, self.R_grasp, 0.0)
             if (reached and self.hold_cnt >= 8) or self.t_phase > 380:

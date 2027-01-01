@@ -451,6 +451,16 @@ def main():
     ap.add_argument('--no-v30-stage2-slow', action='store_true',
                     help='ablation: stage2 gain by rel_yaw only '
                          '(v30: hand_yaw>8deg slow)')
+    # v32 extended timeout pieces (94号回传 timeout 11/50)
+    ap.add_argument('--no-v32-close-stall', action='store_true',
+                    help='ablation: loaded close creeps to 380 '
+                         '(v32: stall abort at 240, rel>=8deg)')
+    ap.add_argument('--no-v32-creep-floor', action='store_true',
+                    help='ablation: contact creep floor 0.0006 '
+                         '(v32: 0.0012 rel>=8deg fmax<=f_hi)')
+    ap.add_argument('--no-v32-fast-retry4', action='store_true',
+                    help='ablation: fast retry cap 2 '
+                         '(v32: cap 4 consecutive)')
     ap.add_argument('--horizon-v23', action='store_true',
                     help='ablation: grasp horizon 680 (v24: 780, '
                          'descend-timeout mirror correction)')
@@ -518,6 +528,12 @@ def main():
         '0' if args.no_v30_yaw_cap12 else '1'
     os.environ['EPR_V30_STAGE2_SLOW'] = \
         '0' if args.no_v30_stage2_slow else '1'
+    os.environ['EPR_V32_CLOSE_STALL'] = \
+        '0' if args.no_v32_close_stall else '1'
+    os.environ['EPR_V32_CREEP_FLOOR'] = \
+        '0' if args.no_v32_creep_floor else '1'
+    os.environ['EPR_V32_FAST_RETRY4'] = \
+        '0' if args.no_v32_fast_retry4 else '1'
     os.environ['EPR_HORIZON_V23'] = '1' if args.horizon_v23 else '0'
     # v30: unknown skill names must fail loudly -- silently dropping
     # them ran zero cells and exited 0 (false pass)
@@ -565,6 +581,9 @@ def main():
                   'v29_fast_retry': not args.no_v29_fast_retry,
                   'v30_yaw_cap12': not args.no_v30_yaw_cap12,
                   'v30_stage2_slow': not args.no_v30_stage2_slow,
+                  'v32_close_stall': not args.no_v32_close_stall,
+                  'v32_creep_floor': not args.no_v32_creep_floor,
+                  'v32_fast_retry4': not args.no_v32_fast_retry4,
                   'horizon_v23': bool(args.horizon_v23)}}
     t0 = time.time()
     if args.snapshot:

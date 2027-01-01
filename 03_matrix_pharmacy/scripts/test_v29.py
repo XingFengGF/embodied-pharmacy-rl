@@ -76,7 +76,7 @@ check('pregrasp refine uses conditional clamp',
       '_clamp_hand_yaw(\n                env, th, t[' in exp
       or '_clamp_hand_yaw(' in exp)
 check('fast retry descend+close sites',
-      exp.count('_retry_or_select(env,') == 3)
+      exp.count('_retry_or_select(env,') == 4)  # v32: +close stall site
 check('open before lift guard', 'fast_retry_cnt > 0 and env.grip_q' in exp)
 check('over-force keeps select path',
       "_fail_or_skip(env, 'over_force')" in exp)

@@ -508,6 +508,10 @@ HAND_REACH_SLOPE_M = 0.033                # reach growth / sin(yaw)
 HAND_REACH_MARGIN_M = 0.002               # control margin
 PINCH_SHIFT_ALLOW_M = 0.007               # tolerated wall-clamp shift
 FAST_RETRY_MAX = 2                        # consecutive in-place retries
+FAST_RETRY_MAX_V32 = 4                    # v32: extended timeout 11/50;
+# select rescan cycle (observe return + pregrasp) is the expensive
+# part and _refresh_target runs every descend/close tick, so the
+# stale-target risk the cap-2 guarded is already mitigated
 
 
 def hand_yaw_favourable(side, theta):
@@ -564,8 +568,9 @@ def hand_reach_m(side, theta):
 
 
 def fast_retry_allowed(consecutive, attempts, max_attempts,
-                       v29_on=True):
+                       v29_on=True, v32_on=False):
     """In-place retry (skip select/observe round trip) while
     attempts remain and the consecutive cap is not hit."""
-    return bool(v29_on) and int(consecutive) < FAST_RETRY_MAX \
+    cap = FAST_RETRY_MAX_V32 if v32_on else FAST_RETRY_MAX
+    return bool(v29_on) and int(consecutive) < cap \
         and int(attempts) <= int(max_attempts)

@@ -82,7 +82,7 @@ check('expert fail-or-skip wired all exhausted branches',
       # v29: descend/close exhausted branches route through
       # _retry_or_select -> _fail_or_skip, direct count drops
       exp.count('_fail_or_skip(env,') >= 4
-      and exp.count('_retry_or_select(env,') == 3)
+      and exp.count('_retry_or_select(env,') == 4)  # v32: +close stall site
 check('blind clamp wired', 'blind_lat_off(' in exp and
       'EPR_V26_BLIND_CLAMP' in exp)
 check('task skip ablation + select skip wired',

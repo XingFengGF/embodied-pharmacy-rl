@@ -115,6 +115,31 @@ CORNER_BUDGET = 6             # full-backoff corner hits/close
 CORNER_BACKOFF_LATE = 0.005   # backoff after budget spent
 CLOSE_MISSED_LIMIT = 160
 CLOSE_MISSED_LIMIT_V28 = 240  # |rel_yaw|>=8deg + corner seen
+# v32 (94号回传 extended 50: force/placed 0.74, timeout 11/50,
+# close_steps mean 131.46 vs current 67.04, max 389): the
+# close-missed abort only fires when fmin<0.8N. A loaded corner
+# with 0.8<=fmin<2.5N (below the lift threshold) and not
+# reached has NO exit until t_phase>380 -- half the 780 grasp
+# horizon in one close. v32: large-rel closes still unresolved
+# at the v28 missed bound (240) abort to fast retry instead of
+# burning the remaining ~140 steps; creep floor in contact
+# raised back to the v17 floor when rel>=8deg and fmax<=f_hi
+# (v19 halved it to 0.0006; extended spikes stayed ~0 while
+# close time doubled). f_abort/backoff tiers unchanged.
+CLOSE_STALL_LIMIT_V32 = 240
+CLOSE_STALL_FMIN = 2.5        # lift threshold in clutter_expert
+RAMP_FLOOR_V32 = 0.0012       # = v17 RAMP_FLOOR
+
+
+def close_stall_abort(t_phase, fmin, reached, rel_yaw, v32=False):
+    """True when a large-rel close is loaded but unresolved past
+    the stall bound: retrying (fast, in-place) beats creeping
+    to the 380 close timeout. Small rel (current tier) and
+    reached closes never abort here."""
+    return bool(v32) and not reached \
+        and abs(float(rel_yaw)) >= PREDICT_YAW_RAD \
+        and int(t_phase) > CLOSE_STALL_LIMIT_V32 \
+        and float(fmin) < CLOSE_STALL_FMIN
 
 
 def close_missed_limit(rel_yaw, corner_cnt, v28=False):
@@ -138,7 +163,7 @@ def close_ramp(f0, f1, rel_yaw, side_lying=False, prev_fmax=None,
                f_hi=8.0, f_safe=10.0, v19_thresh=False,
                v19_predict=False, v19_rate=False,
                cmd=0.0, corner_cnt=0,
-               v28_predict=False, v28_corner=False):
+               v28_predict=False, v28_corner=False, v32_creep=False):
     """One close-step decision from the two finger forces.
 
     Returns dict(ramp, backoff, freeze, reason, contact, corner,
@@ -194,8 +219,10 @@ def close_ramp(f0, f1, rel_yaw, side_lying=False, prev_fmax=None,
         scale = (1.0 - ASYM_SLOW * asym) \
             * (1.0 - YAW_SLOW * min(yaw / YAW_SLOW_REF, 1.0)) \
             / (1.0 + diff / 8.0)
-        ramp = max(ramp * scale,
-                   RAMP_FLOOR_V19 if v19_thresh else RAMP_FLOOR)
+        floor = RAMP_FLOOR_V19 if v19_thresh else RAMP_FLOOR
+        if v32_creep and yaw >= PREDICT_YAW_RAD and fmax <= f_hi:
+            floor = max(floor, RAMP_FLOOR_V32)
+        ramp = max(ramp * scale, floor)
         out['reason'] = 'contact'
     elif v19_predict and yaw >= PREDICT_YAW_RAD:
         # pre-contact: corner-first hit predictable from rel_yaw alone;
