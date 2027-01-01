@@ -68,7 +68,15 @@ def seed_block_name(seed_base):
 # turns them into false collect failures: v6 grasp 350 < close alone (380),
 # lift_carry 300 < lift+air+reorient+carry (80+140+160+180=560).
 EXPERT_PHASE_TIMEOUTS = {
-    'select': 160, 'pregrasp': 140, 'descend': 140, 'close': 380,
+    # v24 (68号 timeout bottleneck): descend 140 -> 240. The expert
+    # descend timeout went to 240 in v20 (descend_ctrl.
+    # descend_timeout, slow staged approach) but this mirror stayed
+    # 140 -- the synthetic mirror check parses `t_phase > N`
+    # literals and descend's bound is a function call, so the drift
+    # was invisible. Grasp horizon was 680 < clean-path timeout sum
+    # 140+240+380=760: slow-but-valid attempts + one retry could
+    # not fit by construction. Corrected mirror: grasp 780.
+    'select': 160, 'pregrasp': 140, 'descend': 240, 'close': 380,
     'lift': 80, 'air': 140, 'reorient': 160, 'carry': 180,
     'lower': 45, 'retreat': 60, 'hold': 15,
 }
@@ -89,8 +97,19 @@ SKILL_PHASE_PATHS = {
 # the clean path PLUS one such cycle, or a single jammed pinch (side
 # boxes, 25 mm tall) is an automatic timeout.
 RETRY_CYCLE_PHASES = ('select', 'pregrasp', 'descend', 'close')
-RETRY_CYCLE_STEPS = int(sum(EXPERT_PHASE_TIMEOUTS[p]
-                            for p in RETRY_CYCLE_PHASES))       # 820
+
+
+def _phase_timeout(phase):
+    # v24 ablation: EPR_HORIZON_V23=1 restores the pre-v24 mirror
+    # (descend counted 140) so diagnose can attribute timeout
+    # recovery to horizon vs approach speed. Default: true 240.
+    if phase == 'descend' and os.environ.get('EPR_HORIZON_V23') == '1':
+        return 140
+    return EXPERT_PHASE_TIMEOUTS[phase]
+
+
+RETRY_CYCLE_STEPS = int(sum(_phase_timeout(p)
+                            for p in RETRY_CYCLE_PHASES))       # 920
 # Selector confirm window (5) + handover jitter (<=3) + slack: a success that
 # lands exactly on the timeout sum must still be confirmable in-chain.
 SKILL_HORIZON_MARGIN = 20
@@ -103,7 +122,7 @@ def skill_horizon(skill):
     start poses jam the pinch far more often than upright grasp, and a
     horizon with no retry budget converts recoverable jams into timeouts.
     """
-    steps = sum(EXPERT_PHASE_TIMEOUTS[p] for p in SKILL_PHASE_PATHS[skill])
+    steps = sum(_phase_timeout(p) for p in SKILL_PHASE_PATHS[skill])
     if skill == 'orient':
         steps += RETRY_CYCLE_STEPS
     return int(steps + SKILL_HORIZON_MARGIN)
@@ -120,7 +139,7 @@ def skill_horizon(skill):
 # (skill_env.preroll_fail_reason) so the next 3% is attributable.
 PREROLL_PHASE_PATH = ('select', 'pregrasp', 'descend', 'close',
                       'lift', 'air', 'reorient')
-PREROLL_MAX_STEPS = int(sum(EXPERT_PHASE_TIMEOUTS[p]
+PREROLL_MAX_STEPS = int(sum(_phase_timeout(p)
                             for p in PREROLL_PHASE_PATH)
                         + RETRY_CYCLE_STEPS)
 
@@ -168,7 +187,8 @@ SKILLS = {
         'desc': 'approach + pinch with force control, random pose',
     },
     'orient': {
-        # v12: 1040 clean path + 820 one retry cycle + 20 margin = 1880
+        # v12: clean path + one retry cycle + 20 margin; v24 descend
+        # mirror 240 -> 1140 + 920 + 20 = 2080 (was 1880)
         # (was flat 450: no retry budget, side timeout 97% by construction)
         'max_steps': skill_horizon('orient'), 'curriculum': 0, 'target': 0.90,
         'start': 'abnormal_pose', 'yaw_range': 0.30, 'tilt_range': 0.10,
@@ -200,7 +220,7 @@ SKILLS = {
     'full': {
         # v10: contest clock 50 Hz x 180 s (CHAINED_STEP_BUDGET below).
         # 900 was the parallel expert's horizon; the serial selector needs
-        # up to 6240 clean-path steps for 4 boxes and timed out at 900.
+        # up to 6640 clean-path steps for 4 boxes and timed out at 900.
         'max_steps': 9000, 'curriculum': 1, 'target': 0.80,
         'start': 'episode_reset', 'yaw_range': 0.20, 'tilt_range': 0.05,
         'start_noise': {'yaw': 0.0, 'pos_m': 0.0},
@@ -253,20 +273,21 @@ def apply_scene_tier(spec, tier):
 SKILL_WORKER_SHARE = {'grasp': 3, 'orient': 2, 'lift_carry': 2, 'place': 2, 'full': 2}
 
 # ---- v10: chained (selector) step budget = contest clock ------------------
-# The selector is SERIAL per box: one slow clean path is grasp 680 +
-# lift_carry 580 + place 300 = 1560 steps, four boxes 6240 worst case.
-# v12: orient (1880, incl. one retry cycle) substitutes for grasp on
-# abnormal boxes, so an abnormal box's worst case is 1880+580+300=2760
-# and four abnormal boxes (11040) EXCEED the 9000 contest budget: the
+# The selector is SERIAL per box: one slow clean path is grasp 780 +
+# lift_carry 580 + place 300 = 1660 steps, four boxes 6640 worst case
+# (v24: grasp 680 -> 780, descend-timeout mirror correction).
+# v12: orient (2080, incl. one retry cycle) substitutes for grasp on
+# abnormal boxes, so an abnormal box's worst case is 2080+580+300=2960
+# and four abnormal boxes (11840) EXCEED the 9000 contest budget: the
 # chained selector's global budget + per-box reserve truncates retries
 # on later boxes. That is the contest clock speaking, not a bug -- a
-# clean orient pass is ~200-400 steps; 1880 is the timeout-sum ceiling
+# clean orient pass is ~200-400 steps; 2080 is the timeout-sum ceiling
 # the gate needs to measure capability instead of the horizon.
 # v7-v9 chained eval defaulted to 3600 and SkillEnv.reset() then overwrote
 # it back to full's 900 anyway, so the selector timed out at 18 s while the
 # parallel expert (~409 steps) looked fine -- a pure budget artefact.
 # The contest budget is 180 s; at the 50 Hz control rate that is 9000
-# steps, which covers the 6240 clean-path worst case plus retries, and is
+# steps, which covers the 6640 clean-path worst case plus retries, and is
 # the ONLY budget either chained mode (selector or expert) may use, so the
 # two are measured on the same clock. Re-derive on 2027-01-01 if the
 # official control frequency differs from 50 Hz.
@@ -275,13 +296,13 @@ CONTEST_TIME_LIMIT_S = 180
 CHAINED_STEP_BUDGET = CONTROL_HZ * CONTEST_TIME_LIMIT_S          # 9000
 SERIAL_BOX_WORST_STEPS = (SKILLS['grasp']['max_steps']
                           + SKILLS['lift_carry']['max_steps']
-                          + SKILLS['place']['max_steps'])        # 1560
-SERIAL_WORST_STEPS_4BOX = 4 * SERIAL_BOX_WORST_STEPS             # 6240
+                          + SKILLS['place']['max_steps'])        # 1660
+SERIAL_WORST_STEPS_4BOX = 4 * SERIAL_BOX_WORST_STEPS             # 6640
 # abnormal box: orient replaces grasp in the serial chain (v12 horizon)
 SERIAL_ABNORMAL_BOX_WORST_STEPS = (SKILLS['orient']['max_steps']
                                    + SKILLS['lift_carry']['max_steps']
-                                   + SKILLS['place']['max_steps'])  # 2760
-SERIAL_ABNORMAL_WORST_4BOX = 4 * SERIAL_ABNORMAL_BOX_WORST_STEPS  # 11040
+                                   + SKILLS['place']['max_steps'])  # 2960
+SERIAL_ABNORMAL_WORST_4BOX = 4 * SERIAL_ABNORMAL_BOX_WORST_STEPS  # 11840
 
 def allocate_workers(total, skills=SKILL_ORDER):
     """Split `total` env processes across skill lines by share, >=1 each if possible."""

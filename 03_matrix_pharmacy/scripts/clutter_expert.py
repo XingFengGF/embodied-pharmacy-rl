@@ -923,16 +923,36 @@ class _ArmExpert:
                 tgt = env.tgt_pos[s]
                 xy_err = float(np.linalg.norm(
                     tgt[:2] - self.grasp_pos[:2]))
+                # v24 timeout fix (68号): stage 1 is 90 mm of xy
+                # transit at hover top+60 (finger bottom ~top+55,
+                # >40 mm clear) -- the v23 1.5 mm/step cap there
+                # costs ~58 steps/attempt and buys no safety; it
+                # was cluster-A insurance for the stage-0 lift,
+                # which stays slow. Fast stage 1 only with the
+                # v23 corridor up; align tol 3 -> 5 mm (pad slack
+                # >30 mm). Ablations EPR_DESCEND_V24_STAGE1 /
+                # EPR_DESCEND_V24_ALIGN.
+                v24_stage1 = _ablation('EPR_DESCEND_V24_STAGE1', True)
                 self.desc_stage = _desc.descend_segment(
-                    self.desc_stage, xy_err, hz - float(tgt[2]))
+                    self.desc_stage, xy_err, hz - float(tgt[2]),
+                    xy_tol=_desc.align_tol(
+                        _ablation('EPR_DESCEND_V24_ALIGN', True)))
                 if self.desc_stage == 0:
                     lift_tgt = np.array([tgt[0], tgt[1], hz])
                     return self._servo(env, lift_tgt, self.R_grasp,
                                        0.0, pos_step=ps01,
                                        pos_cap=cap0)
                 if self.desc_stage == 1:
-                    return self._servo(env, hover, self.R_grasp, 0.0,
-                                       pos_step=ps01, pos_cap=cap0)
+                    return self._servo(
+                        env, hover, self.R_grasp, 0.0,
+                        pos_step=_desc.stage1_pos_step(
+                            v24_stage1, hover_on,
+                            _ablation('EPR_DESCEND_V23_STAGE0', True)),
+                        pos_cap=_desc.stage1_cap(
+                            v24_stage1, hover_on,
+                            _ablation('EPR_DESCEND_V23_STAGE0', True),
+                            speed_on=_ablation(
+                                'EPR_DESCEND_V20_SPEED', True)))
             elif self.desc_stage == 0:
                 a = self._servo(env, hover, self.R_grasp, 0.0,
                                 pos_step=ps01, pos_cap=cap0)

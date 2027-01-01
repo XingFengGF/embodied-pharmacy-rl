@@ -42,9 +42,9 @@ CUR = {'placed_count': 0, 'cur_grasped': False, 'cur_lifted': False,
 # budget arithmetic: contest clock covers serial worst case
 check('budget = 50Hz x 180s = 9000',
       CHAINED_STEP_BUDGET == 9000 == CONTROL_HZ * CONTEST_TIME_LIMIT_S)
-check('serial box worst = 680+580+300 = 1560', SERIAL_BOX_WORST_STEPS == 1560)
-check('4-box serial worst 6240 < budget 9000',
-      SERIAL_WORST_STEPS_4BOX == 6240 < CHAINED_STEP_BUDGET)
+check('serial box worst = 780+580+300 = 1660', SERIAL_BOX_WORST_STEPS == 1660)
+check('4-box serial worst 6640 < budget 9000',
+      SERIAL_WORST_STEPS_4BOX == 6640 < CHAINED_STEP_BUDGET)
 check('full spec horizon is contest budget, not 900',
       SKILLS['full']['max_steps'] == CHAINED_STEP_BUDGET)
 check('selector default budget is contest budget',

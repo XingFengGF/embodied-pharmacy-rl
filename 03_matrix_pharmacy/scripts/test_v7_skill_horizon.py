@@ -32,17 +32,23 @@ def read(name):
 
 # ------------------------------------------------------------------ horizons
 check('grasp horizon covers close+approach',
-      sk.SKILLS['grasp']['max_steps'] == 140 + 140 + 380 + 20
+      # v24: descend mirror 140 -> 240 (expert timeout since v20)
+      sk.SKILLS['grasp']['max_steps'] == 140 + 240 + 380 + 20
       and sk.SKILLS['grasp']['max_steps'] > 380)
 check('lift_carry horizon is phase-timeout sum + margin',
       sk.SKILLS['lift_carry']['max_steps'] == 80 + 140 + 160 + 180 + 20)
 check('preroll budget is select..reorient + one retry cycle (v12)',
-      sk.PREROLL_MAX_STEPS == 160 + 140 + 140 + 380 + 80 + 140 + 160
+      sk.PREROLL_MAX_STEPS == 160 + 140 + 240 + 380 + 80 + 140 + 160
       + sk.RETRY_CYCLE_STEPS)
 expert_src = read('clutter_expert.py')
 check('phase timeout table mirrors expert literals',
       all(('t_phase > %d' % v) in expert_src
-          for v in sk.EXPERT_PHASE_TIMEOUTS.values()))
+          for k, v in sk.EXPERT_PHASE_TIMEOUTS.items()
+          if k != 'descend')
+      # v24: descend bound is descend_ctrl.descend_timeout (240
+      # since v20); the literal-only check hid the mirror drift
+      and 'descend_timeout(speed_on)' in expert_src
+      and sk.EXPERT_PHASE_TIMEOUTS['descend'] == 240)
 
 # ------------------------------------------------------------- carry success
 check('carry_ready band',

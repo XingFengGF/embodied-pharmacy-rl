@@ -386,6 +386,14 @@ def main():
                     help='ablation: v22 stage0/1 cap+gain')
     ap.add_argument('--no-descend-v23-zfloor8', action='store_true',
                     help='ablation: v22 hard floor top-12mm')
+    # v24 timeout pieces (68号: spikes solved, timeout bottleneck)
+    ap.add_argument('--no-descend-v24-stage1', action='store_true',
+                    help='ablation: v23 slow stage1 hover transit')
+    ap.add_argument('--no-descend-v24-align', action='store_true',
+                    help='ablation: v23 xy align tol 3mm (v24: 5mm)')
+    ap.add_argument('--horizon-v23', action='store_true',
+                    help='ablation: grasp horizon 680 (v24: 780, '
+                         'descend-timeout mirror correction)')
     ap.add_argument('--tier', choices=SCENE_TIER_ORDER, default='current',
                     help='scene randomization tier (default current = '
                          'gate-B cell, behaviour unchanged)')
@@ -424,6 +432,11 @@ def main():
         '0' if args.no_descend_v23_stage0 else '1'
     os.environ['EPR_DESCEND_V23_ZFLOOR8'] = \
         '0' if args.no_descend_v23_zfloor8 else '1'
+    os.environ['EPR_DESCEND_V24_STAGE1'] = \
+        '0' if args.no_descend_v24_stage1 else '1'
+    os.environ['EPR_DESCEND_V24_ALIGN'] = \
+        '0' if args.no_descend_v24_align else '1'
+    os.environ['EPR_HORIZON_V23'] = '1' if args.horizon_v23 else '0'
     skills = [s.strip() for s in args.skills.split(',') if s.strip() in SCENES]
     report = {'episodes_per_cell': args.episodes, 'gates': {},
               'tier': args.tier,
@@ -445,7 +458,10 @@ def main():
                   'descend_v22_admit2': not args.no_descend_v22_admit2,
                   'descend_v23_hover': not args.no_descend_v23_hover,
                   'descend_v23_stage0': not args.no_descend_v23_stage0,
-                  'descend_v23_zfloor8': not args.no_descend_v23_zfloor8}}
+                  'descend_v23_zfloor8': not args.no_descend_v23_zfloor8,
+                  'descend_v24_stage1': not args.no_descend_v24_stage1,
+                  'descend_v24_align': not args.no_descend_v24_align,
+                  'horizon_v23': bool(args.horizon_v23)}}
     t0 = time.time()
     if args.snapshot:
         report['snapshot'] = run_snapshot(min(args.episodes, 20), args.seed)

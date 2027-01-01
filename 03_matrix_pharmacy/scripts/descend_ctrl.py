@@ -132,15 +132,17 @@ def soft_pos_step(base_ps, height_above_grasp_m):
     return min(0.40, float(base_ps) * scale)
 
 
-def descend_segment(stage, xy_err_m, hover_z_err_m):
+def descend_segment(stage, xy_err_m, hover_z_err_m, xy_tol=None):
     """Segmented approach state machine (pure):
     0 lift to hover z (xy held), 1 translate xy at hover height,
     2 pure vertical descent (xy frozen). No timeout bypass: xy must
-    align within XY_ALIGN_TOL before any descent below hover."""
+    align within xy_tol (default XY_ALIGN_TOL; v24 passes 5 mm)
+    before any descent below hover."""
     if stage == 0:
         return 1 if abs(float(hover_z_err_m)) < HOVER_Z_TOL else 0
     if stage == 1:
-        return 2 if float(xy_err_m) < XY_ALIGN_TOL else 1
+        tol = XY_ALIGN_TOL if xy_tol is None else float(xy_tol)
+        return 2 if float(xy_err_m) < tol else 1
     return 2
 
 # ---- v22: hard z floor + stronger admittance (61号: force 0.75,
@@ -271,3 +273,69 @@ def stage01_cap(v23_on, speed_on=True):
 
 def stage01_pos_step(v23_on):
     return STAGE01_POS_STEP_V23 if v23_on else STAGE01_POS_STEP_V22
+
+# ---- v24: timeout bottleneck (68号: force spikes solved,
+# force_over 24%->4%, p95 59->9.9 N, placed_but_force_fail 0;
+# bottleneck is now timeout: current 16/100, extended 17/50
+# = -20pp degradation over the 15pp red line; fail phases
+# pregrasp 14 / descend 11 / close 6 / select 5 in extended;
+# force = placed = 0.84, every failure is a timeout).
+# Time-budget investigation (analytic, servo step =
+# min(err*ACT_POS/pos_step, ACT_POS, cap), ACT_POS=15 mm):
+# - Stage 1 xy translation is 90 mm (pregrasp offset) at the
+#   v23 cap 1.5 mm/step + pos_step 0.040: >=58 steps/attempt,
+#   vs 29 at the v22 cap 3 mm/step. That cap was cluster-A
+#   insurance for the stage-0 LIFT scrape at pregrasp height
+#   (finger bottom ~top+18 mm nominal, eaten by tilt/sag);
+#   stage 1 runs at hover top+60 mm, finger bottom ~top+55 mm,
+#   >40 mm clear of a tilt-raised neighbour edge (~+5 mm) --
+#   the slow cap buys no safety there, it only eats horizon.
+# - Stage 0 lift (13 mm, cap 1.5) ~9 steps: KEEP slow, that
+#   is the cluster-A zone. Stage 2 (68 mm) ~48 steps, final
+#   10 mm gain-limited (soft ps 0.40): KEEP, danger zone.
+# - Horizon drift: descend timeout went 140 -> 240 in v20
+#   (descend_timeout) but skill_cfg.EXPERT_PHASE_TIMEOUTS
+#   still mirrors 140, so grasp horizon 680 < clean-path
+#   timeout sum 140+240+380=760. v24 corrects the mirror
+#   (skill_cfg), grasp horizon 680 -> 780.
+# Fix: stage-1-only fast transit (cap 4.5 mm/step, v22 gain)
+# gated on the v23 hover corridor being up; align tol
+# 3 -> 5 mm (pad slack >30 mm on a 25 mm box, directed
+# offsets already shift the pinch up to 8 mm; 5 mm commanded
+# offset stays inside the straddle). Stage1 58 -> ~19 steps.
+STAGE1_CAP_V24 = 0.0045      # stage-1 hover transit cap (m/step)
+STAGE1_POS_STEP_V24 = 0.020  # stage-1 gain back to v22
+XY_ALIGN_TOL_V24 = 0.005     # xy align tol before stage 2 (m)
+
+
+def stage1_cap(v24_on, hover_on, stage0_on=True, speed_on=True):
+    """Stage-1 cap: fast only with v24 on AND the v23 hover
+    corridor up (top+60); otherwise the v23 stage0/1 cap."""
+    if not speed_on:
+        return None
+    if v24_on and hover_on:
+        return STAGE1_CAP_V24
+    return stage01_cap(stage0_on, speed_on=speed_on)
+
+
+def stage1_pos_step(v24_on, hover_on, stage0_on=True):
+    if v24_on and hover_on:
+        return STAGE1_POS_STEP_V24
+    return stage01_pos_step(stage0_on)
+
+
+def align_tol(v24_on):
+    return XY_ALIGN_TOL_V24 if v24_on else XY_ALIGN_TOL
+
+
+def stage1_steps_estimate(cap, pos_step, dist_m=0.090, tol_m=0.003,
+                          act_pos=0.015):
+    """Analytic stage-1 step count (cap/gain-limited decay):
+    budget sanity for docs/tests, mirrors _servo arithmetic."""
+    err, n = float(dist_m), 0
+    while err >= float(tol_m) and n < 10000:
+        step = min(err * act_pos / float(pos_step), act_pos,
+                   float(cap) if cap is not None else act_pos)
+        err -= step
+        n += 1
+    return n

@@ -109,7 +109,7 @@ try:
                        skill_success, time_feature)
 except ImportError:  # standalone use before the file lands in scripts/
     SKILLS = {
-        'grasp': {'max_steps': 680}, 'orient': {'max_steps': 1880},
+        'grasp': {'max_steps': 780}, 'orient': {'max_steps': 2080},
         'lift_carry': {'max_steps': 580}, 'place': {'max_steps': 300},
     }
 

@@ -57,7 +57,7 @@ check('corner brake precedes f_safe branch',
 
 # ------------------------------------------------------------- place preroll
 check('preroll budget = clean path + retry cycle',
-      sk.PREROLL_MAX_STEPS == 1200 + 820 == 2020)
+      sk.PREROLL_MAX_STEPS == 1300 + 920 == 2220)  # v24 descend mirror 240
 check('preroll fail reasons recorded',
       all(k in env_src for k in ("'env_%s'", "'expert_%s'",
                                  "'empty_handed_at_%s'",

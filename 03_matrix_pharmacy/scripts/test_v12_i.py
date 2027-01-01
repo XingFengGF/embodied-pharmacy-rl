@@ -30,22 +30,22 @@ def read(name):
 
 # ------------------------------------------------------------- orient horizon
 check('retry cycle = select+pregrasp+descend+close timeouts',
-      sk.RETRY_CYCLE_STEPS == 160 + 140 + 140 + 380)
+      sk.RETRY_CYCLE_STEPS == 160 + 140 + 240 + 380)  # v24 descend mirror
 check('orient horizon = clean path + one retry + margin',
       sk.SKILLS['orient']['max_steps']
-      == (140 + 140 + 380 + 80 + 140 + 160) + sk.RETRY_CYCLE_STEPS + 20
-      == 1880)
+      == (140 + 240 + 380 + 80 + 140 + 160) + sk.RETRY_CYCLE_STEPS + 20
+      == 2080)
 check('orient horizon contains a full close retry',
       sk.SKILLS['orient']['max_steps'] > 900)
 check('abnormal serial worst documented over budget',
-      sk.SERIAL_ABNORMAL_BOX_WORST_STEPS == 1880 + 580 + 300
-      and sk.SERIAL_ABNORMAL_WORST_4BOX == 11040
+      sk.SERIAL_ABNORMAL_BOX_WORST_STEPS == 2080 + 580 + 300
+      and sk.SERIAL_ABNORMAL_WORST_4BOX == 11840
       and sk.SERIAL_ABNORMAL_WORST_4BOX > sk.CHAINED_STEP_BUDGET)
 check('normal serial worst still inside budget',
-      sk.SERIAL_WORST_STEPS_4BOX == 6240 < sk.CHAINED_STEP_BUDGET)
+      sk.SERIAL_WORST_STEPS_4BOX == 6640 < sk.CHAINED_STEP_BUDGET)
 sel_src = read('skill_selector.py')
 check('selector fallback orient horizon in sync',
-      "'orient': {'max_steps': 1880}" in sel_src)
+      "'orient': {'max_steps': 2080}" in sel_src)
 
 # ------------------------------------------------------- expert reorient/side
 exp_src = read('clutter_expert.py')
