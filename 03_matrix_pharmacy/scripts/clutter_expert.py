@@ -242,7 +242,8 @@ class _ArmExpert:
             clearance = None
         return _desc.clamp_hand_yaw(
             th, self.side, clearance,
-            v29_on=_ablation('EPR_V29_HAND_YAW', True))
+            v29_on=_ablation('EPR_V29_HAND_YAW', True),
+            v30_cap12=_ablation('EPR_V30_YAW_CAP12', True))
 
     def _retry_or_select(self, env, reason):
         # v29 fast retry: attempts already incremented by caller.
@@ -788,6 +789,7 @@ class _ArmExpert:
                'f0': round(float(f0), 2), 'f1': round(float(f1), 2),
                'cmd': round(float(self.cmd), 4), 'reason': reason,
                'rel_yaw_deg': round(math.degrees(self.rel_yaw), 1),
+               'hand_yaw_deg': round(math.degrees(self.grasp_yaw), 1),
                'desc_stage': int(getattr(self, 'desc_stage', -1)),
                'xy_err_mm': (None if xy_err_m is None else
                              round(float(xy_err_m) * 1e3, 1))}
@@ -795,11 +797,24 @@ class _ArmExpert:
         del self.spike_trace[:-12]
         fmax = max(float(f0), float(f1))
         if self.spike_pending > 0 and self.spike_events:
-            self.spike_events[-1]['window'].append(row)
+            ev = self.spike_events[-1]
+            ev['window'].append(row)
+            # peak sampling fix: the trigger sample is not always the
+            # peak; later window rows may exceed it, and attribution
+            # (phase/hand_yaw) must follow the true peak sample
+            if fmax > ev['peak_fmax']:
+                ev.update(peak_fmax=round(fmax, 2), peak_phase=phase,
+                          hand_yaw_deg=row['hand_yaw_deg'],
+                          rel_yaw_deg=row['rel_yaw_deg'],
+                          desc_stage=row['desc_stage'])
             self.spike_pending -= 1
         elif fmax > 18.0 and len(self.spike_events) < 8:
             self.spike_events.append(
-                {'phase': phase, 'peak_fmax': round(fmax, 2),
+                {'phase': phase, 'peak_phase': phase,
+                 'peak_fmax': round(fmax, 2),
+                 'hand_yaw_deg': row['hand_yaw_deg'],
+                 'rel_yaw_deg': row['rel_yaw_deg'],
+                 'desc_stage': row['desc_stage'],
                  'window': list(self.spike_trace[-6:])})
             self.spike_pending = 5
 
@@ -1169,6 +1184,11 @@ class _ArmExpert:
                     ps = max(ps, 0.22)
                 elif abs(self.rel_yaw) >= math.radians(8.0):
                     ps = max(ps, 0.16)
+            # v30 (86号): hand_yaw>8deg stage2 slow (see
+            # descend_ctrl.hand_yaw_stage2_ps)
+            ps = _desc.hand_yaw_stage2_ps(
+                ps, self.grasp_yaw,
+                v30_on=_ablation('EPR_V30_STAGE2_SLOW', True))
             # v20 staged step cap (main lever): final 10 mm at
             # 0.4 mm/step, an order below v19's ~3.3 mm/step, so a
             # one-step rigid-contact penetration (and force jump)

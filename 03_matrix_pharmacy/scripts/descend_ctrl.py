@@ -502,6 +502,7 @@ import math as _math
 
 HAND_YAW_BASE_RAD = _math.radians(8.0)    # v28 clamp
 HAND_YAW_MAX_RAD = _math.radians(16.0)    # v29 favourable cap
+HAND_YAW_CAP12_RAD = _math.radians(12.0)  # v30 compromise cap (86号)
 HAND_REACH0_M = 0.0887                    # envelope at yaw 0
 HAND_REACH_SLOPE_M = 0.033                # reach growth / sin(yaw)
 HAND_REACH_MARGIN_M = 0.002               # control margin
@@ -516,25 +517,41 @@ def hand_yaw_favourable(side, theta):
         (side == 'right' and float(theta) < 0.0)
 
 
-def hand_yaw_limit(side, theta, clearance_m=None, v29_on=True):
+def hand_yaw_limit(side, theta, clearance_m=None, v29_on=True,
+                   v30_cap12=False):
     """Allowed |hand yaw| (rad) for a box grasp. v29 off or
     unknown clearance on the unfavourable side = v28 8deg."""
     if not v29_on:
         return HAND_YAW_BASE_RAD
+    cap = HAND_YAW_CAP12_RAD if v30_cap12 else HAND_YAW_MAX_RAD
     if hand_yaw_favourable(side, theta):
-        return HAND_YAW_MAX_RAD
+        return cap
     if clearance_m is None:
         return HAND_YAW_BASE_RAD
     sin_lim = (float(clearance_m) + PINCH_SHIFT_ALLOW_M
                - HAND_REACH0_M - HAND_REACH_MARGIN_M) \
         / HAND_REACH_SLOPE_M
     lim = _math.asin(max(-1.0, min(1.0, sin_lim)))
-    return max(HAND_YAW_BASE_RAD, min(HAND_YAW_MAX_RAD, lim))
+    return max(HAND_YAW_BASE_RAD, min(cap, lim))
 
 
-def clamp_hand_yaw(theta, side, clearance_m=None, v29_on=True):
-    lim = hand_yaw_limit(side, theta, clearance_m, v29_on)
+def clamp_hand_yaw(theta, side, clearance_m=None, v29_on=True,
+                   v30_cap12=False):
+    lim = hand_yaw_limit(side, theta, clearance_m, v29_on,
+                         v30_cap12=v30_cap12)
     return max(-lim, min(lim, float(theta)))
+
+
+def hand_yaw_stage2_ps(ps, grasp_yaw, v30_on=True):
+    """v30 (86号): hand yaw >8deg keeps v19 final-segment slow
+    gain (pos_step>=0.22) through all of stage 2. v29 yaw16
+    shrank rel_yaw under the v19 rel>=8 slow trigger, so the
+    rotated fingers descended at full gain and spiked 28-30N
+    single-step on neighbour contact (700012/700015, rel
+    3.1/7.5deg, xy aligned)."""
+    if v30_on and abs(float(grasp_yaw)) > HAND_YAW_BASE_RAD:
+        return max(float(ps), 0.22)
+    return float(ps)
 
 
 def hand_reach_m(side, theta):

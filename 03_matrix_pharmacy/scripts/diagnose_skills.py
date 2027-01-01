@@ -440,6 +440,13 @@ def main():
     ap.add_argument('--no-v29-fast-retry', action='store_true',
                     help='ablation: retry via select/observe '
                          '(v29: in-place fast retry x2)')
+    # v30 hand-yaw16 spike pieces (86号)
+    ap.add_argument('--no-v30-yaw-cap12', action='store_true',
+                    help='ablation: favourable cap 16deg '
+                         '(v30: 12deg compromise)')
+    ap.add_argument('--no-v30-stage2-slow', action='store_true',
+                    help='ablation: stage2 gain by rel_yaw only '
+                         '(v30: hand_yaw>8deg slow)')
     ap.add_argument('--horizon-v23', action='store_true',
                     help='ablation: grasp horizon 680 (v24: 780, '
                          'descend-timeout mirror correction)')
@@ -503,8 +510,21 @@ def main():
     os.environ['EPR_V29_HAND_YAW'] = '0' if args.no_v29_hand_yaw else '1'
     os.environ['EPR_V29_FAST_RETRY'] = \
         '0' if args.no_v29_fast_retry else '1'
+    os.environ['EPR_V30_YAW_CAP12'] = \
+        '0' if args.no_v30_yaw_cap12 else '1'
+    os.environ['EPR_V30_STAGE2_SLOW'] = \
+        '0' if args.no_v30_stage2_slow else '1'
     os.environ['EPR_HORIZON_V23'] = '1' if args.horizon_v23 else '0'
-    skills = [s.strip() for s in args.skills.split(',') if s.strip() in SCENES]
+    # v30: unknown skill names must fail loudly -- silently dropping
+    # them ran zero cells and exited 0 (false pass)
+    requested = [s.strip() for s in args.skills.split(',') if s.strip()]
+    unknown = [s for s in requested if s not in SCENES]
+    if unknown or not requested:
+        ap.error('unknown skill(s) %r; valid: %s'
+                 % (unknown or requested, ','.join(sorted(SCENES))))
+    if args.episodes < 1:
+        ap.error('--episodes must be >= 1, got %d' % args.episodes)
+    skills = requested
     report = {'episodes_per_cell': args.episodes, 'gates': {},
               'tier': args.tier,
               'ablation': {
@@ -539,6 +559,8 @@ def main():
                   'v28_missed': not args.no_v28_missed,
                   'v29_hand_yaw': not args.no_v29_hand_yaw,
                   'v29_fast_retry': not args.no_v29_fast_retry,
+                  'v30_yaw_cap12': not args.no_v30_yaw_cap12,
+                  'v30_stage2_slow': not args.no_v30_stage2_slow,
                   'horizon_v23': bool(args.horizon_v23)}}
     t0 = time.time()
     if args.snapshot:
@@ -559,6 +581,9 @@ def main():
     failed = [(g, s, sc) for g, rep in report['gates'].items()
               for s, scenes in rep.items() for sc, summ in scenes.items()
               if not summ['pass']]
+    # v30: snapshot restore failures count toward the exit code too
+    failed += [('snapshot', s, '') for s, summ
+               in report.get('snapshot', {}).items() if not summ['pass']]
     if failed:
         print('[diagnose] GATE FAILURES:', failed, flush=True)
         return 1
