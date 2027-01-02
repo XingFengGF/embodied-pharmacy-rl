@@ -1407,3 +1407,184 @@ def arrival_err(tgt_err, tcp_err, lead_allow=0.012):
     lag <= ~1 step) is near-unchanged; a tcp stuck 35 mm behind tgt
     no longer reads as arrived."""
     return max(float(tgt_err), float(tcp_err) - float(lead_allow))
+
+
+# ---- v37 policy/expert dynamics split (111号) -------------------------
+# Investigation (111号): the v33 grasp 0.60 single-skill placed rate
+# fell to 0.15 under v36, 16/20 episodes never held. On the
+# single-skill path the only dynamics added since v33 were the graded
+# anti-windup (left arm triggered 805 times), the tightened IK gate,
+# the q_step limit, shield escape, plus obs clip +-8 sigma / grasp
+# obs mask / wrist dmin. Rot cap is off for grasp; confirm / seam /
+# prev_action live in the selector only. The v35-windup chained arm
+# (3a) had the lowest force and the most expert rescues.
+# v37 therefore splits dynamics by WHO drives the step:
+#   policy step (no expert-lead flag): v33 dynamics restored --
+#     anti-windup off, shield escape off except an extreme latch at
+#     fmax >= 10*F_crush (fell/spike prevention only), IK gate back
+#     to 0.05/0.30, q_step off. EPR_V37_POLICY_V33=0 restores the
+#     v36 policy-step defaults (legacy EPR_V35/V36 switches apply).
+#   expert step: v35 anti-windup by default (pre-integration clamp
+#     20 mm / 0.1 rad, the 3a evidence), EPR_V37_EXPERT_WINDUP=
+#     v36|off to ablate; IK gate / q_step / escape keep v36, plus an
+#     extreme-force layer (EPR_V37_EXPERT_EXTREME, default on):
+#     pre-step fmax >= 2*F_crush or one-step rise df >= 25 N latches
+#     escape retreat before the spike can grow.
+# Success/scoring calibers are unchanged; every piece is a switch.
+# Full v36 behaviour = EPR_V37_POLICY_V33=0 +
+# EPR_V37_EXPERT_WINDUP=v36 + EPR_V37_EXPERT_EXTREME=0 +
+# EPR_V37_OBS_CLIP=8 (ppo_numpy). Legacy EPR_V35_ANTI_WINDUP=0 /
+# EPR_V35_SHIELD_ESCAPE=0 remain master-off for their layer on
+# expert steps (and for the policy extreme latch); the other legacy
+# EPR_V36_* dynamics switches apply on expert steps and on policy
+# steps only when EPR_V37_POLICY_V33=0.
+V37_POLICY_IK_PE_MAX = 0.05   # v33/v35 IK accept gate
+V37_POLICY_IK_AE_MAX = 0.30
+V37_POLICY_EXTREME_FRAC = 10.0    # fmax >= 10*F_crush: policy latch
+V37_EXPERT_EXTREME_FRAC = 2.0     # fmax >= 2*F_crush: expert latch
+V37_EXPERT_EXTREME_DF_N = 25.0    # one-step fmax rise: expert latch
+
+
+def _env_float(env, key, default):
+    try:
+        return float(env.get(key, default))
+    except (TypeError, ValueError):
+        return float(default)
+
+
+def v37_dynamics(expert_lead, environ=None):
+    """Resolved per-step dynamics for one env step (pure).
+
+    expert_lead is the ClutterExpert.act(advance=True) flag consumed
+    by clutter_env.step. Returns a dict: expert_lead, policy_v33,
+    windup ('off'|'v35'|'v36'), escape
+    ('off'|'v35'|'v36'|'policy_extreme'), ik_pe_max, ik_ae_max,
+    q_step_rad (<=0 = off), expert_extreme (bool)."""
+    env = os.environ if environ is None else environ
+    policy_v33 = env.get('EPR_V37_POLICY_V33', '1') != '0'
+    # legacy v35/v36 resolution (expert steps; policy steps when
+    # EPR_V37_POLICY_V33=0)
+    if env.get('EPR_V35_ANTI_WINDUP', '1') == '0':
+        legacy_windup = 'off'
+    elif env.get('EPR_V36_ANTI_WINDUP', '1') == '0':
+        legacy_windup = 'v35'
+    else:
+        legacy_windup = 'v36'
+    if env.get('EPR_V35_SHIELD_ESCAPE', '1') == '0':
+        legacy_escape = 'off'
+    elif env.get('EPR_V36_SHIELD_ESCAPE', '1') == '0':
+        legacy_escape = 'v35'
+    else:
+        legacy_escape = 'v36'
+    if env.get('EPR_V36_IK_GATE', '1') == '0':
+        legacy_ik = (V37_POLICY_IK_PE_MAX, V37_POLICY_IK_AE_MAX)
+    else:
+        legacy_ik = (V36_IK_PE_MAX, V36_IK_AE_MAX)
+    legacy_q = _env_float(env, 'EPR_V36_Q_STEP_RAD', V36_Q_STEP_RAD)
+    if expert_lead:
+        windup = str(env.get('EPR_V37_EXPERT_WINDUP', 'v35')
+                     ).strip().lower()
+        if windup not in ('v35', 'v36', 'off'):
+            windup = 'v35'
+        if legacy_windup == 'off':
+            windup = 'off'          # EPR_V35_ANTI_WINDUP=0 master off
+        elif windup == 'v36' and legacy_windup == 'v35':
+            windup = 'v35'          # EPR_V36_ANTI_WINDUP=0 ablation
+        return {'expert_lead': True, 'policy_v33': policy_v33,
+                'windup': windup, 'escape': legacy_escape,
+                'ik_pe_max': legacy_ik[0], 'ik_ae_max': legacy_ik[1],
+                'q_step_rad': legacy_q,
+                'expert_extreme': env.get(
+                    'EPR_V37_EXPERT_EXTREME', '1') != '0'}
+    if policy_v33:
+        extreme_on = env.get('EPR_V37_POLICY_EXTREME_ESCAPE',
+                             '1') != '0' and legacy_escape != 'off'
+        return {'expert_lead': False, 'policy_v33': True,
+                'windup': 'off',
+                'escape': 'policy_extreme' if extreme_on else 'off',
+                'ik_pe_max': V37_POLICY_IK_PE_MAX,
+                'ik_ae_max': V37_POLICY_IK_AE_MAX,
+                'q_step_rad': 0.0, 'expert_extreme': False}
+    return {'expert_lead': False, 'policy_v33': False,
+            'windup': legacy_windup, 'escape': legacy_escape,
+            'ik_pe_max': legacy_ik[0], 'ik_ae_max': legacy_ik[1],
+            'q_step_rad': legacy_q, 'expert_extreme': False}
+
+
+def v37_policy_extreme_escape(fmax, f_crush):
+    """Policy-step extreme latch predicate: fmax >= 10*F_crush."""
+    return float(fmax or 0.0) >= V37_POLICY_EXTREME_FRAC * float(
+        f_crush or FORCE_LIMIT_N)
+
+
+def v37_expert_extreme_escape(fmax, prev_fmax, f_crush):
+    """Expert-step extreme latch predicate: pre-step fmax >=
+    2*F_crush, or a one-step rise df >= 25 N (prev_fmax is the
+    previous step's pre-step fmax on the same arm; None = no rise
+    term, e.g. first step after reset)."""
+    f = float(fmax or 0.0)
+    if f >= V37_EXPERT_EXTREME_FRAC * float(f_crush or FORCE_LIMIT_N):
+        return True
+    return prev_fmax is not None and \
+        f - float(prev_fmax) >= V37_EXPERT_EXTREME_DF_N
+
+
+def v37_escape_decision(dyn, level, fmax, prev_fmax, f_crush,
+                        crush_streak):
+    """Escape latch decision for one arm/step: (decision, reason),
+    decision in 'none'|'hold'|'escape', reason in
+    'none'|'v35'|'v36'|'policy_extreme'|'expert_extreme'.
+
+    Policy-extreme mode ignores the shield level entirely (normal
+    pinch/crush levels never latch; only >=10*F_crush does). The
+    expert extreme layer stacks on top of the v35/v36 decision and
+    is governed only by EPR_V37_EXPERT_EXTREME (dyn flag), so it
+    still latches when the legacy escape is switched off."""
+    mode = dyn.get('escape', 'v36')
+    if mode == 'policy_extreme':
+        if v37_policy_extreme_escape(fmax, f_crush):
+            return 'escape', 'policy_extreme'
+        return 'none', 'none'
+    if mode == 'off':
+        dec, reason = 'none', 'none'
+    elif mode == 'v35':
+        dec, reason = (('escape', 'v35') if int(level or 0) >= 2
+                       else ('none', 'none'))
+    else:
+        dec = escape_decision(level, fmax, f_crush, crush_streak)
+        reason = 'v36' if dec == 'escape' else 'none'
+    if dec != 'escape' and dyn.get('expert_lead') and \
+            dyn.get('expert_extreme') and \
+            v37_expert_extreme_escape(fmax, prev_fmax, f_crush):
+        return 'escape', 'expert_extreme'
+    return dec, reason
+
+
+def usable_rates(rows):
+    """Single-skill usable-episode caliber (111号 telemetry).
+
+    An episode is usable iff the policy actually stepped
+    (steps > 0); steps == 0 means the expert pre-roll failed before
+    the policy ever acted, so it is a preroll failure, not a policy
+    failure. Returns counts plus placed/force rates over usable
+    episodes only (None when no usable episode -- undefined, not 0).
+    The all-episode dual caliber is unchanged (dual_rates)."""
+    rows = list(rows)
+    usable = [r for r in rows if int(r.get('steps', 0) or 0) > 0]
+    out = {'episodes': len(rows),
+           'usable_episodes': len(usable),
+           'preroll_fail_count': len(rows) - len(usable),
+           'usable_placed_rate': None,
+           'usable_force_rate': None}
+    if usable:
+        dual = dual_rates(usable)
+        out['usable_placed_rate'] = dual['placed_success_rate']
+        out['usable_force_rate'] = dual['force_success_rate']
+    return out
+
+
+def epr_env_snapshot(environ=None):
+    """Every EPR_* variable actually set, sorted -- recorded in eval
+    summaries so a return is reconstructable (111号)."""
+    env = os.environ if environ is None else environ
+    return {k: env[k] for k in sorted(env) if k.startswith('EPR_')}

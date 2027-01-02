@@ -575,6 +575,13 @@ def main():
             'EPR_V36_SERVO_STALL', 'EPR_V36_SERVO_TCP_ERR',
             'EPR_V36_ROT_CAP_GRASP', 'EPR_V36_ROT_CAP_LIFT_CARRY',
             'EPR_V36_ROT_CAP_PLACE', 'EPR_V36_ROT_CAP_EXPERT')},
+        # v37 (111号): dynamics-split switches + every EPR_* set
+        'v37_switches': {k: os.environ.get(k) for k in (
+            'EPR_V37_POLICY_V33', 'EPR_V37_POLICY_EXTREME_ESCAPE',
+            'EPR_V37_EXPERT_WINDUP', 'EPR_V37_EXPERT_EXTREME',
+            'EPR_V37_OBS_CLIP')},
+        'epr_env': {k: v for k, v in sorted(os.environ.items())
+                    if k.startswith('EPR_')},
         'rot_cap_by_skill': {s: rot_cap_for_skill(s) for s in (
             'grasp', 'lift_carry', 'place', 'expert')},
         'shield': bool(not args.no_force_shield),

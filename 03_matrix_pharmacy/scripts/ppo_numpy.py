@@ -24,6 +24,24 @@ from anti_collapse_cfg import (ENT_COEF, KL_GATE, KL_REF_BETA, KL_ROLLBACK, LOG_
 LOG2PI = math.log(2.0 * math.pi)
 
 
+def obs_clip_limit(environ=None):
+    """v37 (111号): normalized-obs clip in sigma units.
+
+    EPR_V37_OBS_CLIP default 0 = NO clip, restoring the training
+    distribution the v33 checkpoints were fitted under (the v34
+    +-8 sigma clip was added after those ckpts and is one of the
+    single-skill suspects). Set a positive value to clip at
+    +-that many sigma; EPR_V37_OBS_CLIP=8 restores the v34-v36
+    behaviour. Negative/unparseable = 0 (no clip). Read per call so
+    ablations need no reload."""
+    env = os.environ if environ is None else environ
+    try:
+        v = float(env.get('EPR_V37_OBS_CLIP', '0'))
+    except (TypeError, ValueError):
+        return 0.0
+    return v if v > 0.0 else 0.0
+
+
 class MLP:
     def __init__(self, sizes, rng, out_gain=1.0):
         self.W, self.b = [], []
@@ -133,17 +151,20 @@ class PPOAgent:
         obs = np.asarray(obs, dtype=float)
         if self.obs_mean is None:
             return obs
-        # v34: clip normalized obs to +-8 sigma. Defense in depth for
-        # checkpoints already saved with 1e-3 std (eval loads std from
-        # the ckpt, set_obs_norm is not re-run): an out-of-distribution
-        # dim can bias the policy but cannot saturate every tanh unit.
-        return np.clip((obs - self.obs_mean) / self.obs_std, -8.0, 8.0)
+        # v37: no clip by default (EPR_V37_OBS_CLIP, see
+        # obs_clip_limit); =8 restores the v34 +-8 sigma defense for
+        # checkpoints saved with 1e-3 std.
+        z = (obs - self.obs_mean) / self.obs_std
+        c = obs_clip_limit()
+        return np.clip(z, -c, c) if c > 0.0 else z
 
     def _norm_critic(self, cobs):
         cobs = np.asarray(cobs, dtype=float)
         if self.cobs_mean is None:
             return cobs
-        return np.clip((cobs - self.cobs_mean) / self.cobs_std, -8.0, 8.0)
+        z = (cobs - self.cobs_mean) / self.cobs_std
+        c = obs_clip_limit()
+        return np.clip(z, -c, c) if c > 0.0 else z
 
     def actor_mean(self, obs):
         mean, _ = self.actor.forward(self._norm_actor(obs))

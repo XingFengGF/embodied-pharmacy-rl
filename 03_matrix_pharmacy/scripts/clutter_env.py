@@ -106,6 +106,8 @@ try:
         escape_decision as _escape_decision, \
         shield_escape_step_v36 as _shield_escape_step_v36, \
         q_step_limit as _q_step_limit, ik_accept as _ik_accept, \
+        v37_dynamics as _v37_dynamics, \
+        v37_escape_decision as _v37_escape_decision, \
         V36_Q_STEP_RAD as _V36_Q_STEP_RAD, \
         V36_IK_PE_MAX as _V36_IK_PE_MAX, \
         V36_IK_AE_MAX as _V36_IK_AE_MAX, \
@@ -126,6 +128,18 @@ except Exception as _exc:  # pragma: no cover
     _shield_escape_step_v36 = None
     _q_step_limit = None
     _ik_accept = None
+    # v37 fallback if skill_cfg failed to import: v36 dynamics dict
+    # (the guard implementations above are None anyway, so windup /
+    # escape stay off; IK gate / q_step keep their v36 thresholds)
+    def _v37_dynamics(expert_lead, environ=None):
+        return {'expert_lead': bool(expert_lead), 'policy_v33': False,
+                'windup': 'v36', 'escape': 'v36',
+                'ik_pe_max': 0.02, 'ik_ae_max': 0.15,
+                'q_step_rad': 0.10, 'expert_extreme': False}
+
+    def _v37_escape_decision(dyn, level, fmax, prev_fmax, f_crush,
+                             crush_streak):
+        return 'none', 'none'
     _V36_Q_STEP_RAD, _V36_IK_PE_MAX, _V36_IK_AE_MAX = 0.10, 0.02, 0.15
     _wrist_dmin = None
     _terminal_penalty = None
@@ -273,6 +287,11 @@ class ClutterEnv:
         self.q_step_limit_triggers = {s: 0 for s in SIDES}
         self._crush_streak = {s: 0 for s in SIDES}
         self._v36_expert_lead = False
+        # v37 (111号): extreme-escape latch counters + previous
+        # pre-step fmax per arm (expert df>=25N rise term)
+        self.v37_expert_extreme_triggers = {s: 0 for s in SIDES}
+        self.v37_policy_extreme_triggers = {s: 0 for s in SIDES}
+        self._v37_prev_fmax = {s: None for s in SIDES}
 
         # ---------- model ----------
         if self.use_perception or render_gui:
@@ -668,6 +687,11 @@ class ClutterEnv:
         self.q_step_limit_triggers = {s: 0 for s in SIDES}
         self._crush_streak = {s: 0 for s in SIDES}
         self._v36_expert_lead = False
+        # v37 (111号): extreme-escape latch counters + previous
+        # pre-step fmax per arm (expert df>=25N rise term)
+        self.v37_expert_extreme_triggers = {s: 0 for s in SIDES}
+        self.v37_policy_extreme_triggers = {s: 0 for s in SIDES}
+        self._v37_prev_fmax = {s: None for s in SIDES}
         self._held_steps = {s: 0 for s in SIDES}      # v5 grasp-no-lift ramp
         self._force_streak = {s: 0 for s in SIDES}    # v8 sustained over-force
         self._force_cum_over = {s: 0 for s in SIDES}  # v9 transient budget use
@@ -1200,21 +1224,30 @@ class ClutterEnv:
                     self.shield_triggers[s] += 1
                 if lvl >= 2:
                     self.shield_crush_triggers[s] += 1
-        # v35 shield escape latch (105号 B): crush level (shield or
-        # clamp) latches an active unwind until force falls below
-        # half the crush limit (hysteresis). The v34 shield only froze
-        # increments, leaving the wound-up target pressed into the
-        # contact. EPR_V35_SHIELD_ESCAPE=0 restores freeze-only.
-        # v36 (108号): latch only on SUSTAINED crush or extreme force
-        # (skill_cfg.escape_decision) -- v35 latched on the first
-        # predictive level-2 during pinch rise and yanked the wrist,
-        # dropping boxes about to be held. Brief/predictive crush =
-        # hold (shield/clamp freeze + micro-release already applied).
-        # EPR_V36_SHIELD_ESCAPE=0 restores the v35 immediate latch.
-        _escape_on = os.environ.get('EPR_V35_SHIELD_ESCAPE', '1') != '0' \
-            and _shield_escape_step is not None
-        _v36_escape = os.environ.get('EPR_V36_SHIELD_ESCAPE', '1') != '0' \
-            and _escape_decision is not None
+        # v37 dynamics split (111号, skill_cfg.v37_dynamics):
+        # ClutterExpert.act(advance=True) flags the next env step as
+        # expert-driven; consumed here so policy steps after expert
+        # steps are model steps. Policy steps default to v33 dynamics
+        # (EPR_V37_POLICY_V33=1: anti-windup off, shield escape only
+        # at fmax>=10*F_crush, IK gate 0.05/0.30, q_step off);
+        # expert steps keep v36 escape/IK/q_step with v35 windup by
+        # default (EPR_V37_EXPERT_WINDUP) plus the expert extreme
+        # layer (EPR_V37_EXPERT_EXTREME). Legacy switches
+        # EPR_V35_SHIELD_ESCAPE / EPR_V36_SHIELD_ESCAPE /
+        # EPR_V35_ANTI_WINDUP / EPR_V36_ANTI_WINDUP /
+        # EPR_V36_IK_GATE / EPR_V36_Q_STEP_RAD are resolved inside
+        # v37_dynamics (expert steps, and policy steps when
+        # EPR_V37_POLICY_V33=0).
+        _expert_lead = bool(getattr(self, '_v36_expert_lead', False))
+        self._v36_expert_lead = False
+        _dyn = _v37_dynamics(_expert_lead)
+        # v35 shield escape latch (105号 B) / v36 sustained-crush
+        # decision (108号): latch an active unwind until force falls
+        # below half the crush limit (hysteresis). v37 routes the
+        # decision through skill_cfg.v37_escape_decision; a latch set
+        # on an expert/extreme step keeps executing on following
+        # policy steps until the hysteresis clears (safety layer,
+        # not policy dynamics).
         for i, s in enumerate(SIDES):
             lvl = max(self._shield_step[i], self._clamp_step[i])
             kind_s = self.kind[self.focus[s]] if self.focus.get(s) else 'box'
@@ -1224,30 +1257,29 @@ class ClutterEnv:
                 self._crush_streak[s] += 1
             else:
                 self._crush_streak[s] = 0
-            if _escape_on and _v36_escape:
-                dec = _escape_decision(lvl, fmax_s, fc_s,
-                                       self._crush_streak[s])
-                if dec == 'escape':
-                    if not self._escape_latched[s]:
-                        self.shield_escape_triggers[s] += 1
-                    self._escape_latched[s] = True
-                elif dec == 'hold':
-                    self.escape_hold_steps[s] += 1
-                if self._escape_latched[s] and fmax_s < 0.5 * fc_s:
-                    self._escape_latched[s] = False
-            elif _escape_on and lvl >= 2:
+            if _shield_escape_step is None and \
+                    _shield_escape_step_v36 is None:
+                dec, _reason = 'none', 'none'
+            else:
+                dec, _reason = _v37_escape_decision(
+                    _dyn, lvl, fmax_s,
+                    getattr(self, '_v37_prev_fmax', {}).get(s),
+                    fc_s, self._crush_streak[s])
+            if dec == 'escape':
                 if not self._escape_latched[s]:
                     self.shield_escape_triggers[s] += 1
+                    if _reason == 'expert_extreme':
+                        self.v37_expert_extreme_triggers[s] += 1
+                    elif _reason == 'policy_extreme':
+                        self.v37_policy_extreme_triggers[s] += 1
                 self._escape_latched[s] = True
+            elif dec == 'hold':
+                self.escape_hold_steps[s] += 1
+                if self._escape_latched[s] and fmax_s < 0.5 * fc_s:
+                    self._escape_latched[s] = False
             elif self._escape_latched[s] and fmax_s < 0.5 * fc_s:
                 self._escape_latched[s] = False
-            if not _escape_on:
-                self._escape_latched[s] = False
-        # v36 expert lead profile: ClutterExpert.act(advance=True)
-        # flags the next env step as expert-driven (tighter lead);
-        # consumed here so policy steps after expert steps are model
-        _expert_lead = bool(getattr(self, '_v36_expert_lead', False))
-        self._v36_expert_lead = False
+            self._v37_prev_fmax[s] = fmax_s
         self.steps += 1
         for i, side in enumerate(SIDES):
             idx = i * 7
@@ -1256,16 +1288,16 @@ class ClutterEnv:
             kind_s = self.kind[self.focus[side]] \
                 if self.focus.get(side) else 'box'
             fmax_s = float(self.forces[side].max())
-            _aw_on = os.environ.get('EPR_V35_ANTI_WINDUP', '1') != '0' \
+            _v35_aw = _dyn['windup'] == 'v35' \
                 and _clamp_target_pose is not None
-            _v36_aw = _aw_on and os.environ.get(
-                'EPR_V36_ANTI_WINDUP', '1') != '0' \
+            _v36_aw = _dyn['windup'] == 'v36' \
+                and _clamp_target_pose is not None \
                 and _lead_limits is not None
-            if _aw_on and not _v36_aw:
+            if _v35_aw:
                 # v35 anti-windup (105号 B): clamp BEFORE integrating
                 # (+-20 mm / 0.1 rad); effective lead = clamp +
-                # increment (27.5 mm model / 35 mm expert). Kept as
-                # the EPR_V36_ANTI_WINDUP=0 ablation.
+                # increment (27.5 mm model / 35 mm expert). v37
+                # expert-step default (3a evidence, 111号).
                 prev_pos, prev_R, _clamped = _clamp_target_pose(
                     prev_pos, self.tcp[side], prev_R, self.Rtcp[side])
                 if _clamped:
@@ -1277,11 +1309,12 @@ class ClutterEnv:
                 # v36 retreats tgt along -(tgt-tcp) (against the
                 # contact force) <=3 mm/step to a 4 mm lead floor,
                 # instead of v35's halfway-to-tcp yank.
-                if _v36_escape and _shield_escape_step_v36 is not None:
+                if _dyn['escape'] != 'v35' and \
+                        _shield_escape_step_v36 is not None:
                     prev_pos, prev_R, _moved = _shield_escape_step_v36(
                         prev_pos, self.tcp[side], prev_R,
                         self.Rtcp[side])
-                else:
+                elif _shield_escape_step is not None:
                     prev_pos, prev_R = _shield_escape_step(
                         prev_pos, self.tcp[side], prev_R,
                         self.Rtcp[side])
@@ -1317,15 +1350,15 @@ class ClutterEnv:
             q_cur = self._q_arm(side)
             q_sol, pe, ae = self.ik.solve_R(side, pos, R_new, q_init=q_cur, iters=6, lam=0.05,
                                             pos_tol=0.0008, rot_tol=0.012)
-            # v36 IK accept gate tightened (0.05/0.30 -> 0.02/0.15):
-            # a loose accept moved tgt to a pose the joints never
-            # reached. EPR_V36_IK_GATE=0 restores v35 thresholds.
-            if os.environ.get('EPR_V36_IK_GATE', '1') != '0' \
-                    and _ik_accept is not None:
-                _ik_ok = _ik_accept(pe, ae, _V36_IK_PE_MAX,
-                                    _V36_IK_AE_MAX)
+            # IK accept gate from v37 dynamics: policy steps back to
+            # v33 0.05/0.30, expert steps keep v36 0.02/0.15
+            # (EPR_V36_IK_GATE=0 restores 0.05/0.30 there too).
+            if _ik_accept is not None:
+                _ik_ok = _ik_accept(pe, ae, _dyn['ik_pe_max'],
+                                    _dyn['ik_ae_max'])
             else:
-                _ik_ok = not (pe > 0.05 or ae > 0.30)
+                _ik_ok = not (pe > _dyn['ik_pe_max']
+                              or ae > _dyn['ik_ae_max'])
             if not _ik_ok:
                 # IK could not follow: keep the previous target & hold joints
                 self.ik_reject_triggers[side] += 1
@@ -1335,14 +1368,13 @@ class ClutterEnv:
             else:
                 self.tgt_pos[side] = pos
                 self.tgt_R[side] = R_new
-                # v36 q_cmd single-step limit (IK branch-flip guard);
-                # tgt stays the desired pose, lead clamp bounds the
-                # mismatch. EPR_V36_Q_STEP_RAD=0 disables.
-                if _q_step_limit is not None:
+                # q_cmd single-step limit (IK branch-flip guard):
+                # expert steps keep v36 (EPR_V36_Q_STEP_RAD, 0
+                # disables); policy steps default off (v33, 111号).
+                if _q_step_limit is not None and \
+                        _dyn['q_step_rad'] > 0:
                     q_sol, _qlim, _qd = _q_step_limit(
-                        q_sol, q_cur,
-                        float(os.environ.get(
-                            'EPR_V36_Q_STEP_RAD', _V36_Q_STEP_RAD)))
+                        q_sol, q_cur, _dyn['q_step_rad'])
                     if _qlim:
                         self.q_step_limit_triggers[side] += 1
             self.q_cmd[side] = q_sol
@@ -1389,6 +1421,8 @@ class ClutterEnv:
                     'escape_hold_steps': dict(getattr(self, 'escape_hold_steps', {})),
                     'ik_reject_triggers': dict(getattr(self, 'ik_reject_triggers', {})),
                     'q_step_limit_triggers': dict(getattr(self, 'q_step_limit_triggers', {})),
+                    'v37_expert_extreme_triggers': dict(getattr(self, 'v37_expert_extreme_triggers', {})),
+                    'v37_policy_extreme_triggers': dict(getattr(self, 'v37_policy_extreme_triggers', {})),
                     'safety_status': dict(getattr(self, 'safety_status', {}))}
             self.info = info
             try:
@@ -1537,7 +1571,9 @@ class ClutterEnv:
                     'shield_escape_triggers': dict(getattr(self, 'shield_escape_triggers', {})),
                     'escape_hold_steps': dict(getattr(self, 'escape_hold_steps', {})),
                     'ik_reject_triggers': dict(getattr(self, 'ik_reject_triggers', {})),
-                    'q_step_limit_triggers': dict(getattr(self, 'q_step_limit_triggers', {}))}
+                    'q_step_limit_triggers': dict(getattr(self, 'q_step_limit_triggers', {})),
+                    'v37_expert_extreme_triggers': dict(getattr(self, 'v37_expert_extreme_triggers', {})),
+                    'v37_policy_extreme_triggers': dict(getattr(self, 'v37_policy_extreme_triggers', {}))}
         # crush: a held object squeezed above its crush force by the arm holding it
         crush_now = [n for n in self.held for s in SIDES
                      if n in self.held_by[s]

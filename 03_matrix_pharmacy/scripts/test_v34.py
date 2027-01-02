@@ -242,13 +242,16 @@ ag.obs_mean = np.zeros(4)
 ag.obs_std = np.full(4, 1e-3)
 ag.cobs_mean = np.zeros(4)
 ag.cobs_std = np.full(4, 1e-3)
-check('norm actor clip +8',
-      np.allclose(ag._norm_actor(np.full(4, 0.5)), 8.0))
-check('norm actor clip -8',
-      np.allclose(ag._norm_actor(np.full(4, -0.5)), -8.0))
-check('norm critic clip +-8',
-      np.allclose(ag._norm_critic(np.array([0.5, -0.5, 0.0, 0.0])),
-                  [8.0, -8.0, 0.0, 0.0]))
+# v37: clip is opt-in (EPR_V37_OBS_CLIP=8 restores v34 +-8 sigma;
+# default 0 = no clip, see test_v37)
+with EnvVar('EPR_V37_OBS_CLIP', '8'):
+    check('norm actor clip +8',
+          np.allclose(ag._norm_actor(np.full(4, 0.5)), 8.0))
+    check('norm actor clip -8',
+          np.allclose(ag._norm_actor(np.full(4, -0.5)), -8.0))
+    check('norm critic clip +-8',
+          np.allclose(ag._norm_critic(np.array([0.5, -0.5, 0.0, 0.0])),
+                      [8.0, -8.0, 0.0, 0.0]))
 check('norm in-range unchanged',
       abs(ag._norm_actor(np.array([0.002, 0, 0, 0]))[0] - 2.0) < 1e-9)
 

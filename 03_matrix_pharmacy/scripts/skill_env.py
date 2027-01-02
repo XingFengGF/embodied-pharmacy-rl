@@ -678,7 +678,9 @@ class SkillEnv:
                     'shield_triggers', 'shield_crush_triggers',
                     'hard_clamp_triggers', 'anti_windup_triggers',
                     'shield_escape_triggers', 'escape_hold_steps',
-                    'ik_reject_triggers', 'q_step_limit_triggers')},
+                    'ik_reject_triggers', 'q_step_limit_triggers',
+                    'v37_expert_extreme_triggers',
+                    'v37_policy_extreme_triggers')},
             'cur_peak_force': float(max(
                 self._cur_peak_by_name.get(held_name, 0.0), cur_force))
                 if held_name is not None else 0.0,
