@@ -32,14 +32,14 @@ class StubPolicy(hy.ResidualPolicy):
     node scoping must come from act()/servo, not from the stub)."""
 
     def __init__(self, desired, **kw):
+        kw.setdefault('active_nodes', ('grasp', 'lift', 'place'))
         super().__init__(**kw)
         self.desired = dict(desired)
 
-    def act(self, state, phase):
+    def act(self, state, phase, arm='right'):
         if not self.enabled:
             return {k: 0.0 for k in hy.RESIDUAL_NAMES}
-        node = hy.NODE_OF_PHASE.get(phase)
-        live = hy.NODE_RESIDUALS.get(node, ()) if node else ()
+        live = self._live_indices(phase)
         return {k: (float(self.desired.get(k, 0.0)) if i in live else 0.0)
                 for i, k in enumerate(hy.RESIDUAL_NAMES)}
 
@@ -74,7 +74,7 @@ def closed_loop(pol, phase, servo_step, steps=300, des=np.zeros(3)):
 
 
 # ---------------------------------------------------------- 1. node scoping
-pol = hy.ResidualPolicy(seed=0)
+pol = hy.ResidualPolicy(seed=0, active_nodes=('grasp', 'lift', 'place'))
 pol.W2[:] = 0.0
 pol.b2[:] = 5.0            # raw() ~ +1 on every channel
 live_of = {}
@@ -113,11 +113,11 @@ peak, final = closed_loop(StubPolicy({'grasp_dx': 0.02}), 'pregrasp', hy.ACT_POS
 check('sustained grasp_dx pregrasp: peak <= 2cm', peak[0] <= 0.02 + 1e-9)
 check('sustained grasp_dx pregrasp: settles at saturation ~1.5cm',
       0.014 <= final[0] <= 0.02)
-# lift_dz 3cm cap in deadbeat air phase: bounded, settles ~ACT_POS
-peak, final = closed_loop(StubPolicy({'lift_dz': 0.03}), 'air', hy.ACT_POS)
-check('sustained lift_dz air: peak <= 3cm', peak[2] <= 0.03 + 1e-9)
+# lift_dz 2cm cap in deadbeat air phase: bounded, settles ~ACT_POS
+peak, final = closed_loop(StubPolicy({'lift_dz': 0.02}), 'air', hy.ACT_POS)
+check('sustained lift_dz air: peak <= 2cm cap', peak[2] <= 0.02 + 1e-9)
 check('sustained lift_dz air: settles ~1.5cm, xy untouched',
-      0.014 <= final[2] <= 0.03 and abs(final[0]) < 1e-12
+      0.014 <= final[2] <= 0.02 and abs(final[0]) < 1e-12
       and abs(final[1]) < 1e-12)
 # dyaw: expert rot servo a5=clip(-theta/ACT_ROT); offset must stay <= 0.15
 pol_yaw = StubPolicy({'grasp_dyaw': 0.15})
@@ -145,7 +145,7 @@ for _ in range(600):
     overshoot = np.maximum(overshoot, tgt_sat - des_sat)
 check('saturated expert + full residual: overshoot past des <= cap',
       overshoot[0] <= 0.02 + 1e-9 and overshoot[1] <= 0.02 + 1e-9
-      and overshoot[2] <= 0.03 + 1e-9)
+      and overshoot[2] <= 0.02 + 1e-9)
 check('saturated expert + full residual: settles at shifted target',
       abs(tgt_sat[0] - 0.02) < 0.002 and abs(tgt_sat[1] - 0.02) < 0.002)
 
@@ -214,11 +214,11 @@ check('close->lift: grasp reset, lift_dz ramps from one bounded step',
 for _ in range(30):
     pol_seq.apply_to_action(np.zeros(7), STATE, 'air')
 check('lift->air same node: lift_dz continues to cap',
-      pol_seq.applied_offset()['lift_dz'] == 0.03
+      pol_seq.applied_offset()['lift_dz'] == 0.02
       and pol_seq.applied_offset()['place_dxy'] == 0.0)
 a_re, _ = pol_seq.apply_to_action(np.zeros(7), STATE, 'reorient')
 check('reorient holds lift_dz',
-      pol_seq.applied_offset()['lift_dz'] == 0.03 and a_re[2] > 0.0)
+      pol_seq.applied_offset()['lift_dz'] == 0.02 and a_re[2] > 0.0)
 a_carry, _ = pol_seq.apply_to_action(np.zeros(7), STATE, 'carry')
 applied_carry = pol_seq.applied_offset()
 check('reorient->carry: lift reset, place_dxy ramps from one bounded step',
@@ -372,5 +372,103 @@ check('expert_arm_state: rel/up/front/forces/grip from sensor-side fields',
       bool(np.allclose(state_r['rel_pos'], [0.1, 0.2, 0.05]))
       and state_r['up_z'] == 1.0 and state_r['cos_front'] == 1.0
       and state_r['peak_force'] == 5.0 and state_r['grip_frac'] == 0.0)
+
+# --------------------------------- 9. v38: scope, guards, ablation A-F
+check('default active nodes grasp+lift only (place off)',
+      hy.ResidualPolicy(seed=0).act(STATE, 'carry')['place_dxy'] == 0.0
+      and hy.DEFAULT_ACTIVE_NODES == ('grasp', 'lift'))
+check('all position limits <= 2cm',
+      bool(np.all(hy.RESIDUAL_LIMITS[[0, 1, 3, 4]] <= 0.02)))
+f_pos = hy.featurize(dict(STATE, target_yaw=0.4), 'descend')
+f_neg = hy.featurize(dict(STATE, target_yaw=-0.4), 'descend')
+check('signed yaw feature distinguishes +yaw/-yaw (cos_front cannot)',
+      f_pos[6] > 0.3 and f_neg[6] < -0.3 and abs(f_pos[7] - f_neg[7]) < 1e-9
+      and len(f_pos) == hy.FEAT_DIM)
+arm_yaw = FakeArm('right', 'pregrasp')
+arm_yaw.target['front'] = np.array([np.sin(0.4), -np.cos(0.4), 0.0])
+check('expert_arm_state recovers signed target_yaw from front',
+      abs(hy.expert_arm_state(FakeEnv(), arm_yaw)['target_yaw'] - 0.4) < 1e-9)
+
+pol_guard = StubPolicy({'grasp_dx': 0.02})
+for _ in range(30):
+    pol_guard.apply_to_action(np.zeros(7), STATE, 'descend', servo_step=0.10)
+check('force guard precondition: offset applied',
+      pol_guard.applied_offset()['grasp_dx'] == 0.02)
+hot = dict(STATE, peak_force=hy.FORCE_GUARD_N + 3.0)
+for _ in range(30):
+    pol_guard.apply_to_action(np.zeros(7), hot, 'descend', servo_step=0.10)
+check('force guard decays applied offset back to expert target',
+      pol_guard.applied_offset()['grasp_dx'] == 0.0)
+pol_nan = hy.ResidualPolicy(seed=0)
+check('non-finite features zero the residual',
+      all(v == 0.0 for v in pol_nan.act(
+          dict(STATE, rel_pos=[np.nan, 0, 0]), 'descend').values()))
+
+import tempfile
+tmp = tempfile.mkdtemp()
+wpath = os.path.join(tmp, 'residual.npz')
+rng = np.random.default_rng(7)
+feats, targets = [], []
+for _ in range(400):
+    yaw = rng.uniform(-0.45, 0.45)
+    st = {'rel_pos': [rng.uniform(-0.05, 0.05), 0.0, 0.1], 'up_z': 1.0,
+          'cos_front': float(np.cos(yaw)), 'target_yaw': yaw,
+          'peak_force': 1.0, 'forces': [1, 1], 'grip_frac': 0.0}
+    feats.append(hy.featurize(st, 'descend'))
+    targets.append([np.clip(-st['rel_pos'][0] * 0.3, -0.02, 0.02), 0.0,
+                    np.clip(-0.5 * yaw, -0.15, 0.15), 0.0, 0.0])
+pol_bc = hy.ResidualPolicy(seed=0)
+losses = pol_bc.fit_bc(np.array(feats), np.array(targets), epochs=120,
+                       weights=np.linspace(0.5, 2.0, len(feats)))
+check('fit_bc (weighted, val split) learns synthetic mapping',
+      losses[-1] < losses[0] * 0.3 and pol_bc.fit_history['n_val'] == 80
+      and pol_bc.fit_history['val'][-1] < pol_bc.fit_history['val'][0])
+pol_bc.save(wpath)
+pol_loaded = hy.ResidualPolicy(seed=99).load(wpath)
+check('save/load round-trips weights + active_nodes',
+      bool(np.allclose(pol_loaded.W1, pol_bc.W1))
+      and pol_loaded.active_nodes == ('grasp', 'lift'))
+
+a_exp14 = np.linspace(-1.0, 1.0, 14)
+pol_a = hy.make_ablation_policy('A', weights=wpath)
+check('ablation A: expert bit-for-bit',
+      bool(np.array_equal(
+          pol_a.apply_to_action(a_exp14, STATE, 'descend')[0], a_exp14)))
+pol_b = hy.make_ablation_policy('B', weights=wpath)
+pol_c = hy.make_ablation_policy('C', weights=wpath)
+check('ablation C: zero despite weights present',
+      all(v == 0.0 for v in pol_c.act(STATE, 'descend').values())
+      and bool(np.array_equal(
+          pol_c.apply_to_action(a_exp14, STATE, 'descend')[0], a_exp14)))
+pol_d = hy.make_ablation_policy('D', weights=wpath)
+check('ablation D: untrained init, ignores weights, bounded',
+      bool(np.allclose(pol_d.W1, hy.ResidualPolicy(seed=0).W1))
+      and not np.allclose(pol_d.W1, pol_b.W1)
+      and all(abs(v) <= lim + 1e-9 for v, lim in
+              zip(pol_d.act(STATE, 'descend').values(), hy.RESIDUAL_LIMITS)))
+pol_e = hy.make_ablation_policy('E')
+check('ablation E: fixed constant, node-scoped, state-independent',
+      pol_e.act(STATE, 'descend')['grasp_dx'] == 0.01
+      and pol_e.act(dict(STATE, target_yaw=-0.4), 'descend')
+      == pol_e.act(STATE, 'descend')
+      and pol_e.act(STATE, 'air')['lift_dz'] == 0.01
+      and pol_e.act(STATE, 'carry')['place_dxy'] == 0.0)
+pol_e_arm = hy.ResidualPolicy(mode='fixed', fixed_residual={
+    'right': {'grasp_dx': 0.02}, 'left': {'grasp_dx': -0.02}})
+check('fixed residual supports per-arm vectors (candidate search)',
+      pol_e_arm.act(STATE, 'descend', arm='right')['grasp_dx'] == 0.02
+      and pol_e_arm.act(STATE, 'descend', arm='left')['grasp_dx'] == -0.02)
+pol_f = hy.make_ablation_policy('F', weights=wpath)
+st_yaw = dict(STATE, target_yaw=0.4)
+check('ablation F: same weights, shuffled obs changes decision, bounded',
+      pol_f.act(st_yaw, 'descend') != pol_b.act(st_yaw, 'descend')
+      and all(abs(v) <= lim + 1e-9 for v, lim in
+              zip(pol_f.act(st_yaw, 'descend').values(), hy.RESIDUAL_LIMITS)))
+try:
+    hy.make_ablation_policy('B')
+    b_needs_weights = False
+except ValueError:
+    b_needs_weights = True
+check('ablation B without weights raises', b_needs_weights)
 
 print('\n%d hybrid residual checks passed' % passed)

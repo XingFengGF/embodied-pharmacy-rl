@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-"""Hybrid fallback (prepared early, decision date 2027-01-08): expert flow
+"""Hybrid (v38, decision 2027-01-02: model_only sprint abandoned, safety-
+constrained hybrid adopted): expert flow
 with a learned residual model making real decisions at key nodes.
 
 Contest rule: the model must participate in grasp/transport/place decision
@@ -10,6 +11,9 @@ is that participation, in its smallest honest form:
     pregrasp/descend : grasp offset (dx, dy in metres, dyaw in rad)
     lift/air         : lift-height delta (dz)
     carry/lower      : place correction (place_dxy, see below)
+  v38 scope: active_nodes defaults to ('grasp', 'lift') -- every position
+  channel is bounded by 2 cm (lift_dz was 3 cm in the skeleton, tightened);
+  place_dxy stays wired but OFF unless active_nodes includes 'place'.
   hold phases (no new decision; the node's applied offset is HELD so the
   decision is not undone at the moment it matters):
     close   holds the grasp offset (else the expert's unshifted grasp_pos
@@ -66,16 +70,40 @@ Residual semantics -- target offset, NOT a per-step velocity:
                 relative position, finger forces, gripper closure, phase
                 one-hot) -- see featurize()
   model output: 5 bounded residuals, tanh-scaled to physical limits below
-  training    : BC on expert-vs-perturbed rollouts (perturb the expert's
-                grasp/place targets, label = correction that recovers the
-                expert trajectory) or DAgger in the skill envs; data source
-                and records go to model/records like any skill line
-  ablation    : enabled=False zeroes every residual and returns the expert
-                action bit-for-bit (pure expert). The participation proof
-                is success(enabled) > success(disabled) on perturbed/hidden
-                scenes; if disabling changes nothing, the model is
-                decoration and must not be submitted as such.
-                ablation_report() builds the comparison table.
+  training    : scripts/train_hybrid_residual.py -- weak-spot mining on
+                expert rollouts (large |target yaw| / descend force /
+                failure), then per-arm candidate-offset search on the same
+                seed; the best-scoring bounded offset is the BC label for
+                the grasp/lift node-entry features. --synthetic-smoke
+                exercises collect-free fit without the simulator.
+  ablation    : judgment set A-F plus attribution extras G/H/R
+                (make_ablation_policy / scripts/eval_hybrid.py,
+                paired seeds, current + extended distributions):
+                  A expert    enabled=False, expert action bit-for-bit
+                  B trained   loaded residual weights (grasp+lift)
+                  C zero      wiring live, residual forced to zero
+                  D untrained fresh random-init net, same architecture
+                  E fixed     constant bounded offset (per-arm allowed)
+                  F shuffled  trained weights, fixed feature permutation
+                  G grasp-only / H lift-only  trained, one node only
+                  R random    seeded random bounded residual
+                Judgment (100 paired seeds, curriculum 1, per
+                distribution): B force-caliber success (placed AND peak
+                force <= 18 N) >= 50%, B strictly above max(C, D, E, F)
+                on the same seeds (participation proof), extended
+                B > A and current B >= A - 5 episodes; B vs A is also
+                reported paired (win/loss counts), not hidden inside
+                the 50% line -- the expert alone can clear 50% on easy
+                cells, so B>=50% alone proves nothing about the model.
+                G/H/R are attribution only and never substitute for a
+                missing A-F mode. If B does not beat the controls, the
+                model is decoration and must not be submitted as such.
+  safety      : force guard -- while an arm's peak finger force is at/above
+                FORCE_GUARD_N the desired residual is forced to zero and
+                the applied offset decays back to the expert target at the
+                bounded ramp rate (the residual never pushes into a
+                loaded contact); non-finite features/outputs also zero
+                the residual. Bounds above hold in every mode.
 
 Wiring (wrapper; clutter_expert is not modified):
 
@@ -101,11 +129,13 @@ import numpy as np
 
 # physical residual bounds (metres / radians); small on purpose: the model
 # corrects, the expert carries the safety case
-RESIDUAL_LIMITS = np.array([0.02, 0.02, 0.15, 0.03, 0.02])  # dx dy dyaw dz dplace
+RESIDUAL_LIMITS = np.array([0.02, 0.02, 0.15, 0.02, 0.02])  # dx dy dyaw dz dplace (all pos <= 2 cm)
 RESIDUAL_NAMES = ('grasp_dx', 'grasp_dy', 'grasp_dyaw', 'lift_dz', 'place_dxy')
 PHASES = ('pregrasp', 'descend', 'close', 'lift', 'air', 'reorient',
           'carry', 'lower')
-FEAT_DIM = 3 + 3 + 2 + 1 + len(PHASES)   # rel pos, up/front cos, forces, grip, phase
+FEAT_DIM = 3 + 3 + 2 + 2 + 1 + len(PHASES)  # rel pos, up/front cos+peakF, sin/cos target yaw, forces, grip, phase
+FORCE_GUARD_N = 12.0   # residual decays to expert target at/above this finger force
+DEFAULT_ACTIVE_NODES = ('grasp', 'lift')
 
 # action-space constants mirrored from clutter_env (importing it would pull
 # in the simulator; keep in sync if they ever change)
@@ -143,7 +173,7 @@ PHASE_SERVO_STEP = {
 DESCEND_HOVER_SERVO_STEP = 0.020
 
 # max change of the applied offset per control step (50 Hz): full 2 cm in
-# ~7 steps, lift 3 cm in 10, dyaw 0.15 rad in 15. Bounds how fast the
+# ~7 steps, dyaw 0.15 rad in 15. Bounds how fast the
 # shifted target can move, independent of how fast the model output flips.
 MAX_OFFSET_STEP = np.array([0.003, 0.003, 0.01, 0.003, 0.003])
 
@@ -155,10 +185,14 @@ def featurize(state, phase):
     onehot = np.zeros(len(PHASES))
     if phase in PHASES:
         onehot[PHASES.index(phase)] = 1.0
+    # signed target yaw: cos_front alone cannot tell +yaw from -yaw, which
+    # is exactly the expert's large-yaw weak spot; sin/cos pair can.
+    yaw = float(state.get('target_yaw', 0.0) or 0.0)
     return np.concatenate([
         np.clip(rel / 0.20, -1.5, 1.5),
         [float(state.get('up_z', 1.0)), float(state.get('cos_front', 1.0)),
          float(state.get('peak_force', 0.0)) / 18.0],
+        [float(np.sin(yaw)), float(np.cos(yaw))],
         np.clip(forces / 15.0, 0.0, 1.5),
         [float(state.get('grip_frac', 0.0))],
         onehot,
@@ -261,14 +295,43 @@ class ResidualPolicy:
     share the network.
     """
 
-    def __init__(self, hidden=64, seed=0, enabled=True):
+    MODES = ('trained', 'zero', 'untrained', 'fixed', 'shuffled', 'random')
+
+    def __init__(self, hidden=64, seed=0, enabled=True, mode='trained',
+                 active_nodes=DEFAULT_ACTIVE_NODES, fixed_residual=None,
+                 shuffle_seed=12345, force_guard_n=FORCE_GUARD_N):
+        if mode not in self.MODES:
+            raise ValueError('unknown residual mode %r (want %s)'
+                             % (mode, '/'.join(self.MODES)))
         rng = np.random.default_rng(seed)
         self.W1 = rng.normal(0, np.sqrt(2.0 / FEAT_DIM), (FEAT_DIM, hidden))
         self.b1 = np.zeros(hidden)
         self.W2 = rng.normal(0, 0.01, (hidden, len(RESIDUAL_LIMITS)))
         self.b2 = np.zeros(len(RESIDUAL_LIMITS))
         self.enabled = bool(enabled)
+        self.mode = mode
+        self.active_nodes = tuple(active_nodes)
+        # fixed mode: one residual dict, or {side: residual dict} per arm
+        self.fixed_residual = fixed_residual or {}
+        self.force_guard_n = float(force_guard_n)
+        # shuffled mode: one fixed permutation for the whole run, so the
+        # control destroys feature identity without adding per-step noise
+        self._perm = np.random.default_rng(shuffle_seed).permutation(FEAT_DIM)
+        self._rng = np.random.default_rng(seed + 777)  # random-mode stream
+        self.fit_history = {}
         self._servos = {}
+
+    def _live_indices(self, phase):
+        node = NODE_OF_PHASE.get(phase)
+        if node is None or node not in self.active_nodes:
+            return ()
+        return NODE_RESIDUALS[node]
+
+    def _fixed_for(self, arm):
+        f = self.fixed_residual
+        if f and all(isinstance(v, dict) for v in f.values()):
+            return f.get(arm) or {}
+        return f
 
     # ------------------------------------------------------------ servo state
     def _servo(self, arm):
@@ -309,16 +372,36 @@ class ResidualPolicy:
         h = np.tanh(feat @ self.W1 + self.b1)
         return np.tanh(h @ self.W2 + self.b2)
 
-    def act(self, state, phase):
+    def act(self, state, phase, arm='right'):
         """Desired residual dict for this node; all zeros when disabled
-        (ablation) and for channels outside the phase's decision node.
-        This is the DESIRED offset; apply_to_action integrates the applied
-        offset toward it with bounded steps."""
-        if not self.enabled:
-            return {k: 0.0 for k in RESIDUAL_NAMES}
-        r = self.raw(featurize(state, phase)) * RESIDUAL_LIMITS
-        node = NODE_OF_PHASE.get(phase)
-        live = NODE_RESIDUALS.get(node, ()) if node else ()
+        (ablation A), in zero mode (C), and for channels outside the
+        phase's active decision node. This is the DESIRED offset;
+        apply_to_action integrates the applied offset toward it with
+        bounded steps."""
+        zero = {k: 0.0 for k in RESIDUAL_NAMES}
+        if not self.enabled or self.mode == 'zero':
+            return zero
+        live = self._live_indices(phase)
+        if not live:
+            return zero
+        if self.mode == 'random':
+            r = self._rng.uniform(-1, 1, len(RESIDUAL_LIMITS)) * RESIDUAL_LIMITS
+            return {k: (float(r[i]) if i in live else 0.0)
+                    for i, k in enumerate(RESIDUAL_NAMES)}
+        if self.mode == 'fixed':
+            f = self._fixed_for(arm)
+            return {k: (float(np.clip(f.get(k, 0.0), -RESIDUAL_LIMITS[i],
+                                      RESIDUAL_LIMITS[i])) if i in live
+                        else 0.0)
+                    for i, k in enumerate(RESIDUAL_NAMES)}
+        feat = featurize(state, phase)
+        if not np.all(np.isfinite(feat)):
+            return zero
+        if self.mode == 'shuffled':
+            feat = feat[self._perm]
+        r = self.raw(feat) * RESIDUAL_LIMITS
+        if not np.all(np.isfinite(r)):
+            return zero
         return {k: (float(r[i]) if i in live else 0.0)
                 for i, k in enumerate(RESIDUAL_NAMES)}
 
@@ -343,7 +426,15 @@ class ResidualPolicy:
         if not self.enabled:
             self._servo(arm).reset()
             return a, {k: 0.0 for k in RESIDUAL_NAMES}
-        res = self.act(state, phase)
+        res = self.act(state, phase, arm=arm)
+        # safety: never push a residual into a loaded contact; decay the
+        # applied offset back to the expert target instead (bounded ramp)
+        try:
+            peak_f = float(state.get('peak_force', 0.0))
+        except Exception:
+            peak_f = float('nan')
+        if not np.isfinite(peak_f) or peak_f >= self.force_guard_n:
+            res = {k: 0.0 for k in RESIDUAL_NAMES}
         servo = self._servo(arm)
         servo.update(res, phase)
         if servo_step is None:
@@ -355,37 +446,79 @@ class ResidualPolicy:
         return a, res
 
     # ------------------------------------------------------------ training
-    def fit_bc(self, feats, targets, epochs=200, lr=3e-3, seed=0):
-        """BC on normalized residual targets in [-1, 1] (targets/limits)."""
+    def fit_bc(self, feats, targets, epochs=200, lr=3e-3, seed=0,
+               weights=None, val_frac=0.2, batch=64, l2=1e-4):
+        """BC on residual targets (physical units; normalized by limits).
+
+        Vectorized minibatch Adam with per-sample weights (weak-spot /
+        improvement samples weigh more than expert-success zero labels)
+        and a held-out val split; returns train losses, full history in
+        self.fit_history. Deterministic given seed."""
         X = np.asarray(feats, dtype=float)
         Y = np.clip(np.asarray(targets, dtype=float) / RESIDUAL_LIMITS, -1, 1)
+        if X.ndim != 2 or X.shape[1] != FEAT_DIM or Y.shape != (len(X), len(RESIDUAL_LIMITS)):
+            raise ValueError('fit_bc shapes: X %r Y %r' % (X.shape, Y.shape))
+        w = (np.ones(len(X)) if weights is None
+             else np.asarray(weights, dtype=float).copy())
         rng = np.random.default_rng(seed)
-        losses = []
+        idx = rng.permutation(len(X))
+        n_val = int(round(val_frac * len(X))) if len(X) >= 10 else 0
+        val_idx, tr_idx = idx[:n_val], idx[n_val:]
+        params = [self.W1, self.b1, self.W2, self.b2]
+        m = [np.zeros_like(q) for q in params]
+        v = [np.zeros_like(q) for q in params]
+        step = 0
+        losses, val_losses = [], []
+
+        def mse(idxs):
+            if len(idxs) == 0:
+                return float('nan')
+            out = np.tanh(np.tanh(X[idxs] @ self.W1 + self.b1) @ self.W2 + self.b2)
+            return float(np.average(np.mean((out - Y[idxs]) ** 2, axis=1),
+                                    weights=w[idxs]))
+
         for _ in range(int(epochs)):
-            idx = rng.permutation(len(X))
-            tot = 0.0
-            for i in idx:
-                x, y = X[i], Y[i]
-                h = np.tanh(x @ self.W1 + self.b1)
+            rng.shuffle(tr_idx)
+            for i in range(0, len(tr_idx), batch):
+                b = tr_idx[i:i + batch]
+                xb, yb, wb = X[b], Y[b], w[b]
+                wb = wb / max(wb.sum(), 1e-12)
+                h = np.tanh(xb @ self.W1 + self.b1)
                 out = np.tanh(h @ self.W2 + self.b2)
-                err = out - y
-                tot += float(np.mean(err ** 2))
-                d_out = 2 * err / len(y) * (1 - out ** 2)
-                dW2 = np.outer(h, d_out)
-                dh = (self.W2 @ d_out) * (1 - h ** 2)
-                self.W2 -= lr * dW2
-                self.b2 -= lr * d_out
-                self.W1 -= lr * np.outer(x, dh)
-                self.b1 -= lr * dh
-            losses.append(tot / max(1, len(X)))
+                d_out = (2.0 * (out - yb) / len(RESIDUAL_LIMITS)
+                         * (1 - out ** 2) * wb[:, None])
+                grads = [xb.T @ ((d_out @ self.W2.T) * (1 - h ** 2))
+                         + l2 * self.W1,
+                         ((d_out @ self.W2.T) * (1 - h ** 2)).sum(axis=0),
+                         h.T @ d_out + l2 * self.W2,
+                         d_out.sum(axis=0)]
+                step += 1
+                for j in range(4):
+                    m[j] = 0.9 * m[j] + 0.1 * grads[j]
+                    v[j] = 0.999 * v[j] + 0.001 * grads[j] ** 2
+                    params[j] -= (lr * (m[j] / (1 - 0.9 ** step))
+                                  / (np.sqrt(v[j] / (1 - 0.999 ** step)) + 1e-8))
+                self.W1, self.b1, self.W2, self.b2 = params
+            losses.append(mse(tr_idx))
+            val_losses.append(mse(val_idx))
+        self.fit_history = {'train': losses, 'val': val_losses,
+                            'n': int(len(X)), 'n_val': int(n_val)}
         return losses
 
     def save(self, path):
-        np.savez(path, W1=self.W1, b1=self.b1, W2=self.W2, b2=self.b2)
+        np.savez(path, W1=self.W1, b1=self.b1, W2=self.W2, b2=self.b2,
+                 feat_dim=np.array([FEAT_DIM]),
+                 limits=RESIDUAL_LIMITS,
+                 active_nodes=np.array(list(self.active_nodes)))
 
     def load(self, path):
         z = np.load(path)
+        if 'feat_dim' in z and int(z['feat_dim'][0]) != FEAT_DIM:
+            raise ValueError('weights feat_dim %s != current %d; retrain'
+                             % (z['feat_dim'], FEAT_DIM))
         self.W1, self.b1, self.W2, self.b2 = z['W1'], z['b1'], z['W2'], z['b2']
+        if 'active_nodes' in z:
+            self.active_nodes = tuple(str(x) for x in z['active_nodes'])
         return self
 
 
@@ -401,18 +534,22 @@ def expert_arm_state(env, arm):
     forces = np.asarray(getattr(env, 'forces', {}).get(side, np.zeros(2)),
                         dtype=float)[:2]
     grip_q = float(getattr(env, 'grip_q', {}).get(side, 0.0))
-    up_z, cos_front = 1.0, 1.0
+    up_z, cos_front, target_yaw = 1.0, 1.0, 0.0
     target = getattr(arm, 'target', None)
     if isinstance(target, dict):
         if target.get('up') is not None:
             up_z = float(np.asarray(target['up'], dtype=float)[2])
         if target.get('front') is not None:
-            # front = -R[:,1], so cos_front = R[1,1] = -front[1]
-            cos_front = float(-np.asarray(target['front'], dtype=float)[1])
+            # front = -R[:,1], so cos_front = R[1,1] = -front[1];
+            # upright R=rot_z(yaw) gives front=(sin yaw, -cos yaw, 0)
+            front = np.asarray(target['front'], dtype=float)
+            cos_front = float(-front[1])
+            target_yaw = float(np.arctan2(front[0], -front[1]))
     held = getattr(env, 'held_est', {}).get(side) or {}
     if held.get('active') and held.get('R') is not None:
         R = np.asarray(held['R'], dtype=float)
         up_z, cos_front = float(R[2, 2]), float(R[1, 1])
+        target_yaw = float(np.arctan2(R[1, 0], R[0, 0]))
     rel_pos = np.zeros(3)
     slot = getattr(arm, 'slot', None)
     if phase in ('carry', 'lower', 'release') and isinstance(slot, dict) \
@@ -426,6 +563,7 @@ def expert_arm_state(env, arm):
         'rel_pos': rel_pos,
         'up_z': up_z,
         'cos_front': cos_front,
+        'target_yaw': target_yaw,
         'peak_force': float(forces.max()) if len(forces) else 0.0,
         'forces': forces,
         # same normalisation the env obs uses for gripper closure
@@ -509,6 +647,71 @@ class HybridExpert:
             self.last_residuals[side] = res
             self.last_applied[side] = self.policy.applied_offset(side)
         return action
+
+
+ABLATION_MODES = {
+    'A': 'expert (residual disabled, bit-for-bit expert action)',
+    'B': 'trained residual weights',
+    'C': 'zero residual (wiring live, output forced to zero)',
+    'D': 'untrained residual (fresh random init, same architecture)',
+    'E': 'fixed constant bounded residual',
+    'F': 'shuffled-observation trained residual (fixed feature permutation)',
+    # attribution extras beyond the A-F judgment set
+    'G': 'trained residual, grasp node only',
+    'H': 'trained residual, lift node only',
+    'R': 'random bounded residual (seeded stream, same limits/ramp)',
+}
+# mode E default: half-limit positive offset on every live channel; a real
+# constant the trained net must beat, not a strawman zero
+DEFAULT_FIXED_RESIDUAL = {'grasp_dx': 0.01, 'grasp_dy': 0.01,
+                          'grasp_dyaw': 0.05, 'lift_dz': 0.01,
+                          'place_dxy': 0.01}
+
+
+def make_ablation_policy(letter, weights=None, seed=0, fixed_residual=None,
+                         active_nodes=DEFAULT_ACTIVE_NODES):
+    """ResidualPolicy for an ablation letter (see ABLATION_MODES:
+    judgment set A-F, attribution extras G/H/R).
+
+    B/F require weights (path); D deliberately ignores weights and uses a
+    fresh init at the same seed the trained net started from, so B vs D
+    isolates training, not architecture or init luck."""
+    letter = str(letter).upper()
+    if letter not in ABLATION_MODES:
+        raise ValueError('unknown ablation %r (want A-F/G/H/R)' % letter)
+    if letter == 'R':
+        return ResidualPolicy(seed=seed, mode='random',
+                              active_nodes=active_nodes)
+    if letter in ('G', 'H'):
+        if not weights:
+            raise ValueError('ablation %s needs trained weights path' % letter)
+        pol = ResidualPolicy(seed=seed, mode='trained',
+                             active_nodes=('grasp',) if letter == 'G'
+                             else ('lift',))
+        pol.load(weights)
+        pol.active_nodes = ('grasp',) if letter == 'G' else ('lift',)
+        return pol
+    if letter == 'A':
+        return ResidualPolicy(seed=seed, enabled=False,
+                              active_nodes=active_nodes)
+    if letter == 'C':
+        return ResidualPolicy(seed=seed, mode='zero',
+                              active_nodes=active_nodes)
+    if letter == 'D':
+        return ResidualPolicy(seed=seed, mode='untrained',
+                              active_nodes=active_nodes)
+    if letter == 'E':
+        return ResidualPolicy(seed=seed, mode='fixed',
+                              fixed_residual=fixed_residual
+                              or dict(DEFAULT_FIXED_RESIDUAL),
+                              active_nodes=active_nodes)
+    if not weights:
+        raise ValueError('ablation %s needs trained weights path' % letter)
+    pol = ResidualPolicy(seed=seed,
+                         mode='trained' if letter == 'B' else 'shuffled',
+                         active_nodes=active_nodes)
+    pol.load(weights)
+    return pol
 
 
 def ablation_report(enabled_stats, disabled_stats):

@@ -18,14 +18,16 @@
 6. 仿真步进函数签名、单步 dt、仿真时间读取方式（每项限时 180 秒仿真时间）；
 7. 接触力/夹爪状态读取方式（预测式力控安全层需要）；
 8. 随机种子、场景重置、隐藏场景切换方式；
-9. 无头运行与日志/录像开关；Ubuntu 24.04 + Python 3.12.3 下的依赖。
+9. 无头运行与日志/录像开关；Ubuntu 24.04 + Python 3.12.3 下的依赖；
+10. 药品身份来源（scene_name/manifest/position/ocr，见 identity_inputs）；
+11. 官方是否检查药盒朝向及判定口径（orient 权重可选，缺失降级不报错）。
 """
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, Mapping, Sequence
+from typing import Any, Dict, Mapping, Optional, Sequence, Tuple
 
 
 @dataclass(frozen=True)
@@ -37,13 +39,81 @@ class Pose:
 
 
 @dataclass(frozen=True)
+class PoseFeatures:
+    """orient 判定用的姿态特征（与开发侧选择器 state 口径对齐）。
+
+    up_z: 药盒上方向与世界 +Z 的点积（正放≈1）；cos_front/sin_front:
+    药盒正面朝向的余弦/正弦分量；psi: 由 sin/cos 还原的偏航角（弧度，
+    可为 None 表示只有 cos 的旧口径）。由四元数换算时依赖官方四元数
+    顺序与药盒局部轴定义，资产核对前不猜测，见 pose_features()。"""
+
+    up_z: float
+    cos_front: float
+    sin_front: Optional[float] = None
+    psi: Optional[float] = None
+
+
+@dataclass(frozen=True)
+class SceneEntities:
+    """场景实体命名清单（资产核对后填入，顺序即比赛收纳格顺序）。
+
+    box_names/slot_names 为场景 body 名（原样保留，不凭中文名猜测）；
+    slot_drugs 与 slot_names 等长、逐位对应收纳格指定药品（中文名，
+    与 task_common.MEDICINE_BOXES 同口径）；staging_name 为备货区
+    body/site 名（无则 None）。"""
+
+    box_names: Tuple[str, ...] = ()
+    slot_names: Tuple[str, ...] = ()
+    slot_drugs: Tuple[str, ...] = ()
+    staging_name: Optional[str] = None
+
+
+@dataclass(frozen=True)
+class RobotSpec:
+    """机器人命令接口规格（资产核对后填入，未核对字段保持空/None）。
+
+    command_fields 为 apply_command 接受的字段名元组；action_dim 为
+    模型动作维度（与权重 act_dim 核对）；control_hz 为控制频率；
+    joint_limits/gripper_range 为限幅（字段名 -> (下限, 上限)）。
+    机器人型号 G1/GR-3 参数不得硬编码互套，以实际 description 为准。"""
+
+    robot_model: str = ""
+    command_fields: Tuple[str, ...] = ()
+    action_dim: Optional[int] = None
+    control_hz: Optional[float] = None
+    joint_limits: Mapping[str, Tuple[float, float]] = field(
+        default_factory=dict)
+    gripper_range: Optional[Tuple[float, float]] = None
+
+
+@dataclass(frozen=True)
+class IdentityInputs:
+    """药品身份判定输入（喂 src/identity.py，来源资产核对后确认）。
+
+    source ∈ identity.SOURCES（position/manifest/scene_name/ocr）；
+    identity_map 为 manifest 映射（对象名或药品名 -> 格号/格名）；
+    ocr_labels 为 {对象名: OCR 文本}（OCR 引擎由调用方注入，本包
+    不内置 OCR 依赖）。默认 position = 当前按位置分配行为。"""
+
+    source: str = "position"
+    identity_map: Mapping[str, Any] = field(default_factory=dict)
+    ocr_labels: Mapping[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
 class SceneSnapshot:
-    """某一仿真时刻的只读场景快照。"""
+    """某一仿真时刻的只读场景快照。
+
+    pose_features 与 box_poses 同键（orient 判定用，适配层填入；
+    未填时上层按正放处理并记录降级）；identity_inputs 为本场景的
+    身份判定输入（隐藏场景切换时随场景更新）。"""
 
     sim_time_s: float
     box_poses: Mapping[str, Pose]
     slot_poses: Mapping[str, Pose]
     robot_state: Mapping[str, Any]
+    pose_features: Mapping[str, PoseFeatures] = field(default_factory=dict)
+    identity_inputs: IdentityInputs = field(default_factory=IdentityInputs)
 
 
 class SimAdapter(ABC):
@@ -72,6 +142,53 @@ class SimAdapter(ABC):
     @abstractmethod
     def stop(self) -> None:
         """安全停机：停止下发新命令并释放仿真资源。可重复调用。"""
+
+    # -- v38 适配接口骨架（scene/robot/identity/orient）----------------
+    # 以下为非抽象方法：资产核对前调用即明确抛错，不猜测 MotrixSim API；
+    # MotrixSimAdapter 核对后逐项覆写，上层只依赖此处签名。
+
+    def scene_entities(self) -> SceneEntities:
+        """返回场景实体命名清单（药盒/收纳格/备货区 body 名与格-药对应）。
+
+        TODO(资产核对): 从 scene.xml 解析或按官方命名填入；slot_drugs
+        顺序与比赛收纳格 1-4 一致（退热贴/999感冒灵/感冒灵颗粒/创可贴，
+        以官方资产为准复核）。"""
+        raise NotImplementedError(
+            "scene_entities 未实现：资产核对后按 scene.xml 实际命名填入。")
+
+    def robot_spec(self) -> RobotSpec:
+        """返回机器人命令接口规格（字段/维度/频率/限幅）。
+
+        TODO(资产核对): 按所选机器人（G1 或 GR-3）description 与官方
+        命令接口填入；两种机器人参数不互套。"""
+        raise NotImplementedError(
+            "robot_spec 未实现：资产核对后按官方命令接口填入。")
+
+    def identity_inputs(self) -> IdentityInputs:
+        """返回本场景药品身份判定输入（喂 src/identity.py）。
+
+        TODO(资产核对): 确认身份来源——scene.xml body 命名含药品信息
+        则 scene_name；官方 manifest 给映射则 manifest；两者皆无且
+        备货顺序固定才可用 position；仅视觉可辨则 ocr（引擎另行注入）。
+        非 position 来源解析失败必须报错，禁止静默回退位置分配。"""
+        raise NotImplementedError(
+            "identity_inputs 未实现：资产核对后确认身份来源再填入。")
+
+    def pose_features(self, pose: Pose) -> PoseFeatures:
+        """由药盒位姿换算 orient 判定特征（up_z/cos_front/sin_front/psi）。
+
+        TODO(资产核对): 确认四元数顺序（wxyz/xyzw）与药盒局部上/前
+        轴定义后再实现换算；口径与开发侧选择器 state 一致。"""
+        raise NotImplementedError(
+            "pose_features 未实现：确认四元数顺序与局部轴定义后再实现。")
+
+    def contact_state(self) -> Mapping[str, Any]:
+        """读取接触力/夹爪状态（力控安全层用，只读）。
+
+        TODO(资产核对): 确认接触力读取方式、单位与峰值口径
+        （成功判定力口径阈值 18 N 不在此改动）。"""
+        raise NotImplementedError(
+            "contact_state 未实现：资产核对后按官方接触力接口填入。")
 
 
 class MotrixSimAdapter(SimAdapter):
@@ -131,6 +248,7 @@ def validate_submission_layout(root: Path) -> Dict[str, bool]:
         "run_model.py": (root / "run_model.py").is_file(),
         "scene_mjcf/scene.xml": scene.is_file() and scene.stat().st_size > 0,
         "src/": (root / "src").is_dir(),
+        "src/identity.py": (root / "src" / "identity.py").is_file(),
         "model/MODEL.md": (root / "model" / "MODEL.md").is_file(),
         "model/weights/ (real file)": _has_real_file(root / "model" / "weights"),
         "model/train/": (root / "model" / "train").is_dir(),

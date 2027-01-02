@@ -115,7 +115,7 @@ try:
         terminal_penalty as _terminal_penalty, lift_shaping as _lift_shaping, \
         grasp_no_lift_penalty as _grasp_no_lift_penalty, \
         force_penalty_v8 as _force_penalty_v8, force_cross_penalty as _force_cross_penalty, \
-        FORCE_LIMIT_N as _FORCE_LIMIT_N
+        FORCE_LIMIT_N as _FORCE_LIMIT_N, SCENE_TIERS as _SCENE_TIERS
     _record_import('skill_cfg')
 except Exception as _exc:  # pragma: no cover
     _record_import('skill_cfg', _exc)
@@ -148,6 +148,8 @@ except Exception as _exc:  # pragma: no cover
     _force_penalty_v8 = None
     _force_cross_penalty = None
     _FORCE_LIMIT_N = 18.0
+    _SCENE_TIERS = {'extended': {'yaw_range': 0.45, 'tilt_range': 0.15,
+                                 'pos_xy_m': 0.015}}
 K_PHI = float(_AC_K_PHI)  # anti-collapse: 20 -> 5 (phi in [0, 1])
 R_TIME = 0.01            # per-step time cost (T-06: 0.03 -> 0.01; stalling must cost less than exploring)
 R_SMOOTH = 0.002
@@ -218,17 +220,68 @@ def _clip(v, lo, hi):
     return float(min(hi, max(lo, v)))
 
 
+# v38 scene-distribution switch (114/115号): 'current' is the historical
+# curriculum placement, bit-identical RNG draws included; 'extended'
+# widens yaw/tilt/xy to the skill_env extended tier
+# (skill_cfg.SCENE_TIERS['extended']: yaw +-0.45 rad, tilt +-0.15 rad
+# per axis, extra uniform xy +-0.015 m on top of the +-0.003 m slot
+# jitter, clipped inside the bin). The full-task skill spec has
+# start_noise pos 0, so no extra gaussian xy term belongs here --
+# that term is grasp-skill interface noise, not scene distribution.
+DISTRIBUTIONS = ('current', 'extended')
+_CURRICULUM_YAW = ((0, 0.08), (1, 0.20))   # curriculum >= 2 -> 0.30
+_CURRENT_TILT = 0.03
+_SLOT_XY_JITTER = 0.003
+
+
+def distribution_params(curriculum, distribution='current'):
+    """Placement ranges for one (curriculum, distribution) cell.
+
+    Pure function (synthetic-testable, no simulator): returns
+    {distribution, yaw_range, tilt_range, pos_xy_m, slot_xy_jitter}.
+    'current' reproduces the pre-v38 ranges exactly for every
+    curriculum; 'extended' overrides yaw/tilt/pos_xy from
+    SCENE_TIERS['extended'] regardless of curriculum (the box count
+    still comes from the curriculum). Unknown names raise -- a typo
+    must never silently run current under an extended label."""
+    if distribution not in DISTRIBUTIONS:
+        raise ValueError('unknown distribution %r (want %s)'
+                         % (distribution, '/'.join(DISTRIBUTIONS)))
+    yaw = 0.30
+    for stage, rng_ in _CURRICULUM_YAW:
+        if int(curriculum) <= stage:
+            yaw = rng_
+            break
+    if distribution == 'extended':
+        tier = _SCENE_TIERS['extended']
+        return {'distribution': distribution,
+                'yaw_range': float(tier['yaw_range']),
+                'tilt_range': float(tier['tilt_range']),
+                'pos_xy_m': float(tier['pos_xy_m']),
+                'slot_xy_jitter': _SLOT_XY_JITTER}
+    return {'distribution': distribution, 'yaw_range': yaw,
+            'tilt_range': _CURRENT_TILT, 'pos_xy_m': 0.0,
+            'slot_xy_jitter': _SLOT_XY_JITTER}
+
+
 class ClutterEnv:
     def __init__(self, seed=0, curriculum=2, use_perception=True, perception_every=5,
                  max_steps=1600, ctrl_substeps=CTRL_SUBSTEPS, det_conf=0.15,
                  hold_need=HOLD_NEED, xml=XML, manifest=MAN, render_gui=False,
-                 force_shield=None, hard_clamp=None, crush_terminates=True):
+                 force_shield=None, hard_clamp=None, crush_terminates=True,
+                 distribution='current'):
         self.xml, self.man = xml, manifest
         self.sc = SD.discover(xml, manifest)
         self.man_data = self.sc['manifest']
         self.ik = DualArmIK(xml, tuple(self.sc['base_pose']))
         self.rng = np.random.default_rng(seed)
         self.curriculum = int(curriculum)
+        # v38 distribution switch; validated here so a bad name fails
+        # at construction, not after a 100-episode run is mislabeled.
+        # reset(distribution=...) may switch it per episode (ablation /
+        # mixed training collection); default 'current' = pre-v38.
+        distribution_params(self.curriculum, distribution)
+        self.distribution = distribution
         self.use_perception = bool(use_perception)
         self.perception_every = int(perception_every)
         self.max_steps = int(max_steps)
@@ -578,13 +631,32 @@ class ClutterEnv:
         for s in SIDES:
             self._set_arm(s, self.q_obs[s], 0.0)
 
-    def _place_objects(self, rng, curriculum):
+    def _place_objects(self, rng, curriculum, distribution=None):
         """Curriculum-staged slot placement (2 box columns x 3 rows, 3 per arm, no stacking):
         stage 0: one light box per arm in the front row, tiny yaw jitter
         stage 1: two boxes per arm (front + middle rows), moderate yaw jitter
         stage 2: six medicines (4 boxes + 2 bottles in the back row), random yaw +-17 deg
         Columns are pushed outward so the open gripper (fingers at +-0.0685 inner / +-0.089 outer
-        reach) clears both the bin walls and the neighbouring column's boxes."""
+        reach) clears both the bin walls and the neighbouring column's boxes.
+
+        v38 distribution (distribution_params): 'current' (default)
+        keeps the ranges AND the RNG draw sequence above exactly --
+        yaw, slot xy jitter, then per-object tilt xy, nothing else.
+        'extended' widens yaw to +-0.45 rad and tilt to +-0.15 rad
+        (skill_cfg.SCENE_TIERS['extended'], the skill_env extended
+        tier), adds a uniform +-0.015 m xy perturbation per box
+        (drawn only in extended, after that box's slot jitter), and
+        clips the result inside the bin by the rotated half-extent
+        with rest height floor+ext_z+0.002 -- at tilt 0.15 the old
+        floor+half_h height would penetrate the floor and pop out
+        during the settle hold (same fix as skill_env._randomize_poses)."""
+        if distribution is None:
+            distribution = getattr(self, 'distribution', 'current')
+        par = distribution_params(curriculum, distribution)
+        yaw_rng = par['yaw_range']
+        tilt_rng = par['tilt_range']
+        pos_xy = par['pos_xy_m']
+        jit = par['slot_xy_jitter']
         boxes = [o for o in self.objs if o['kind'] == 'box']
         bottles = [o for o in self.objs if o['kind'] == 'bottle']
         cols_x = [self.ix0 + 0.088, self.ix1 - 0.088]
@@ -593,12 +665,10 @@ class ClutterEnv:
             light = [o for o in boxes if o.get('name') in ('clutter_box_01', 'clutter_box_03')]
             active = light
             assign = [('left', 0, light[0]), ('right', 0, light[1])]
-            yaw_rng = 0.08
         elif curriculum == 1:
             active = boxes[:4]
             assign = [('left', 0, boxes[0]), ('left', 1, boxes[1]),
                       ('right', 0, boxes[2]), ('right', 1, boxes[3])]
-            yaw_rng = 0.20
         else:
             n_bot = min(2, len(bottles))
             n_box = min(6 - n_bot, len(boxes))
@@ -606,7 +676,6 @@ class ClutterEnv:
             assign = [('left', 0, boxes[0]), ('left', 1, boxes[1]),
                       ('right', 0, boxes[2]), ('right', 1, boxes[3]),
                       ('left', 2, bottles[0]), ('right', 2, bottles[1])]
-            yaw_rng = 0.30
         names = {o['name'] for o in active}
         yaws = {}
         pos = {}
@@ -614,9 +683,13 @@ class ClutterEnv:
             ci = 0 if s_arm == 'left' else 1
             sx, sy = cols_x[ci], rows_y[r]
             yaws[o['name']] = float(rng.uniform(-yaw_rng, yaw_rng))
-            pos[o['name']] = np.array([sx + float(rng.uniform(-0.003, 0.003)),
-                                       sy + float(rng.uniform(-0.003, 0.003)),
-                                       self.floor_top + self.half_h[o['name']] + 0.002])
+            px = sx + float(rng.uniform(-jit, jit))
+            py = sy + float(rng.uniform(-jit, jit))
+            if pos_xy > 0.0:   # extended only; current draws nothing here
+                px += float(rng.uniform(-pos_xy, pos_xy))
+                py += float(rng.uniform(-pos_xy, pos_xy))
+            pos[o['name']] = np.array(
+                [px, py, self.floor_top + self.half_h[o['name']] + 0.002])
         for o in self.objs:
             n = o['name']
             b = self.obj_fb[n]
@@ -625,21 +698,42 @@ class ClutterEnv:
                 b.set_rotation(self.data, np.array([0.0, 0.0, 0.0, 1.0]))
             else:
                 R0 = rot_z(yaws[n])
-                tilt = axis_angle([1, 0, 0], float(rng.uniform(-0.03, 0.03))) @ \
-                    axis_angle([0, 1, 0], float(rng.uniform(-0.03, 0.03))) @ R0
-                b.set_translation(self.data, pos[n])
+                tilt = axis_angle([1, 0, 0],
+                                  float(rng.uniform(-tilt_rng, tilt_rng))) @ \
+                    axis_angle([0, 1, 0],
+                               float(rng.uniform(-tilt_rng, tilt_rng))) @ R0
+                p = pos[n]
+                if pos_xy > 0.0:
+                    # extended: keep the rotated box inside the bin and
+                    # resting on its rotated extent (see docstring)
+                    half = 0.5 * np.asarray(o['size'], dtype=float)
+                    ext = np.abs(tilt) @ half
+                    p = p.copy()
+                    for ax, (lo_b, hi_b) in enumerate(
+                            ((self.ix0, self.ix1), (self.iy0, self.iy1))):
+                        lo = lo_b + ext[ax] + 0.002
+                        hi = hi_b - ext[ax] - 0.002
+                        p[ax] = float(np.clip(p[ax], lo, hi)) if lo <= hi \
+                            else 0.5 * (lo_b + hi_b)
+                    p[2] = self.floor_top + float(ext[2]) + 0.002
+                b.set_translation(self.data, p)
                 b.set_rotation(self.data, rot_to_quat_xyzw(tilt))
             b.set_global_linear_velocity(self.data, np.zeros(3))
             b.set_global_angular_velocity(self.data, np.zeros(3))
         self.active = [o['name'] for o in active]
         return self.active
 
-    def reset(self, seed=None, curriculum=None):
+    def reset(self, seed=None, curriculum=None, distribution=None):
         if seed is not None:
             self.seed = int(seed)
             self.rng = np.random.default_rng(self.seed)
         if curriculum is not None:
             self.curriculum = int(curriculum)
+        if distribution is not None:
+            # per-episode ablation switch; validated before any state
+            # changes so a bad name cannot half-reset the env
+            distribution_params(self.curriculum, distribution)
+            self.distribution = distribution
         rng = self.rng
         # clear any "failed" numerical status left by a previous episode's hard contact spike
         # (MotrixSim requires resetting failed states before the data is reused)
@@ -736,7 +830,9 @@ class ClutterEnv:
         self.prev_phi = float(sum(self._phi_obj(n) for n in self.active))
         self.phi = self.prev_phi
         self._build_obs()
-        self.info = {'success': False, 'steps': 0, 'fail': None, 'phi': self.phi}
+        self.info = {'success': False, 'steps': 0, 'fail': None, 'phi': self.phi,
+                     'distribution': getattr(self, 'distribution', 'current'),
+                     'curriculum': self.curriculum}
         return self.obs.copy(), self.info
 
     def _assign_slots(self, rng=None):
@@ -1952,10 +2048,16 @@ def main():
     ap.add_argument('--no-perception', action='store_true')
     ap.add_argument('--max-steps', type=int, default=60)
     ap.add_argument('--seed', type=int, default=0)
+    ap.add_argument('--distribution', choices=DISTRIBUTIONS,
+                    default='current',
+                    help='v38 scene distribution (extended: yaw +-0.45, '
+                         'tilt +-0.15, xy +-0.015; default current = '
+                         'pre-v38 placement)')
     args = ap.parse_args()
     t0 = time.time()
     env = ClutterEnv(seed=args.seed, curriculum=args.curriculum, use_perception=not args.no_perception,
-                     perception_every=args.perception_every, max_steps=args.max_steps)
+                     perception_every=args.perception_every, max_steps=args.max_steps,
+                     distribution=args.distribution)
     print('env built in %.2fs  obs_dim=%d critic_dim=%d act_dim=%d  pad=(%.3f,%.3f,%.3f) r=%.3f  floor_z=%.3f' % (
         time.time() - t0, OBS_DIM, CRITIC_OBS_DIM, ACT_DIM, env.pad_xy[0], env.pad_xy[1], env.pad_z,
         env.pad_r, env.floor_top))
